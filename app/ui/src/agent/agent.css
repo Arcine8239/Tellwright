@@ -1,0 +1,2224 @@
+/* The agent's icon, wheel and panel on the "One line" look. Components only read the --agent-* names
+   below, mapped here onto the design tokens. Colour means live: flare (--agent-live) shows only while
+   something is happening now; ink is action and selection; red is danger, always with words. */
+@import "../design/tokens.css";
+@import "../design/primitives.css";
+
+:root {
+  --agent-ink: var(--w-ink);
+  --agent-ink-2: var(--w-ink-soft);
+  --agent-surface: var(--w-surface);
+  --agent-wash: var(--w-sunken);
+  --agent-line: var(--w-edge);
+  --agent-line-strong: var(--w-edge-strong);
+  --agent-accent: var(--w-sunken);
+  --agent-accent-strong: var(--w-action);
+  --agent-accent-ink: var(--w-ink);
+  --agent-accent-wash: var(--w-sunken);
+  --agent-badge: var(--w-action);
+  --agent-badge-ink: var(--w-on-action);
+  --agent-ok: var(--w-ink-faint);
+  --agent-live: var(--w-live);
+  --agent-warn: var(--w-warning);
+  --agent-warn-ink: var(--w-warning-ink);
+  --agent-warn-wash: var(--w-warning-tint);
+  --agent-danger: var(--w-danger);
+  --agent-danger-ink: var(--w-danger-ink);
+  --agent-font: var(--w-font-ui);
+  --agent-mono: var(--w-font-mono);
+  --agent-ease: var(--w-ease-glide);
+  --agent-shadow-float: var(--w-shadow-2);
+  --agent-shadow-lift: var(--w-shadow-3);
+  --agent-pip: 84px;
+}
+
+/* ---- The icon window (Daylight) ------------------------------------------------------------
+   The window is larger than what shows and passes clicks through everywhere else; the core puts the
+   character in the corner of it that faces the screen's edge (data-x, data-y). */
+
+.agent-icon-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--agent-font);
+  font-size: var(--w-text-body);
+  letter-spacing: var(--w-tracking-body);
+  color: var(--agent-ink);
+  user-select: none;
+}
+.agent-icon-anchor {
+  position: absolute;
+  width: var(--agent-pip);
+  height: var(--agent-pip);
+}
+.agent-icon-window[data-x="right"] .agent-icon-anchor {
+  right: 32px;
+}
+.agent-icon-window[data-x="left"] .agent-icon-anchor {
+  left: 32px;
+}
+.agent-icon-window[data-y="bottom"] .agent-icon-anchor {
+  bottom: 32px;
+}
+.agent-icon-window[data-y="top"] .agent-icon-anchor {
+  top: 32px;
+}
+
+/* The character: the button stands still, what is inside it moves. */
+.agent-icon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.agent-icon:focus-visible {
+  outline: 3px solid var(--w-ink);
+  outline-offset: 2px;
+}
+.agent-icon__figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 10px 9px color-mix(in oklch, black 23%, transparent));
+  transition: transform var(--w-dur-spring) var(--w-spring);
+}
+.agent-icon:hover .agent-icon__figure {
+  transform: scale(1.04);
+}
+.agent-icon:active .agent-icon__figure {
+  transform: scale(1.1, 0.86);
+}
+/* Asleep it lies down to the right, past its own box: at the screen's right edge it moves in by
+   the same spring as it lies down, or its cap leaves the window (vc-dl-agent-icon-M2). */
+.agent-icon-window[data-x="right"] .nib[data-mood="sleep"] {
+  translate: -14px 0;
+  animation: agent-lie-room 0.8s var(--w-spring);
+}
+@keyframes agent-lie-room {
+  from {
+    translate: 0 0;
+  }
+}
+/* Carried: three drops fall from the nib's tip. Only while the button is held. */
+.agent-icon__dots {
+  position: absolute;
+  left: 50%;
+  top: 92%;
+  pointer-events: none;
+}
+.agent-icon__dots i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 999px;
+  background: var(--w-ink);
+  box-shadow: 0 0 0 1.5px var(--w-surface);
+  animation: agent-drip 600ms ease-in infinite;
+}
+.agent-icon__dots i:nth-child(2) {
+  margin-left: 8px;
+  animation-delay: 200ms;
+}
+.agent-icon__dots i:nth-child(3) {
+  margin-left: -14px;
+  animation-delay: 400ms;
+}
+@keyframes agent-drip {
+  to {
+    transform: translateY(16px) scale(0.4);
+    opacity: 0;
+  }
+}
+.agent-icon-anchor[data-settle] .agent-icon__figure {
+  animation: agent-settle 450ms var(--w-spring);
+}
+
+/* A full-screen app is in front: nothing moves. */
+.agent-icon-window[data-still] *,
+.agent-icon-window[data-still] *::before {
+  animation: none !important;
+  transition: none !important;
+}
+/* Waiting: the count. It is also in the icon's name and announced, never colour alone. */
+.agent-icon__badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  /* Orange, not the danger red: the agent is asking, nothing is wrong. */
+  background: var(--w-tile-dictation);
+  color: var(--w-tile-dictation-on);
+  font: 700 var(--w-text-body) / 26px var(--agent-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  animation: agent-pop var(--w-dur-spring) var(--w-spring);
+}
+
+/* A finished job: one burst. */
+.agent-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- The quick select ----------------------------------------------------------------------
+   A separate window can't blur the desktop behind it, so the card is a near-solid frosted fill. */
+
+.agent-quick {
+  position: absolute;
+  box-sizing: border-box;
+  width: 356px;
+  max-height: calc(100vh - 32px - var(--agent-pip) - 32px);
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--w-radius-xl);
+  background: var(--w-glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--w-glass-highlight),
+    inset 0 0 0 1px var(--w-glass-rim),
+    var(--w-shadow-2);
+  animation: agent-unfold var(--w-dur-spring) var(--w-spring) both;
+}
+.agent-icon-window[data-x="right"] .agent-quick {
+  right: 0;
+  --unfold-x: right;
+}
+.agent-icon-window[data-x="left"] .agent-quick {
+  left: 0;
+  --unfold-x: left;
+}
+.agent-icon-window[data-y="bottom"] .agent-quick {
+  bottom: calc(100% + 16px);
+}
+.agent-icon-window[data-y="top"] .agent-quick {
+  top: calc(100% + 16px);
+}
+.agent-icon-window[data-x="right"][data-y="bottom"] .agent-quick {
+  transform-origin: calc(100% - 30px) calc(100% + 58px);
+}
+.agent-icon-window[data-x="left"][data-y="bottom"] .agent-quick {
+  transform-origin: 30px calc(100% + 58px);
+}
+.agent-icon-window[data-x="right"][data-y="top"] .agent-quick {
+  transform-origin: calc(100% - 30px) -58px;
+}
+.agent-icon-window[data-x="left"][data-y="top"] .agent-quick {
+  transform-origin: 30px -58px;
+}
+
+.agent-quick button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+  transition:
+    transform var(--w-dur-spring) var(--w-spring),
+    background-color var(--w-dur-quick) var(--agent-ease);
+}
+.agent-quick button:active {
+  transform: scale(0.96);
+}
+.agent-quick button:focus-visible,
+.agent-quick input:focus-visible {
+  outline: 3px solid var(--w-ink);
+  outline-offset: 1px;
+}
+
+/* The current task. */
+.agent-quick__task {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: var(--w-radius-lg);
+  color: var(--w-on-area);
+  /* Flat yellow with one lighter circle, and ink words: never white on yellow. */
+  background:
+    radial-gradient(circle 90px at 100% 0, var(--w-area-2) 99%, transparent),
+    var(--w-area-fill);
+}
+.agent-quick__task small {
+  font-size: var(--w-text-small);
+}
+.agent-quick__task b {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-m);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.agent-quick__step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--w-text-meta);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-quick__step[data-live]::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: agent-breathe 1.1s ease-in-out infinite;
+}
+.agent-quick__task .agent-quick__row {
+  margin-top: 10px;
+}
+.agent-quick__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-quick .agent-quick__row button {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--w-sunken);
+  font-size: var(--w-text-meta);
+  font-weight: 600;
+}
+.agent-quick .agent-quick__task button {
+  background: var(--w-on-area);
+  color: var(--w-knob);
+}
+.agent-quick .agent-quick__task button + button {
+  background: color-mix(in oklch, var(--w-on-area) 12%, transparent);
+  color: var(--w-on-area);
+}
+.agent-quick .agent-quick__task button:focus-visible {
+  outline-color: var(--w-on-area);
+}
+
+/* Nothing running: say so, and one line to ask. */
+.agent-quick__idle {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 6px 4px;
+}
+.agent-quick__idle .agent-quick__row b {
+  margin-right: auto;
+  font-weight: 600;
+}
+.agent-quick__idle input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--w-edge-strong);
+  border-radius: 999px;
+  background: var(--agent-surface);
+  color: var(--agent-ink);
+  font: inherit;
+}
+
+/* The latest chats. */
+.agent-quick__recent {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.agent-quick__recent button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--w-radius-md);
+  font-weight: 560;
+  text-align: left;
+}
+.agent-quick__recent button:hover {
+  background: var(--w-sunken);
+}
+.agent-quick__recent i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--w-ink-faint);
+}
+.agent-quick__recent i[data-status="needs_you"] {
+  background: var(--w-warning);
+}
+.agent-quick__recent i[data-status="done"] {
+  background: var(--w-success);
+}
+.agent-quick__recent i[data-status="failed"] {
+  background: var(--w-danger);
+}
+.agent-quick__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-quick__status {
+  flex: none;
+  color: var(--agent-ink-2);
+  font-size: var(--w-text-small);
+  font-weight: 450;
+}
+
+/* The four actions. */
+.agent-quick__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.agent-quick__tiles button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  border-radius: var(--w-radius-md);
+  font-size: var(--w-text-small);
+  font-weight: 560;
+  animation: agent-petal var(--w-dur-spring) var(--w-spring) both;
+  animation-delay: calc(50ms + var(--i) * 50ms);
+}
+.agent-quick .agent-quick__tile {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--w-radius-lg);
+}
+.agent-quick__tile svg {
+  width: 22px;
+  height: 22px;
+}
+.agent-quick__num {
+  font-size: var(--w-text-title-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.agent-quick__timer > p {
+  margin: 4px 10px;
+  font-weight: 600;
+}
+.agent-quick__error {
+  margin: 8px 6px 0;
+  color: var(--agent-danger-ink);
+  font-size: var(--w-text-small);
+  font-weight: 600;
+}
+
+@keyframes agent-unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+}
+@keyframes agent-petal {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.3);
+  }
+}
+@keyframes agent-settle {
+  from {
+    transform: translateY(-10px) scale(0.9, 1.1);
+  }
+}
+/* ---- The panel ---------------------------------------------------------------------------- */
+
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
+  /* The shell gives every page its top (--w-page-top, cross-screen B); the panel adds only its foot. */
+  padding-block: 0 24px;
+  font-family: var(--agent-font);
+  color: var(--agent-ink);
+  user-select: text;
+  cursor: auto;
+}
+.agent-panel ::selection {
+  background: color-mix(in srgb, var(--agent-accent) 45%, transparent);
+}
+.agent-panel__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+}
+.agent-panel__head > * {
+  grid-column: 1;
+}
+/* Stop all sits beside the title only; the status line has the whole width, so at 720 it and its
+   button stay on one line. */
+.agent-panel__head > .agent-status {
+  grid-column: 1 / -1;
+}
+.agent-panel__head > .agent-stop {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  max-width: 32ch;
+}
+/* Set like every page title (.w-title): the display face, 22px, 650 (cross-screen 1). */
+.agent-panel__title {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title);
+  line-height: var(--w-leading-tight);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+  text-wrap: balance;
+}
+/* The tabs and the list under them are one section. */
+.agent-panel > .agent-tabs {
+  margin-bottom: -24px;
+}
+
+/* A status line's own action is the small .w-btn (28px), so it stays on the line; a line too narrow
+   for both wraps the button under the words rather than squeezing them (cross-screen capture check). */
+.agent-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+}
+/* Wrapped lines hang under the words, not under the dot. */
+.agent-status__text {
+  padding-inline-start: 36px;
+  text-indent: -36px;
+}
+.agent-status__line {
+  display: inline-block;
+  width: 28px;
+  margin-inline-end: 8px;
+  vertical-align: middle;
+  text-indent: 0;
+}
+.agent-status[data-state="busy"] .w-line [data-part="wave"] {
+  stroke: var(--w-flare);
+}
+.agent-status[data-state="error"] {
+  color: var(--agent-warn-ink);
+}
+
+/* The ask box: one field, the send button inside it. */
+.agent-ask {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.agent-ask__input {
+  flex: 1;
+  height: 58px;
+  padding: 0 60px 0 var(--w-space-6);
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-xl);
+  background: var(--w-sunken);
+  color: var(--agent-ink);
+  font: 400 var(--w-text-body) var(--agent-font);
+  caret-color: var(--agent-accent-strong);
+  transition:
+    border-color 160ms var(--agent-ease),
+    box-shadow 160ms var(--agent-ease);
+}
+.agent-ask__input::placeholder {
+  color: var(--agent-ink-2);
+}
+.agent-ask__input:focus {
+  outline: 2px solid transparent; /* shows as a ring in Windows High Contrast (vf-65) */
+  border-color: var(--agent-accent-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent-strong) 35%, transparent);
+}
+.agent-ask__input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.agent-ask__send {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  /* The one colour for things you can press. */
+  background: var(--w-action);
+  color: var(--w-on-action);
+  cursor: pointer;
+  transition:
+    opacity 160ms var(--agent-ease),
+    scale var(--w-dur-spring) var(--w-spring);
+}
+.agent-ask__send:hover:not(:disabled) {
+  background: var(--w-action-hover);
+  scale: 1.04;
+}
+.agent-ask__send:active:not(:disabled) {
+  scale: 0.96;
+}
+.agent-ask__send:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.agent-ask__send:focus-visible {
+  outline: 2px solid var(--agent-accent-strong);
+  outline-offset: 2px;
+}
+.agent-ask__error {
+  flex-basis: 100%;
+}
+
+/* Tabs are the app's .w-tabs row (cross-screen D: wraps, never scrolls); the panel adds its rule
+   under them, and its own focus ring (it sits outside a w-root). */
+.agent-tabs {
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.agent-tabs .w-tab {
+  padding: 0 var(--w-space-4);
+  border: 0;
+  border-radius: var(--w-radius-sm);
+  transition:
+    background-color 160ms var(--agent-ease),
+    scale var(--w-dur-spring) var(--w-spring);
+}
+.agent-tabs .w-tab:active {
+  scale: 0.96;
+}
+.agent-tabs .w-tab[aria-selected="true"] {
+  background: var(--w-pill);
+  box-shadow: var(--w-shadow-2);
+}
+@media (forced-colors: active) {
+  .agent-tabs .w-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.agent-tabs .w-tab:focus-visible {
+  outline: 2px solid var(--agent-accent-strong);
+  outline-offset: 1px;
+}
+.agent-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--agent-accent-wash);
+  color: var(--agent-accent-ink);
+  font: 650 var(--w-text-micro)/18px var(--agent-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.agent-tabpanel {
+  animation: agent-fade 180ms var(--agent-ease);
+}
+
+/* Lists are rows on hairlines, not cards. */
+.agent-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-list > li + li {
+  border-top: 1px solid var(--agent-line);
+}
+.agent-list > li.agent-request + li.agent-request {
+  margin-top: var(--w-space-3);
+}
+.agent-list:has(> .agent-row),
+.agent-list:has(> .agent-shortcut) {
+  overflow: hidden;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+}
+.agent-list > .agent-row,
+.agent-list > .agent-shortcut {
+  padding-inline: var(--w-space-5);
+}
+
+.agent-request {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--w-space-6);
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-xl);
+  background: var(--w-surface);
+  box-shadow: var(--w-shadow-2);
+}
+.agent-request__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--w-text-label);
+  color: var(--agent-ink-2);
+}
+.agent-request__summary {
+  unicode-bidi: isolate;
+  max-width: 65ch;
+  margin: 0;
+  font-size: var(--w-text-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.agent-request__summary[data-clamped] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.agent-request__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.agent-chip {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--agent-wash);
+  color: var(--agent-ink);
+  font: 500 var(--w-text-label)/18px var(--agent-mono);
+}
+.agent-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font: 600 var(--w-text-micro)/18px var(--agent-font);
+}
+.agent-tag[data-tone="warning"] {
+  background: var(--agent-warn-wash);
+  color: var(--agent-warn-ink);
+}
+
+/* Buttons are the app's .w-btn (cross-screen C): primary tide, secondary, danger. The panel sits
+   outside a w-root, so it keeps its own focus ring for them. */
+.agent-panel .w-btn:focus-visible,
+.agent-icon-btn:focus-visible,
+.agent-link:focus-visible {
+  outline: 2px solid var(--agent-accent-strong);
+  outline-offset: 2px;
+}
+.agent-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--agent-ink-2);
+  cursor: pointer;
+}
+.agent-icon-btn:hover {
+  background: var(--agent-wash);
+  color: var(--agent-ink);
+}
+.agent-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--agent-ink);
+  font: 500 var(--w-text-small) var(--agent-font);
+  text-decoration: underline;
+  text-decoration-color: var(--agent-line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.agent-link:hover {
+  text-decoration-color: currentColor;
+}
+.agent-error {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-danger-ink);
+}
+
+/* Activity: time, then what happened. */
+.agent-log {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-log__row {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: var(--w-text-body);
+  line-height: 1.45;
+}
+.agent-log__time {
+  color: var(--agent-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.agent-log__text {
+  overflow-wrap: anywhere;
+}
+
+.agent-scheduled {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+/* A section's heading: the app's group heading, .w-subhead's values (cross-screen D). */
+.agent-subhead {
+  margin: 0 0 4px;
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-snug);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+}
+.agent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+}
+.agent-row__main {
+  font-size: var(--w-text-body);
+}
+.agent-row__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shortcuts. */
+.agent-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agent-shortcuts__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.agent-shortcuts__hint {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+}
+.agent-shortcut {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+.agent-shortcut__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.agent-shortcut__name {
+  font-size: var(--w-text-body);
+  font-weight: 600;
+}
+.agent-shortcut__steps {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--w-text-small);
+  line-height: 1.45;
+  color: var(--agent-ink-2);
+}
+.agent-shortcut__actions,
+.agent-shortcut__confirm {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.agent-shortcut__confirm {
+  gap: 8px;
+  font-size: var(--w-text-small);
+}
+
+.agent-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--agent-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--agent-wash) 60%, var(--agent-surface));
+  animation: agent-fade 180ms var(--agent-ease);
+}
+.agent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agent-field__label {
+  font-size: var(--w-text-label);
+  font-weight: 500;
+  color: var(--agent-ink-2);
+}
+.agent-input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--agent-line-strong);
+  border-radius: 8px;
+  background: var(--agent-surface);
+  color: var(--agent-ink);
+  font: 400 var(--w-text-body) var(--agent-font);
+  caret-color: var(--agent-accent-strong);
+}
+.agent-input--area {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.agent-input::placeholder {
+  color: var(--agent-ink-2);
+}
+.agent-input:focus {
+  outline: 2px solid transparent; /* shows as a ring in Windows High Contrast (vf-65) */
+  border-color: var(--agent-accent-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent-strong) 35%, transparent);
+}
+.agent-input:disabled {
+  background: var(--agent-wash);
+  color: var(--agent-ink-2);
+}
+.agent-input[aria-invalid] {
+  border-color: var(--agent-danger);
+}
+.agent-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Empty and failed lists are the app's .w-empty (cross-screen D). */
+.agent-panel .w-empty {
+  justify-items: start;
+  padding-inline: 0;
+  text-align: start;
+}
+.agent-panel .w-empty p {
+  margin: 0;
+}
+
+.agent-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+}
+.agent-skeleton span {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--agent-wash);
+  animation: agent-breathe 1.4s ease-in-out infinite;
+}
+.agent-skeleton span:nth-child(2) {
+  width: 82%;
+}
+.agent-skeleton span:nth-child(3) {
+  width: 64%;
+}
+
+/* ---- Motion ------------------------------------------------------------------------------- */
+
+@keyframes agent-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes agent-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes agent-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes agent-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-icon-window *,
+  .agent-icon-window *::before,
+  .agent-panel * {
+    animation: none !important;
+    transition-duration: 0ms !important;
+  }
+}
+
+.agent-request__hint {
+  margin: 0;
+  font-size: var(--w-text-label);
+  color: var(--agent-ink-2);
+}
+
+/* The full action an approval asks about: scrollable, its own direction, never reordered. */
+.agent-request__detail {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--agent-line);
+  border-radius: 8px;
+  background: var(--agent-wash);
+  color: var(--agent-ink);
+  font: var(--w-text-label)/1.5 var(--agent-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+/* vc-dp-M1: a short input shown on the card is shown whole: no height cap, nothing to scroll to. */
+.agent-request__detail[data-inline] {
+  max-height: none;
+  overflow: visible;
+}
+.agent-request__detail:focus-visible {
+  outline: 2px solid var(--agent-accent-strong);
+  outline-offset: 2px;
+}
+
+/* ---- t6-26 ------------------------------------------------------------------------------- */
+
+/* G8: a request's Deny and Allow stay in view while any of its card is, however long its detail. */
+.agent-request__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 8px;
+  /* Design pass 9: it fades into whatever the card sits on, so an ask inside a step's card has no
+     band of the page's colour beside Deny. */
+  background: var(--agent-request-ground, var(--w-surface));
+}
+
+/* G6: routine steps wait behind "Show every step". */
+.agent-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-activity__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block-end: 6px;
+  border-block-end: 1px solid var(--agent-line);
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+}
+.agent-activity__hidden {
+  margin: 0;
+}
+.agent-activity__bar .agent-link {
+  margin-inline-start: auto;
+}
+.agent-activity__bar .agent-link[aria-pressed="true"] {
+  color: var(--agent-ink);
+}
+.agent-log__row[data-routine] .agent-log__text {
+  color: var(--agent-ink-2);
+}
+/* G10: a line's own line breaks show (its markdown is already plain text). */
+.agent-log__text {
+  white-space: pre-line;
+}
+/* The request chip names the action in words now, not a tool id. */
+.agent-request__meta .agent-chip {
+  font-family: var(--agent-font);
+}
+.agent-log__text[data-tone="warning"] {
+  color: var(--agent-warn-ink);
+  font-weight: 550;
+}
+
+/* G12: an element approval as a sentence. Risky: the element in red with a warning icon. */
+.agent-target {
+  max-width: 65ch;
+  margin: 0;
+  font-size: var(--w-text-lead);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.agent-target__element,
+.agent-target__page {
+  unicode-bidi: isolate;
+}
+.agent-target__element strong {
+  font-weight: 650;
+}
+.agent-target__element[data-risky] {
+  color: var(--agent-danger-ink);
+}
+.agent-target__element svg {
+  display: inline-block;
+  margin-inline-end: 3px;
+  vertical-align: -2px;
+}
+.agent-target__page em {
+  font-style: normal;
+  font-weight: 600;
+}
+.agent-target + .agent-request__summary,
+.agent-script + .agent-request__summary,
+.agent-target + .agent-request__hint + .agent-request__summary {
+  color: var(--agent-ink-2);
+  font-size: var(--w-text-small);
+}
+.agent-tag[data-tone="danger"] {
+  background: var(--w-danger-tint);
+  color: var(--agent-danger-ink);
+}
+
+/* ---- t6-27 ------------------------------------------------------------------------------- */
+
+/* G15: a page script's code, shown as text in the detail's monospace, scrollable block. */
+.agent-script {
+  max-height: 180px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* G13: Delete on a repeating job, and its small confirm. */
+.agent-row .agent-delete {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.agent-delete__question {
+  font-size: var(--w-text-small);
+  font-weight: 550;
+}
+.agent-delete .agent-error {
+  font-size: var(--w-text-small);
+}
+
+/* ---- t6-30 (decision 66) ------------------------------------------------------------------ */
+
+/* The setting: run scheduled jobs when work mode is off. */
+.agent-wake {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--agent-line);
+}
+.agent-wake__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.agent-wake__label {
+  font-size: var(--w-text-body);
+  font-weight: 550;
+}
+.agent-scheduled__note {
+  max-width: 65ch;
+  margin: 0 0 4px;
+  font-size: var(--w-text-small);
+  line-height: 1.45;
+  color: var(--agent-ink-2);
+}
+
+/* Missed runs: above the tabs, so they show whatever tab is open. */
+.agent-missed {
+  padding: 8px 0;
+  border-block: 1px solid var(--w-warning);
+  /* A warn-tinted edge all round, not a side stripe. */
+}
+.agent-missed__row {
+  align-items: center;
+}
+.agent-missed__row + .agent-missed__row {
+  border-block-start: 1px solid var(--agent-line);
+}
+.agent-missed__actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* ---- t6-32 (decision 71) ------------------------------------------------------------------ */
+
+/* Today's spend against the daily cap, under the status line. */
+.agent-spend__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.agent-spend[data-reached] .agent-spend__line {
+  color: var(--agent-warn-ink);
+  font-weight: 550;
+}
+.agent-spend__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.agent-spend__dollar {
+  font-size: var(--w-text-body);
+  color: var(--agent-ink-2);
+}
+.agent-spend__input {
+  width: 98px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--agent-line-strong);
+  border-radius: 8px;
+  background: var(--agent-surface);
+  color: var(--agent-ink);
+  font: inherit;
+  font-size: var(--w-text-body);
+  font-variant-numeric: tabular-nums;
+}
+.agent-spend__input:focus-visible {
+  outline: 2px solid transparent; /* shows as a ring in Windows High Contrast (t8-vf-65) */
+  border-color: var(--agent-accent-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent-strong) 35%, transparent);
+}
+.agent-spend__edit .agent-error {
+  flex-basis: 100%;
+}
+
+/* Stop all: one press away while the agent works, with a small confirm. */
+.agent-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.agent-stop:empty {
+  display: none;
+}
+.agent-stop__open {
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--agent-danger-ink);
+}
+.agent-stop__said {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+}
+.agent-stop__said:empty {
+  display: none;
+}
+
+/* Why an ask asks (RequestRow.rule, in words). */
+.agent-request__why {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--agent-ink-2);
+}
+
+/* ---- t6-31 (decision 70): the Jobs list and the job timeline (mockup v2, approved) ---- */
+.aj-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.aj-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-end;
+  width: min(260px, 100%);
+  padding: 0 10px;
+  border: 1px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-md);
+  background: var(--w-surface);
+  color: var(--w-ink-soft);
+}
+.aj-search:focus-within {
+  border-color: var(--w-tide);
+  /* The ring for the input inside, which shows none of its own: visible in Windows High Contrast (t8-vf-65). */
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+.aj-search input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-size: var(--w-text-small);
+}
+.aj-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+}
+.aj-list > li {
+  border-bottom: 1px solid var(--w-edge);
+}
+.aj-list > li:last-child {
+  border-bottom: 0;
+}
+.aj-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 24px 40px 24px 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--w-dur-quick) var(--w-ease-glide);
+}
+.aj-row:hover {
+  background: color-mix(in oklch, var(--w-ink) 5%, transparent);
+}
+.aj-list .aj-row:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: -3px;
+}
+.aj-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.aj-row__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--w-text-meta);
+  color: var(--w-ink-soft);
+}
+.aj-row__request {
+  font-size: var(--w-text-body);
+  font-weight: 550;
+  line-height: 1.4;
+}
+.aj-row__headline {
+  font-size: var(--w-text-small);
+  line-height: 1.45;
+  color: var(--w-ink-soft);
+}
+.aj-row__headline[data-status="error"] {
+  color: var(--w-danger-ink);
+}
+.aj-row__waiting {
+  font-size: var(--w-text-small);
+  font-weight: 550;
+  color: var(--w-warning-ink);
+}
+.aj-row__chev {
+  position: absolute;
+  inset-inline-end: var(--w-space-4);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--w-ink-faint);
+}
+.aj-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.aj-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 var(--w-text-label)/20px var(--w-font-ui);
+  color: var(--w-ink-soft);
+}
+.aj-status[data-status="waiting"],
+.aj-status[data-status="ceiling"] {
+  color: var(--w-warning-ink);
+}
+.aj-status[data-status="running"] {
+  color: var(--w-flare-ink);
+}
+.aj-status[data-status="done"] {
+  color: var(--w-ink);
+}
+.aj-status[data-status="error"] {
+  color: var(--w-danger-ink);
+}
+.aj-spin {
+  animation: aj-spin 1.4s linear infinite;
+}
+@keyframes aj-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* ---- The job detail ---- */
+.aj-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.aj-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.aj-detail__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.aj-detail__title {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--w-text-title-s);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.aj-result {
+  padding: 12px 0;
+  border-block: 1px solid var(--w-edge);
+}
+.aj-result[data-status="done"] {
+  border-color: var(--w-edge-strong);
+}
+.aj-result[data-status="error"] {
+  border-color: color-mix(in srgb, var(--w-danger) 40%, var(--w-edge));
+  background: var(--w-danger-tint);
+}
+.aj-result__label {
+  margin: 0 0 4px;
+  font-size: var(--w-text-label);
+  font-weight: 600;
+  color: var(--w-ink-soft);
+}
+.aj-result[data-status="done"] .aj-result__label {
+  color: var(--w-ink);
+}
+.aj-result[data-status="error"] .aj-result__label {
+  color: var(--w-danger-ink);
+}
+.aj-result__text {
+  margin: 0;
+  max-width: 65ch;
+  font-size: var(--w-text-lead);
+  line-height: 1.5;
+  font-weight: 550;
+}
+.aj-result__pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--w-text-body);
+  color: var(--w-ink-soft);
+}
+.aj-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: var(--w-text-small);
+}
+.aj-facts dt {
+  color: var(--w-ink-soft);
+}
+.aj-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+}
+.aj-facts .aj-source {
+  color: var(--w-ink-soft);
+}
+.aj-run__cost {
+  font-weight: 600;
+}
+
+.aj-timeline__bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--w-edge);
+}
+.aj-timeline__bar .agent-subhead {
+  margin: 0;
+}
+/* "One line": the steps are a vertical line with stops; the stop happening now is flare. */
+.aj-timeline {
+  margin: 0;
+  margin-inline-start: 5px;
+  padding: 0;
+  padding-inline-start: 20px;
+  /* The pen line. */
+  border-inline-start: 2px solid var(--w-ink);
+  list-style: none;
+}
+.aj-step {
+  position: relative;
+  padding: 8px 0;
+}
+.aj-step::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -24.25px;
+  top: 15px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--w-ink);
+  box-shadow: 0 0 0 4px var(--w-surface);
+}
+.aj-step[data-live]::before {
+  top: 14px;
+  inset-inline-start: -25.25px;
+  width: 9px;
+  height: 9px;
+  background: var(--w-flare);
+}
+@media (forced-colors: active) {
+  .aj-step::before {
+    background: CanvasText;
+  }
+  .aj-step[data-live]::before {
+    background: Highlight;
+  }
+}
+/* One row per stop: what it did, then when. The reason and result sit straight under it. */
+.aj-step__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.aj-step__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.aj-step__icon {
+  display: inline-flex;
+  color: var(--w-danger-ink);
+}
+.aj-step__title {
+  font-size: var(--w-text-body);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.aj-step__at {
+  flex: none;
+  margin-inline-start: auto;
+  font-family: var(--w-font-mono);
+  font-size: var(--w-text-label);
+  color: var(--w-ink-faint);
+}
+/* The model and the durations are there when asked for. */
+.aj-step__meta {
+  font-size: var(--w-text-label);
+  color: var(--w-ink-soft);
+  opacity: 0;
+  order: 1;
+}
+.aj-step:hover .aj-step__meta,
+.aj-step:focus-within .aj-step__meta,
+.aj-step:has([aria-expanded="true"]) .aj-step__meta {
+  opacity: 1;
+}
+.aj-ok {
+  color: var(--w-ink-faint);
+}
+/* A waiting approval interrupts the line: a yellow card, its headline the step's own words. Every
+   colour in it is ink on yellow, in the light theme and the dark one. */
+.aj-step:has(> .aj-step__ask) {
+  margin-block: 8px;
+  padding: 20px 24px 12px;
+  border-radius: var(--w-radius-xl);
+  background: var(--w-area-fill);
+  color: var(--w-on-area);
+  --w-ink: var(--w-on-area);
+  --w-ink-soft: var(--w-on-area);
+  --w-ink-faint: var(--w-on-area);
+  --agent-ink: var(--w-on-area);
+  --agent-ink-2: var(--w-on-area);
+  --w-action: var(--w-on-area);
+  --w-action-hover: color-mix(in oklch, var(--w-on-area) 85%, var(--w-area-fill));
+  --w-on-action: var(--w-knob);
+  --w-tide: var(--w-on-area);
+  --w-sunken: color-mix(in oklch, var(--w-knob) 55%, transparent);
+  --agent-accent: var(--w-sunken);
+  --agent-accent-wash: var(--w-sunken);
+  --agent-accent-strong: var(--w-on-area);
+  --agent-accent-ink: var(--w-on-area);
+  --w-edge: color-mix(in oklch, var(--w-on-area) 35%, transparent);
+  --agent-line: var(--w-edge);
+  /* A dark red on yellow in both themes (the dark theme's own danger ink is a pale pink). */
+  --w-danger-ink: color-mix(in oklab, var(--w-danger) 45%, var(--w-on-area));
+  --agent-request-ground: var(--w-area-fill);
+  /* The --agent-* names were set on :root from the root's colours, so the card sets its own: without
+     these, dark theme puts dark ink on dark grounds here. */
+  --agent-wash: var(--w-sunken);
+  --agent-danger-ink: var(--w-danger-ink);
+  --agent-warn-ink: var(--w-on-area);
+  --agent-warn-wash: var(--w-sunken);
+  /* A card inside the card (Save) is paper with ink, in both themes. */
+  --w-surface: var(--w-knob);
+  --w-warning-ink: var(--w-on-area);
+  /* oklab, not oklch: mixing with white in oklch swings the hue to pink. */
+  --w-warning-tint: color-mix(in oklab, var(--w-area-fill) 25%, var(--w-knob));
+  --w-success-ink: var(--w-on-area);
+}
+/* Every chip or tag on a yellow surface is ink on paper, in both themes. */
+:is(.aj-step:has(> .aj-step__ask), .aj-detail__head, .aj-list .aj-row:is([data-asks], [data-status="waiting"], [data-status="ceiling"]), .agent-quick__task, .agent-hero)
+  :is(.agent-chip, .agent-tag, .aj-auto, .agent-count) {
+  background: var(--w-knob);
+  color: var(--w-on-area);
+}
+/* A warning that runs to two lines is a box, not a pill. */
+.aj-step__ask p.agent-tag {
+  border-radius: var(--w-radius-sm);
+}
+.aj-step:has(> .aj-step__ask)::before {
+  top: 28px;
+}
+.aj-step:has(> .aj-step__ask) .aj-step__title {
+  font-size: var(--w-text-title-s);
+}
+.aj-step__prose {
+  max-width: 68ch;
+  margin-block: 6px 0;
+  font-size: var(--w-text-body);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+/* F7: an answer rendered from markdown (AnswerMarkdown): its paragraphs and lists set the breaks. */
+.aj-md {
+  white-space: normal;
+}
+.aj-md > :first-child {
+  margin-top: 0;
+}
+.aj-md > :last-child {
+  margin-bottom: 0;
+}
+.aj-md p,
+.aj-md ul,
+.aj-md ol,
+.aj-md pre,
+.aj-md blockquote {
+  margin: 0.5em 0;
+}
+.aj-md ul,
+.aj-md ol {
+  padding-inline-start: 1.4em;
+}
+.aj-md ul {
+  list-style: disc;
+}
+.aj-md ol {
+  list-style: decimal;
+}
+.aj-md blockquote {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--w-edge-strong);
+  color: var(--w-ink-soft);
+}
+.aj-md code,
+.aj-row__headline code {
+  padding: 0 4px;
+  border-radius: var(--w-radius-sm, 4px);
+  background: var(--w-sunken);
+  font-family: var(--w-font-mono);
+  font-size: 0.92em;
+}
+.aj-md pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.aj-md pre code {
+  padding: 0;
+  background: none;
+}
+.aj-step__prose[data-clamped] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.aj-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 4px;
+}
+.aj-tokens {
+  font-size: var(--w-text-label);
+  color: var(--w-ink-soft);
+}
+
+/* Reasoning: Claude's own voice, in the AI's lilac. */
+.aj-step[data-kind="reasoning"] .aj-step__icon,
+.aj-step[data-kind="reasoning"] .aj-step__title {
+  color: var(--w-ink-soft);
+}
+.aj-step[data-kind="reasoning"] .aj-step__box {
+  max-width: 70ch;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.aj-step[data-kind="reasoning"] .aj-step__prose {
+  margin: 0;
+  color: var(--w-ink);
+}
+.aj-step[data-kind="text"] .aj-step__prose {
+  color: var(--w-ink-soft);
+}
+.aj-step[data-kind="answer"] .aj-step__icon,
+.aj-step[data-kind="answer"] .aj-step__title {
+  color: var(--w-ink);
+}
+.aj-step[data-kind="answer"] .aj-step__prose {
+  font-weight: 550;
+}
+.aj-step[data-routine] .aj-step__title {
+  font-weight: 500;
+}
+.aj-step[data-kind="route"] .aj-step__title {
+  font-weight: 500;
+}
+
+/* A tool step's result, one line; the chevron opens the input and full result. */
+.aj-fold {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--w-ink-soft);
+  font: inherit;
+  font-size: var(--w-text-small);
+  line-height: 1.45;
+  text-align: start;
+  cursor: pointer;
+}
+.aj-fold:hover {
+  color: var(--w-ink);
+}
+.aj-fold__chev {
+  flex: none;
+  translate: 0 2px;
+  transition: rotate var(--w-dur-quick) var(--w-ease-glide);
+}
+.aj-fold[aria-expanded="true"] .aj-fold__chev {
+  rotate: 90deg;
+}
+.aj-io {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.aj-io__label {
+  margin: 4px 0 0;
+  font-size: var(--w-text-label);
+  font-weight: 600;
+  color: var(--w-ink-soft);
+}
+.aj-io__code {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+  font: var(--w-text-label)/1.5 var(--w-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.aj-answer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 6px 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink);
+}
+.aj-answer[data-allowed="false"] {
+  color: var(--w-danger-ink);
+}
+.aj-footnote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: var(--w-text-label);
+  color: var(--w-ink-soft);
+}
+
+
+.aj-auto {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--w-sunken);
+  color: var(--w-ink-soft);
+  font: 600 var(--w-text-label)/20px var(--w-font-ui);
+}
+.aj-why {
+  margin-block: 2px 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+
+.aj-step__title--plain {
+  font-weight: 500;
+}
+.aj-step[data-failed] .aj-step__title {
+  color: var(--w-danger-ink);
+}
+.aj-answer--waiting {
+  color: var(--w-warning-ink);
+}
+.aj-row__waiting + .aj-row__waiting {
+  display: none;
+}
+.aj-none {
+  margin: 8px 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.aj-log__open {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.aj-log,
+.aj-old {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.aj-facts__soft {
+  display: inline-flex;
+  gap: 4px 10px;
+  color: var(--w-ink-soft);
+}
+.aj-result .agent-list {
+  margin-top: 4px;
+}
+.aj-result__note {
+  margin: 4px 0 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+/* F1 follow-up: a declined job's answer, under the reason it stopped. */
+.aj-result__note + .aj-result__text {
+  margin-top: 8px;
+}
+/* Design pass P3: the activity log's title outranks what's under it. */
+.aj-log__title {
+  margin: 4px 0 8px;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-s);
+  font-weight: 650;
+  color: var(--agent-ink);
+}
+
+/* Design pass 17: a one-line result, lined up with the fold buttons' text. */
+.aj-step__result {
+  margin: 4px 0 0;
+  padding: 2px 0 2px 19px;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+
+/* Design pass 4: the $2 pause's Stop and Continue, with room between them. */
+.aj-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aj-ceiling .aj-decide {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+/* A pair of answers is level: both the primary's height. */
+.aj-decide,
+.agent-request__actions {
+  align-items: center;
+}
+.aj-decide .w-btn,
+.agent-request__actions .w-btn {
+  --btn-h: var(--w-control-lg);
+}
+.aj-detail__row .agent-stop {
+  align-items: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-spin {
+    animation: none;
+  }
+}
+/* A long request stays three lines as the detail's title; "You said" below has it whole. */
+.aj-detail__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+/* The detail's status and its Stop all share a row. */
+.aj-detail__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  width: 100%;
+}
+.aj-detail__row .agent-stop {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+/* F1: a declined job is neutral like a stopped one, never a done job's green. */
+.aj-result[data-status="waiting"] {
+  padding: 10px 12px 2px;
+  border-color: color-mix(in srgb, var(--w-warning) 45%, var(--w-edge));
+}
+/* The title takes focus on open (tabIndex -1): no ring for that programmatic focus. */
+.aj-detail__title:focus {
+  outline: none;
+}
+/* t6-31: a waiting ask's card sits in its step, as mocked; it takes focus from "Waiting for you below". */
+.aj-step__ask {
+  margin-top: 8px;
+}
+.aj-step__ask .agent-request {
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.aj-step__ask .agent-request,
+.aj-waiting-end .agent-request {
+  /* Clear of the menu pill over the page's top when it does have to scroll. */
+  scroll-margin: 96px 0 24px;
+}
+/* A Save card is already a card: never one inside another. */
+.agent-request:has(> .cs) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.agent-request > .cs {
+  margin: 0;
+}
+/* A Save card in its step is already inside the step's box. */
+.aj-step__ask .agent-request > .cs {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.agent-request:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 4px;
+}
+.agent-request:focus:not(:focus-visible) {
+  outline: none;
+}
+.aj-waiting-end {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aj-jump {
+  font-weight: 600;
+}
+
+/* ---- The Agent page, vivid: the yellow ask, the cards that need a yes, calm rows ------------- */
+
+.agent-hero {
+  position: relative;
+  padding: 28px 152px 28px 28px;
+  border-radius: var(--w-radius-xl);
+  color: var(--w-on-area);
+  /* Flat yellow with one lighter circle in the corner. */
+  background:
+    radial-gradient(circle 130px at 100% 0, var(--w-area-2) 99%, transparent),
+    var(--w-area-fill);
+}
+.agent-hero__title {
+  margin: 0 0 16px;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-hero);
+  font-weight: 500;
+  line-height: 1.15;
+}
+.agent-hero .agent-ask__input {
+  height: 56px;
+  border: 0;
+  background: var(--w-knob);
+  color: var(--w-on-area);
+  font-size: var(--w-text-lead);
+}
+.agent-hero .agent-ask__input::placeholder {
+  color: color-mix(in oklch, var(--w-on-area) 65%, transparent);
+}
+.agent-hero .agent-ask__send {
+  border-radius: 999px;
+  background: var(--w-on-area);
+  color: var(--w-knob);
+}
+.agent-hero .agent-ask__input:focus-visible,
+.agent-hero .agent-ask__send:focus-visible {
+  outline: 3px solid var(--w-on-area);
+  outline-offset: 2px;
+}
+.agent-hero .agent-ask__error {
+  padding: 8px 12px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-knob);
+}
+/* The nib stands about 96px tall with its tip on the banner's lower edge (the tip is 11 units above
+   the bottom of its 120x130 drawing). */
+.agent-hero__nib {
+  position: absolute;
+  right: 28px;
+  bottom: -11px;
+  width: 120px;
+  height: 130px;
+  pointer-events: none;
+}
+.agent-hero__nib[data-typing] {
+  --look-x: -7px;
+  --look-y: 5px;
+}
+
+/* Waiting on the user: a yellow card with ink words. */
+.aj-list .aj-row[data-asks],
+.aj-list .aj-row[data-status="waiting"],
+.aj-list .aj-row[data-status="ceiling"] {
+  padding: 24px;
+  background: var(--w-area-fill);
+  color: var(--w-on-area);
+}
+.aj-list .aj-row[data-asks] :is(.aj-status, .aj-row__meta, .aj-row__headline, .aj-row__waiting),
+.aj-list .aj-row[data-status="waiting"] :is(.aj-status, .aj-row__meta, .aj-row__headline, .aj-row__waiting),
+.aj-list .aj-row[data-status="ceiling"] :is(.aj-status, .aj-row__meta, .aj-row__headline, .aj-row__waiting) {
+  color: var(--w-on-area);
+}
+.aj-list .aj-row[data-asks] .aj-row__chev,
+.aj-list .aj-row[data-status="ceiling"] .aj-row__chev {
+  display: none;
+}
+.aj-list .aj-row[data-asks]:focus-visible,
+.aj-list .aj-row[data-status="ceiling"]:focus-visible {
+  outline-color: var(--w-on-area);
+}
+.aj-row__open {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: var(--w-on-area);
+  color: var(--w-knob);
+  font-size: var(--w-text-meta);
+  font-weight: 600;
+}
+/* Calm rows: the status in words with a small dot. */
+.aj-list .aj-status {
+  color: var(--w-ink);
+}
+.aj-list .aj-status svg {
+  display: none;
+}
+.aj-list .aj-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--w-ink-faint);
+}
+/* Done and Declined wear their mark (ink tick, struck line) in the list too, in place of the dot. */
+.aj-list .aj-status[data-status="done"]::before,
+.aj-list .aj-status[data-status="declined"]::before {
+  content: none;
+}
+.aj-list .aj-status[data-status="done"] svg,
+.aj-list .aj-status[data-status="declined"] svg {
+  display: inline;
+}
+.aj-struck {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.aj-list .aj-status[data-status="running"]::before {
+  background: var(--w-yellow-deep);
+}
+.aj-list .aj-status[data-status="error"]::before,
+.aj-list .aj-status[data-status="not_responding"]::before {
+  background: var(--w-danger);
+}
+.aj-list .aj-row__request {
+  font-size: var(--w-text-lede);
+  font-weight: 600;
+}
+
+.agent-stop .agent-stop__open {
+  border: 1.5px solid var(--w-ink);
+  background: transparent;
+  color: var(--w-ink);
+}
+
+/* A job's page: the question on top in yellow. */
+.aj-detail .aj-detail__head {
+  padding: 24px;
+  border-radius: var(--w-radius-xl);
+  background: var(--w-area-fill);
+  color: var(--w-on-area);
+}
+.aj-detail .aj-detail__head .aj-detail__title {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-display-s);
+  font-weight: 500;
+}
+.aj-detail .aj-detail__head .aj-status {
+  color: var(--w-on-area);
+}
+.aj-detail .aj-detail__head .agent-stop__open {
+  border-color: var(--w-on-area);
+  color: var(--w-on-area);
+}
+.aj-timeline__more {
+  align-self: flex-start;
+}
+
+/* Empty pages: one line of pen drawing. */
+.agent-pen {
+  display: inline-block;
+  width: 160px;
+  max-width: 100%;
+  height: 32px;
+  fill: none;
+  stroke: var(--w-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: w-pen 900ms ease-out both;
+}
+.agent-how summary {
+  cursor: pointer;
+  font-size: var(--w-text-meta);
+  font-weight: 600;
+}
+.agent-how p {
+  margin: 8px 0 0;
+  max-width: 56ch;
+  font-size: var(--w-text-meta);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-pen {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .aj-row__open {
+    border: 1px solid ButtonText;
+  }
+  .agent-pen {
+    stroke: CanvasText;
+  }
+}

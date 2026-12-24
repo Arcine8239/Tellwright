@@ -1,0 +1,67 @@
+/* The pairing page, on Whisper's design system: tokens and primitives from app/ui/src/design,
+   bundled into dist/options.css by build.mjs. Layout only below. */
+@import "../src/design/tokens.css";
+@import "../src/design/primitives.css";
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: var(--w-space-12) var(--w-space-6) var(--w-space-16);
+  display: grid;
+  gap: var(--w-space-2);
+}
+.lede {
+  max-width: 62ch;
+  color: var(--w-ink-soft);
+}
+form {
+  margin-top: var(--w-space-8);
+  display: grid;
+  gap: var(--w-space-5);
+}
+#port {
+  width: 8rem;
+}
+#token {
+  font-family: var(--w-font-mono);
+}
+form .w-btn {
+  justify-self: start;
+}
+#status {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+#status[data-tone="ok"] {
+  color: var(--w-success-ink);
+}
+#status[data-tone="warn"] {
+  color: var(--w-warning-ink);
+}
+#status[data-tone="error"] {
+  color: var(--w-danger-ink);
+}
+section {
+  margin-top: var(--w-space-10);
+  padding-top: var(--w-space-6);
+  border-top: 1px solid var(--w-edge);
+  display: grid;
+  gap: var(--w-space-3);
+}
+section h2 {
+  margin: 0;
+}
+section ul {
+  margin: 0;
+  padding-inline-start: var(--w-space-5);
+  display: grid;
+  gap: var(--w-space-2);
+  color: var(--w-ink-soft);
+}

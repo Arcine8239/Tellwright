@@ -1,0 +1,64 @@
+/*
+ * The pinned window: every pinned block on one floating sheet, ruled apart, instead of a stack of cards.
+ * The sheet floats over any app, so it is the only thing here with a fill and a shadow. A transparent
+ * window can't blur the desktop behind it: the fill is near solid (--w-glass-strong), with a bright top edge.
+ */
+.dash-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: calc(100vh - 2 * var(--w-space-2));
+  margin: var(--w-space-2);
+  padding: 0;
+  overflow: hidden auto;
+  color: var(--w-ink);
+  font-family: var(--w-font-ui);
+  background: var(--w-glass-strong);
+  border: 1px solid var(--w-glass-rim);
+  border-radius: var(--w-radius-lg);
+  box-shadow: inset 0 1px 0 var(--w-glass-highlight), var(--w-shadow-2);
+}
+.dash-hud-item { position: relative; flex: none; }
+.dash-hud-item + .dash-hud-item { border-top: 1px solid var(--w-edge); }
+.dash-hud .wb--hud {
+  max-width: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* Unpin: quiet until the block is pointed at or the button is focused, on its own ground so it never
+   sits on a block's words. */
+.dash-hud .dash-hud-unpin {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: var(--w-ink-soft);
+  background: var(--w-glass-strong);
+  border-radius: var(--w-radius-sm);
+  opacity: 0;
+  transition: opacity var(--w-dur-quick) var(--w-ease-glide);
+}
+.dash-hud-item:hover .dash-hud-unpin,
+.dash-hud .dash-hud-unpin:focus-visible { opacity: 1; }
+.dash-hud .dash-hud-unpin:hover { color: var(--w-ink); background: var(--w-sunken); }
+.dash-hud :focus-visible { outline: 2px solid var(--w-action); outline-offset: 2px; }
+.dash-hud .dash-hud-unpin:focus-visible { outline-offset: -2px; }
+
+.dash-hud .dash-hud-problem {
+  padding: var(--w-space-2) var(--w-space-2) var(--w-space-2) var(--w-space-4);
+  color: var(--w-danger-ink);
+  background: transparent;
+  border-radius: 0;
+}
+
+.dash-hud::-webkit-scrollbar { width: 10px; }
+.dash-hud::-webkit-scrollbar-thumb { background: var(--w-edge-strong); border: 3px solid transparent; border-radius: 10px; background-clip: content-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-hud .dash-hud-unpin { transition: none; }
+}
+@media (forced-colors: active) {
+  .dash-hud .dash-hud-unpin { border: 1px solid ButtonText; }
+}

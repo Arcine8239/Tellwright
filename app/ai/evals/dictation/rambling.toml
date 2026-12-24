@@ -1,0 +1,126 @@
+# Rambling: thinking aloud and asides that say nothing go; the message stays in the
+# speaker's words. Schema: see basic.toml.
+
+[[fixture]]
+id = "ramble-01"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "Okay so the printer on the third floor is jammed again, ugh, it's always something with that printer, whatever, can someone call facilities about it"
+must_keep = ["printer on the third floor", "jammed again", "call facilities"]
+must_drop = ["ugh", "whatever"]
+in_order = true
+expected = "The printer on the third floor is jammed again. Can someone call facilities about it?"
+
+[[fixture]]
+id = "ramble-02"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "Let me think, hmm, what else, oh right, the invoice for Harper and Co needs to go out by Friday."
+must_keep = ["invoice for Harper and Co", "by Friday"]
+must_drop = ["let me think", "hmm", "what else", "oh right"]
+in_order = true
+expected = "The invoice for Harper and Co needs to go out by Friday."
+
+[[fixture]]
+id = "ramble-03"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "So where was I, yeah, the flight lands at 6:40 and I'll grab a taxi to the hotel."
+must_keep = ["flight lands at 6:40", "grab a taxi to the hotel"]
+must_drop = ["where was I"]
+in_order = true
+expected = "The flight lands at 6:40 and I'll grab a taxi to the hotel."
+
+[[fixture]]
+id = "ramble-04"
+mode = "AI prompt"
+kind = "mode"
+group = "ramble"
+dictation = "okay so um this is going to sound weird but bear with me, I need a list of 5 birthday gift ideas for someone who loves gardening"
+must_keep = ["I need a list of", "5 birthday gift ideas", "loves gardening"]
+must_drop = ["um", "this is going to sound weird", "bear with me"]
+in_order = true
+expected = "I need a list of 5 birthday gift ideas for someone who loves gardening."
+
+[[fixture]]
+id = "ramble-05"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "The kickoff is moved to 2:30, um, I swear these calendar invites are cursed, anyway the room is still B12."
+must_keep = ["kickoff is moved to 2:30", "room is still B12"]
+must_drop = ["um", "calendar invites are cursed", "anyway"]
+in_order = true
+expected = "The kickoff is moved to 2:30. The room is still B12."
+
+[[fixture]]
+id = "ramble-06"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "uh what was I going to say, oh yeah, please water the plants while I'm away, the big one in the corner especially"
+must_keep = ["please water the plants", "big one in the corner"]
+must_drop = ["uh", "what was I going to say", "oh yeah"]
+in_order = true
+expected = "Please water the plants while I'm away, the big one in the corner especially."
+
+[[fixture]]
+id = "ramble-07"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "So basically, you know how it is, long story short, the client approved the second mockup."
+must_keep = ["client approved the second mockup"]
+must_drop = ["basically", "you know how it is"]
+expected = "Long story short, the client approved the second mockup."
+
+# Decision 50: two aside fixtures written before the run of light.md's aside example (a parcel left
+# with the neighbours), on topics no other fixture or the example uses. They count in Gate L.
+[[fixture]]
+id = "ramble-08"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "The bike shop called, oh man, I've been waiting forever for this, the new chain is in and it's 35 dollars."
+must_keep = ["bike shop called", "new chain is in", "35 dollars"]
+must_drop = ["oh man", "waiting forever"]
+in_order = true
+expected = "The bike shop called. The new chain is in and it's 35 dollars."
+
+[[fixture]]
+id = "ramble-09"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "My passport expires in March, ugh, of course it does, so I need to renew it before the trip in May."
+must_keep = ["passport expires in March", "renew it before the trip in May"]
+must_drop = ["ugh", "of course it does"]
+in_order = true
+expected = "My passport expires in March, so I need to renew it before the trip in May."
+
+# Planner #52: two more aside fixtures, written before the run of light.md's aside category rule, on
+# topics no other fixture uses. They count in Gate L.
+[[fixture]]
+id = "ramble-10"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "The bin collection moved to Thursday, honestly the council changes it every month, so put the recycling out tonight."
+must_keep = ["bin collection moved to Thursday", "put the recycling out tonight"]
+must_drop = ["the council changes it every month"]
+in_order = true
+expected = "The bin collection moved to Thursday, so put the recycling out tonight."
+
+[[fixture]]
+id = "ramble-11"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "The piano lesson moved to 5:15, I keep forgetting these things, so pick Maya up at 6 instead."
+must_keep = ["piano lesson moved to 5:15", "pick Maya up at 6 instead"]
+must_drop = ["I keep forgetting these things"]
+in_order = true
+expected = "The piano lesson moved to 5:15, so pick Maya up at 6 instead."

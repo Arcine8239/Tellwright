@@ -1,0 +1,18 @@
+/* Dev-only gallery frame: the page and grid a dashboard gives its blocks. The blocks style themselves. */
+body { margin: 0; background: var(--w-surface); color: var(--w-ink); font-family: var(--w-font-ui); }
+.g { padding: 28px; }
+.g > section > h2 { margin: 44px 0 16px; font-family: var(--w-font-display); font-size: var(--w-text-hero); font-weight: var(--w-title-weight); letter-spacing: var(--w-title-tracking); }
+.g > section > h2::first-letter { text-transform: uppercase; }
+.g > section:first-child > h2 { margin-top: 0; }
+.g-panel { container-type: inline-size; }
+/* The gap asked of the dashboard page (requests-blocks.md, 1). */
+.g-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row dense; gap: 18px; }
+.g-cell { display: flex; flex-direction: column; min-width: 0; }
+.g-cell > .wb { flex: 1 1 auto; }
+@container (min-width: 520px) { .g-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g-m, .g-l, .g-wide { grid-column: span 2; } }
+@container (min-width: 820px) { .g-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g-l, .g-wide { grid-column: span 3; } }
+@container (min-width: 1100px) { .g-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g-l { grid-column: span 3; } .g-wide { grid-column: 1 / -1; } }
+/* A busy "other app" behind the pinned sheets, so the glass is judged honestly. */
+.g-panel + .g-desk { margin-top: 18px; }
+.g-desk { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; padding: 18px; border-radius: var(--w-radius-lg); background: repeating-linear-gradient(0deg, var(--w-edge-strong) 0 7px, var(--w-surface) 7px 24px); }
+.g-window { width: 320px; }

@@ -1,0 +1,710 @@
+/* The dictation pages in the Daylight look: one column, a home page of
+   grey rounded lists, and each row's own page behind it. No borders around borders, no cards in cards.
+   Plain `w-` primitives plus `ds-` layout. */
+@import "../../design/tokens.css";
+@import "../../design/primitives.css";
+
+.ds-root[data-w-root] {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-4);
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  /* The shell gives every page its top (--w-page-top); the page adds only its foot. */
+  padding-block: 0 var(--w-space-6);
+  line-height: var(--w-leading-snug);
+}
+.ds-back {
+  margin-inline-start: calc(-1 * var(--w-space-3));
+}
+
+/* The home page */
+.ds-homepage .w-banner {
+  margin-bottom: 34px;
+}
+.ds-banner__keys {
+  display: grid;
+  gap: var(--w-space-3);
+  margin-top: auto;
+  padding-top: var(--w-space-4);
+}
+.ds-banner__keys p {
+  margin: 0;
+  font-size: var(--w-text-lead);
+}
+.ds-banner__keys .w-line path {
+  stroke: currentColor;
+}
+.ds-home__modes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-home__modes li + li .w-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 66px;
+  right: var(--w-space-5);
+  height: 1px;
+  background: var(--w-edge);
+}
+.ds-home__modes .w-row__end {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-home__note {
+  margin: var(--w-space-2) var(--w-space-1) 34px;
+}
+
+/* A page */
+.ds-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-4);
+  min-width: 0;
+}
+.ds-head {
+  display: flex;
+  /* Design pass P3: the page's action sits level with its title, however long the description. */
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--w-space-4);
+}
+.ds-head > div {
+  flex: 1 1 320px;
+}
+/* d254: the page's own actions (the after-typing switch, then Add a word), level with the title. */
+.ds-head > .ds-head__actions {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-space-4);
+}
+.ds-head__learn {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-3);
+  max-width: 320px;
+}
+.ds-head__learn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ds-head__learn-text strong {
+  font-size: var(--w-text-small);
+  font-weight: var(--w-weight-medium);
+}
+.ds-head__learn-text span {
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+/* The page title, as .w-title (cross-screen B). */
+.ds-head h1 {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title);
+  line-height: var(--w-leading-tight);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+  text-wrap: balance;
+}
+.ds-head p {
+  /* Clear of the highlighter under the title. */
+  margin: 12px 0 0;
+  max-width: 62ch;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+
+/* A section of a page: a grey rounded group. The clear border shows in Windows High Contrast. */
+.ds-card {
+  min-width: 0;
+  padding-inline: var(--w-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+}
+.ds-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--w-edge);
+}
+.ds-card__head h2 {
+  margin: 0;
+  font-size: var(--w-text-body);
+  font-weight: 600;
+}
+.ds-spacer {
+  flex: 1;
+}
+.ds-pad {
+  padding: 16px 0;
+}
+.ds-meta {
+  color: var(--w-ink-faint);
+  font-size: var(--w-text-label);
+}
+.ds-soft {
+  color: var(--w-ink-soft);
+}
+.ds-error {
+  margin: 0;
+  color: var(--w-danger);
+  font-size: var(--w-text-small);
+}
+
+/* Rows of settings */
+.ds-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-space-4);
+  padding: 16px 0;
+  border-top: 1px solid var(--w-edge);
+}
+.ds-row:first-child {
+  border-top: 0;
+}
+.ds-row__text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+/* Design pass 5: a keybind row's keys and Change stay together at the row's end, and the text gives
+   way first, so all three rows keep one layout at 720. */
+.ds-row--keys .ds-row__text {
+  flex-basis: 140px;
+}
+.ds-row__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--w-space-3);
+  margin-inline-start: auto;
+}
+.ds-row__text strong {
+  display: block;
+  font-size: var(--w-text-small);
+  font-weight: 600;
+}
+.ds-row__text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+
+/* Comment bank */
+.ds-comment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--w-edge);
+  overflow-wrap: anywhere;
+}
+.ds-comment:first-child {
+  border-top: 0;
+}
+.ds-comment q {
+  quotes: none;
+  font-weight: 500;
+}
+.ds-comment__draft {
+  grid-column: 1;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+.ds-comment__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  gap: var(--w-space-2);
+  align-self: start;
+}
+
+/* Mode chips row (rulesheet) */
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-2);
+}
+.ds-sheet textarea {
+  min-height: 320px;
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-body);
+}
+
+/* An in-app link to another section (design pass 14). */
+.ds-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-tide-ink, var(--w-ink));
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ds-link:focus-visible {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Tables */
+.ds-table-wrap {
+  overflow-x: auto;
+}
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--w-text-small);
+}
+.ds-table th {
+  text-align: start;
+  padding: 10px 14px;
+  color: var(--w-ink-faint);
+  font-size: var(--w-text-label);
+  font-weight: 600;
+  border-bottom: 1px solid var(--w-edge);
+}
+.ds-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--w-edge);
+  vertical-align: middle;
+}
+.ds-table tr:last-child td {
+  border-bottom: 0;
+}
+/* The outer cells sit on the page's edges, in line with the headings. */
+.ds-table tr > :first-child {
+  padding-inline-start: 0;
+}
+.ds-table tr > :last-child {
+  padding-inline-end: 0;
+}
+/* Design pass 11: on a narrow page the table keeps every column, Remove included, inside its card. */
+.ds-table td:last-child {
+  white-space: nowrap;
+}
+/* Not the Words table: on a narrow page it is always stacked (its own @container words layout, which
+   sets its cells' padding to 0), and this rule's :first-child outranked that, pushing the word 14px
+   right of the action pills under it (integrator #11 app-check, words.spec "stacked at 720 px"). */
+@container page (max-width: 640px) {
+  .ds-table:not(.ds-words) th,
+  .ds-table:not(.ds-words) td {
+    padding-inline: 6px;
+  }
+  .ds-table:not(.ds-words) th:first-child,
+  .ds-table:not(.ds-words) td:first-child {
+    padding-inline-start: 14px;
+  }
+  .ds-table:not(.ds-words) th:last-child,
+  .ds-table:not(.ds-words) td:last-child {
+    padding-inline-end: 10px;
+  }
+}
+.ds-mono {
+  font-family: var(--w-font-mono);
+  font-size: var(--w-text-label);
+}
+.ds-new-rule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto;
+  gap: 14px;
+  align-items: start;
+}
+.ds-new-rule > :last-child {
+  align-self: end;
+  /* Design pass P3: Add keeps its own size when it wraps onto a row of its own. */
+  justify-self: start;
+}
+
+/* vc-hunt-M26: a button that is off but keeps focus (aria-disabled) looks off, as :disabled does. */
+.ds-page .w-btn[aria-disabled="true"]:not([aria-busy="true"]) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Key capture slot */
+.ds-capture {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1.5px dashed var(--w-tide);
+  border-radius: var(--w-radius-sm);
+  background: var(--w-tide-tint);
+  color: var(--w-tide-ink);
+  font-size: var(--w-text-small);
+}
+
+/* Model cards */
+.ds-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  column-gap: var(--w-space-6);
+}
+.ds-model {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px var(--w-space-5);
+}
+/* A card that is one row keeps the card's side padding. */
+.ds-card.ds-row {
+  padding-inline: var(--w-space-5);
+}
+.ds-words-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--w-space-1);
+  white-space: nowrap;
+}
+.ds-head__tile {
+  margin-top: 12px;
+}
+.ds-model__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ds-model h3 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--w-text-body);
+  font-weight: 600;
+}
+.ds-model p {
+  margin: 0;
+  font-size: var(--w-text-small);
+  /* cl-audit-M2: a Windows folder path has no place to break. */
+  overflow-wrap: anywhere;
+}
+.ds-mem {
+  display: flex;
+  justify-content: space-between;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+
+.ds-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-warning-tint);
+  color: var(--w-ink);
+  font-size: var(--w-text-small);
+}
+.ds-callout svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--w-warning-ink);
+}
+
+.ds-status {
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.ds-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-space-3);
+}
+
+.ds-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ds-path {
+  overflow-wrap: anywhere;
+}
+.ds-callout--inset {
+  margin: 0 0 16px;
+}
+
+.ds-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+  border-top: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+/* Inside its own well, the confirm keeps a margin the rows no longer have. */
+.ds-confirm.ds-pad,
+.ds-confirm.ds-row {
+  padding-inline: 16px;
+}
+.ds-confirm p {
+  margin: 0;
+  font-size: var(--w-text-small);
+}
+
+/* Your words (t10 W7) */
+.ds-card.ds-row {
+  border-top-color: transparent;
+}
+.ds-words-tools .w-field {
+  flex: 0 1 240px;
+}
+.ds-words td:first-child {
+  white-space: nowrap;
+}
+/* cl-audit-W6: a spelling or heard form can be 64 characters: past 24ch it wraps, in its own box,
+   instead of scrolling the table sideways. */
+.ds-words .ds-word strong,
+.ds-words .w-chip {
+  max-width: 24ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ds-words .w-chip {
+  height: auto;
+  min-height: 24px;
+  padding-block: 4px;
+  line-height: 1.3;
+}
+.ds-word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-space-2);
+}
+/* A glossary: the term is the thing on the line. */
+.ds-word strong {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-s);
+  font-weight: 620;
+  color: var(--w-ink);
+}
+.ds-word__pin {
+  display: inline-flex;
+  color: var(--w-tide);
+}
+.ds-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+th.ds-num {
+  text-align: end;
+}
+/* Learned once, not used yet: the chip is drawn open, so it reads as waiting, not in use. */
+.ds-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ds-pending .w-chip {
+  background: transparent;
+  outline: 1px dashed var(--h-ink);
+  outline-offset: -1px;
+}
+/* vc-hunt-M22: what Keep or Never learn just did, said politely; no room taken until it says something. */
+.ds-words-said {
+  margin: 0;
+}
+.ds-words-said:not(:empty) {
+  padding: 10px 0 14px;
+}
+/* vc-hunt-M22: an answer that is off while its change runs keeps focus (aria-disabled), and looks off. */
+.ds-words-actions .w-btn[aria-disabled="true"]:not([aria-busy="true"]) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+/* vc-hunt-M22: focus lands on the list's card when the last word to review is answered. */
+.ds-words-card[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+}
+/* Decision 168: a paused learned form. It says so in words, not by colour alone, so it reads
+   the same in High Contrast; the chip is crossed through, and the reason sits under the forms. */
+.ds-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-off .w-chip {
+  text-decoration: line-through;
+}
+.ds-off__tag {
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+.ds-off-note {
+  display: block;
+  margin-top: var(--w-space-1);
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.ds-words-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--w-space-1);
+}
+/* vc-t10-4-L2 (2), d244: the More menu opens in the row, beside its button (the table's wrapper scrolls, so a
+   popover would be clipped on the last rows). A border keeps it a group in High Contrast too. */
+.ds-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-space-1);
+}
+.ds-more__menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-md);
+  background: var(--w-surface);
+}
+.ds-words tr[data-state="removed"] .ds-word strong {
+  color: var(--w-ink-soft);
+}
+.ds-nowrap {
+  white-space: nowrap;
+}
+.ds-words-new,
+.ds-words-edit {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) auto;
+  gap: 14px;
+  align-items: start;
+}
+/* Level with the inputs, below their labels. */
+.ds-words-new > :last-child,
+.ds-words-edit > :last-child {
+  margin-top: 24px;
+}
+
+/* W-b (live test of #9): the words list never scrolls sideways. In table form the "Last used"
+   header names the column; once the card is too narrow for five columns, each word stacks: the
+   word, its heard forms, a quiet line with where it came from and when it was last used, then its
+   actions in a row under it. Measured on the card, so the Dictation nav's own collapse is allowed for. */
+.ds-words-card {
+  container: words / inline-size;
+}
+.ds-words__inline-label {
+  display: none;
+}
+.ds-words-review {
+  justify-content: center;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+@container words (max-width: 760px) {
+  .ds-words-card .ds-table-wrap {
+    overflow-x: visible;
+  }
+  .ds-words thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ds-words,
+  .ds-words tbody {
+    display: block;
+  }
+  .ds-words tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "word word"
+      "heard heard"
+      "from used"
+      "actions actions";
+    align-items: center;
+    gap: 6px 10px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--w-edge);
+  }
+  .ds-words tr:last-child {
+    border-bottom: 0;
+  }
+  .ds-words td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .ds-words__word {
+    grid-area: word;
+    white-space: normal;
+  }
+  .ds-words__heard {
+    grid-area: heard;
+  }
+  .ds-words__from {
+    grid-area: from;
+    font-size: var(--w-text-label);
+  }
+  .ds-words__used {
+    grid-area: used;
+    text-align: start;
+    font-size: var(--w-text-label);
+  }
+  .ds-words__from::after {
+    content: "·";
+    margin-inline-start: 10px;
+    color: var(--w-ink-faint);
+  }
+  .ds-words__inline-label {
+    display: inline;
+  }
+  .ds-words__actions {
+    grid-area: actions;
+  }
+  .ds-words .ds-words-actions {
+    justify-content: flex-start;
+  }
+  /* VC L2: only a ghost button leading the row (no outline) is pulled back, so its icon or text
+     sits on the text column; an outlined Keep or Keep all pill lines up with the word itself. */
+  .ds-words .ds-words-actions > .w-btn--ghost:first-child {
+    margin-inline-start: -8px;
+  }
+  .ds-words tr[data-editing] {
+    grid-template-areas: none;
+    grid-template-columns: 1fr;
+  }
+  .ds-words-edit,
+  .ds-words-new {
+    grid-template-columns: 1fr;
+  }
+  .ds-words-edit > :last-child,
+  .ds-words-new > :last-child {
+    margin-top: 0;
+  }
+}

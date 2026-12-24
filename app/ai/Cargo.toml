@@ -1,0 +1,42 @@
+[package]
+name = "whisper-ai"
+version = "0.1.0"
+description = "Whisper's AI layer: speech, text model, rewriting, learning, meetings. No Tauri."
+edition = "2021"
+publish = false
+
+[features]
+# Suites that need the real models on disk ($env:WHISPER_MODELS, else %USERPROFILE%\Whisper-models). Run by scripts/app-check.ps1.
+model-tests = ["sherpa"]
+# sherpa-onnx through k2-fsa's official `sherpa-onnx` crate, shared libraries (t6 D1-SPEECH route).
+# Build with SHERPA_ONNX_LIB_DIR = <models_dir>/sherpa-onnx-lib-v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib/lib
+# (fetch-models.ps1 puts it there; app-check sets it). Unset, the build fails: .cargo/config.toml
+# gives it a non-folder value so sherpa-onnx-sys never downloads anything.
+# The crate version must equal the library release in manifest.toml.
+sherpa = ["dep:sherpa-onnx"]
+
+[dependencies]
+anyhow = "1.0.95"
+chrono = "0.4"
+crossbeam-channel = "0.5"
+# llama-server over loopback HTTP (D1-LLM): blocking client. The user's own servers and online
+# providers (providers/net.rs): async client with rustls, as the core uses.
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Runs providers/net.rs's requests, so a stop can drop one mid-reply; already in the tree via reqwest.
+tokio = { version = "1.43.0", features = ["net", "rt-multi-thread", "time"] }
+# recorded.toml (D1-LLM) and the whisper-eval fixtures.
+toml = "0.8"
+sherpa-onnx = { version = "=2.0.3", default-features = false, features = ["shared"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# SHGetKnownFolderPath: the profile folder, never a relative path from an empty %USERPROFILE%.
+# ProcessStatus/Threading: the text model server's memory, for the evals' RAM figure.
+windows = { version = "0.61.3", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell"] }
+
+[dev-dependencies]
+# The one real-environment test per path function sets env vars; #[serial] keeps them from racing.
+serial_test = "3"
+# A scripted llama-server for the queue tests (llm_fake.rs).
+tiny_http = "0.12"

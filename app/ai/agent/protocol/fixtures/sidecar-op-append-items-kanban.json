@@ -1,0 +1,16 @@
+{
+  "type": "op",
+  "op_id": "8dae6a5c-4fb0-4cb3-9e95-7a6b5c4d3e2f",
+  "job": "j1",
+  "op": {
+    "op": "append_items",
+    "block_id": 19,
+    "items": [
+      {
+        "title": "Garden report draft",
+        "due": "2026-12-02"
+      }
+    ],
+    "column": "To do"
+  }
+}

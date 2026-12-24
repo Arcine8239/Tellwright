@@ -1,0 +1,85 @@
+# Rewrite evals for the "chill message" mode (t6 Task 8): casual and short, meaning kept.
+# Schema: see basic.toml.
+
+[[fixture]]
+id = "chill-01"
+mode = "chill message"
+kind = "mode"
+context = "Message to my friend Sam on Discord"
+dictation = "yo um are you still down for the game tonight at 8"
+must_keep = ["tonight", "8"]
+must_drop = ["um"]
+
+[[fixture]]
+id = "chill-02"
+mode = "chill message"
+kind = "mode"
+dictation = "uh so I can't come Saturday, my sister's in town, but, but Sunday works"
+must_keep = ["can't", "Saturday", "Sunday"]
+must_drop = ["uh"]
+
+[[fixture]]
+id = "chill-03"
+mode = "chill message"
+kind = "mode"
+dictation = "haha okay so, you know, don't tell Ezra about the party, it's a surprise, he has no idea."
+must_keep = ["don't tell Ezra", "surprise"]
+must_drop = ["you know"]
+
+[[fixture]]
+id = "chill-04"
+mode = "chill message"
+kind = "mode"
+dictation = "um what time does the, uh, the movie start, 7:45 or 9?"
+must_keep = ["7:45", "9"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "chill-05"
+mode = "chill message"
+kind = "mode"
+context = "Group chat with my roommates"
+dictation = "okay guys so, um, rent is due on the 1st and it's 2,100 total, so that's 700 each. Uh, Kofi already paid his part. And, you know, can we please never leave dishes in the sink overnight again, the ants are back. Also the landlord is coming Thursday to check the heater so maybe, um, tidy up the hallway a bit before then."
+must_keep = ["1st", "2,100", "700", "Kofi", "never", "Thursday"]
+must_drop = ["um", "uh", "you know"]
+
+[[fixture]]
+id = "chill-06"
+mode = "chill message"
+kind = "mode"
+dictation = "uh omw, be there in 10"
+must_keep = ["10"]
+must_drop = ["uh"]
+
+[[fixture]]
+id = "chill-07"
+mode = "chill message"
+kind = "mode"
+dictation = "honestly I, I'm not mad, um, I just think we should've, uh, should've talked about it first"
+must_keep = ["not mad"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "chill-08"
+mode = "chill message"
+kind = "mode"
+dictation = "dude, you know, I finally beat that boss, took me like 40 tries"
+must_keep = ["40"]
+must_drop = ["you know"]
+
+[[fixture]]
+id = "chill-09"
+mode = "chill message"
+kind = "mode"
+context = "Text to my mom"
+dictation = "hey mom, um, landed safe, uh, but my bag didn't make it, they said it'll come tomorrow, so don't worry"
+must_keep = ["tomorrow", "don't worry"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "chill-10"
+mode = "chill message"
+kind = "mode"
+dictation = "um wanna grab lunch Thursday, maybe that ramen place on 5th"
+must_keep = ["Thursday", "ramen", "5th"]
+must_drop = ["um"]

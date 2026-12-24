@@ -1,0 +1,116 @@
+# Rewrite evals for the "AI prompt" mode (t6 Task 8): the app picks it for a ChatGPT window, so it
+# is plain dictation and gets the light edit (aiprompt-01 had become a
+# rewritten, formal prompt). Never answered. Schema: see basic.toml. Constraints are spoken as "do
+# not" so "not" survives.
+
+[[fixture]]
+id = "aiprompt-01"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+context = "Prompt for ChatGPT"
+dictation = "um so draft me a, a shell command that counts the photos in a folder and, uh, prints a total for each year. Do not install any extra tools, only what the system already has."
+must_keep = ["draft me a", "photos", "year", "not", "already has"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "Draft me a shell command that counts the photos in a folder and prints a total for each year. Do not install any extra tools, only what the system already has."
+
+[[fixture]]
+id = "aiprompt-02"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "uh summarize this article in, um, in 5 bullet points for a garden club newcomer"
+must_keep = ["5", "bullet", "garden club"]
+must_drop = ["uh", "um"]
+in_order = true
+expected = "Summarize this article in 5 bullet points for a garden club newcomer."
+
+[[fixture]]
+id = "aiprompt-03"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "Okay, you know, I want you to act as a, a travel planner. I'm going to Lisbon for 4 days in April, um, I'm not into museums, I like food and walking. Keep everything under 50 euros a person."
+must_keep = ["Lisbon", "4 days", "April", "museums", "I like food and walking", "50 euros"]
+must_drop = ["you know", "um"]
+in_order = true
+expected = "I want you to act as a travel planner. I'm going to Lisbon for 4 days in April. I'm not into museums, I like food and walking. Keep everything under 50 euros a person."
+
+[[fixture]]
+id = "aiprompt-04"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "um can you explain how, how DNS works, but not at a beginner level, I already know what an IP address is"
+must_keep = ["DNS", "not", "IP address"]
+must_drop = ["um"]
+in_order = true
+expected = "Can you explain how DNS works, but not at a beginner level? I already know what an IP address is."
+
+[[fixture]]
+id = "aiprompt-05"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+context = "Prompt for Claude"
+dictation = "So, uh, I have a spreadsheet with about 3,000 rows of customer orders, the columns are order ID, date, region and total. Um, I want a formula that, that gives me the total per region for Q3 only, so July through September. You know, I'm using Google Sheets, not Excel. And, uh, explain the formula in one or two sentences after."
+must_keep = ["3,000", "region", "Q3", "July", "September", "Google Sheets", "not Excel"]
+must_drop = ["uh", "um", "you know"]
+in_order = true
+expected = "I have a spreadsheet with about 3,000 rows of customer orders. The columns are order ID, date, region and total. I want a formula that gives me the total per region for Q3 only, so July through September. I'm using Google Sheets, not Excel. And explain the formula in one or two sentences after."
+
+[[fixture]]
+id = "aiprompt-06"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "uh translate thank you for coming into Japanese"
+must_keep = ["thank you for coming", "Japanese"]
+must_drop = ["uh"]
+in_order = true
+expected = 'Translate "thank you for coming" into Japanese.'
+
+[[fixture]]
+id = "aiprompt-07"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "Write a, um, a cover letter for a junior designer role at Brightwell Studio. Keep it under 300 words and, uh, do not mention salary."
+must_keep = ["Brightwell Studio", "300 words", "not", "salary"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "Write a cover letter for a junior designer role at Brightwell Studio. Keep it under 300 words and do not mention salary."
+
+[[fixture]]
+id = "aiprompt-08"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "um I'm debugging a, a React app, the useEffect hook runs twice on mount in development, uh, why does that happen and how do I stop it"
+must_keep = ["React", "useEffect", "twice", "how do I stop it"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "I'm debugging a React app, the useEffect hook runs twice on mount in development. Why does that happen and how do I stop it?"
+
+[[fixture]]
+id = "aiprompt-09"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "Okay so, um, give me a, a 4-week running plan for a 10K. I can run 3 days a week and, uh, do not include hill workouts because my knee hurts on hills."
+must_keep = ["4-week", "10K", "3 days", "not", "hill"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "Give me a 4-week running plan for a 10K. I can run 3 days a week and do not include hill workouts because my knee hurts on hills."
+
+[[fixture]]
+id = "aiprompt-10"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "you know what, um, list 10 names for a coffee shop that sound cozy but, but not cheesy"
+must_keep = ["10", "coffee shop", "not cheesy"]
+must_drop = ["you know", "um"]
+in_order = true
+expected = "List 10 names for a coffee shop that sound cozy but not cheesy."

@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "resources": {
+      "resources": "resources",
+      "sherpa-libs": ".",
+      "../ai/agent/dist": "agent",
+      "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "ONNXRUNTIME-THIRD-PARTY-NOTICES.txt": "ONNXRUNTIME-THIRD-PARTY-NOTICES.txt",
+      "THIRD-PARTY-DEPENDENCIES.md": "THIRD-PARTY-DEPENDENCIES.md"
+    }
+  }
+}

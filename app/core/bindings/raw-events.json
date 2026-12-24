@@ -1,0 +1,76 @@
+{
+  "agent-icon-anchor": {
+    "payload": "{ right: boolean, bottom: boolean, dropped: boolean, still: boolean }: the window's corner holding the character; still over a full-screen app",
+    "to": "agent-icon"
+  },
+  "agent-icon-drag": {
+    "payload": "null: a drag of the character began; the core moves the window until the button is let go",
+    "to": "core, from agent-icon"
+  },
+  "agent-icon-ready": {
+    "payload": "null: the page listens for agent-icon-anchor now",
+    "to": "core, from agent-icon"
+  },
+  "agent-icon-rects": {
+    "payload": "{ rects: {x,y,width,height}[] } (physical px)",
+    "to": "core, from agent-icon"
+  },
+  "agent-icon-wheel": {
+    "payload": "{ open: boolean }: open focuses the icon, close gives focus back (t8-vf-83)",
+    "to": "core, from agent-icon"
+  },
+  "agent-mic": {
+    "payload": "number (RMS 0..1, ~20 Hz) while the voice agent listens; null when it stops",
+    "to": "agent-icon"
+  },
+  "agent-talk": {
+    "payload": "null: as a press of the agent key; sent only on the user's click",
+    "to": "core, from agent-icon"
+  },
+  "ai-config-changed": {
+    "payload": "null: a choice, a key or a state changed; read get_ai_config again",
+    "to": "all windows"
+  },
+  "mic-level": {
+    "payload": "number[] (waveform buckets)",
+    "to": "overlay only"
+  },
+  "mic-meter": {
+    "payload": "number (RMS 0..1, ~20 Hz)",
+    "to": "the window that called mic_level_start"
+  },
+  "overlay-exit": {
+    "payload": "null",
+    "to": "overlay"
+  },
+  "overlay-rects": {
+    "payload": "{ rects: {x,y,width,height}[] } (physical px)",
+    "to": "core, from overlay"
+  },
+  "overlay:DraftDone": {
+    "payload": "{ type: \"DraftDone\", missing: { kind: \"Number\" | \"Name\" | \"Negation\", text: string }[] }",
+    "rule": "empty missing: no chip; the chip's Use my words calls use_my_words(), which pastes the tidied transcript; Enter still accepts the draft; no automatic retry or swap. Before DraftDone, DraftReplace { text } replaces the streamed preview when the cleaned final reply differs; the inserted text is always that final reply (R-M6)",
+    "to": "overlay"
+  },
+  "overlay:Error": {
+    "codes": [
+      "mic_permission",
+      "mic_missing",
+      "mic_silent",
+      "model_missing",
+      "model_failed",
+      "job_too_long"
+    ],
+    "payload": "{ type: \"Error\", message: \"<code>: <detail>\" }",
+    "rule": "an error the user must see is sent as Show { placement: \"centered\" } then Error; the overlay drops an Error that arrives while it is hidden (a cancelled session's late error sends no Show), t6-vf-29",
+    "to": "overlay"
+  },
+  "tray-action": {
+    "payload": "\"dictate\" | \"meeting\" | \"meeting_flag\" | \"agent\" | \"agent_requests\"",
+    "to": "every window"
+  },
+  "work-mode": {
+    "payload": "{ state: \"Off\" | \"Loading\" | \"On\", cause: \"Manual\" | \"Idle\" | \"Startup\", error: string | null (why a start failed; Off only) }",
+    "to": "every window"
+  }
+}

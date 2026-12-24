@@ -1,0 +1,182 @@
+/* First run on the "One line" design: the steps as stops on one line on the left,
+   one job per step in the single inset panel on the right. Hairlines, not cards. */
+
+.fr {
+  display: flex;
+  /* The window's height exactly: a long step scrolls inside the stage, and the rail's note stays on screen. */
+  height: 100vh;
+  overflow: hidden;
+  background: var(--w-ground);
+  color: var(--w-ink);
+  font-family: var(--w-font-ui);
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tideline */
+.fr-path {
+  width: 248px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px;
+  overflow-y: auto;
+  background: var(--w-ground);
+}
+.fr-brand { display: flex; align-items: center; gap: 10px; padding: 0 4px 28px; font-family: var(--w-font-display); font-weight: 650; font-size: 18px; letter-spacing: -0.01em; }
+.fr-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; position: relative; }
+.fr-steps::before { content: ""; position: absolute; left: 11px; top: 14px; bottom: 14px; width: 1.5px; background: var(--w-edge); }
+.fr-step { position: relative; display: flex; align-items: center; gap: 12px; height: 38px; color: var(--w-ink-soft); font-size: var(--w-text-small); }
+.fr-step > button { all: unset; display: flex; align-items: center; gap: 12px; flex: 1; height: 100%; border-radius: var(--w-radius-sm); cursor: pointer; }
+.fr-step > button:hover { color: var(--w-ink); }
+.fr-step > button:focus-visible { outline: 2px solid var(--w-ink); outline-offset: 2px; }
+.fr-knot { position: relative; width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--w-ground); transition: background-color var(--w-dur-base) var(--w-ease-glide); }
+.fr-knot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--w-edge-strong); background: var(--w-ground); box-sizing: border-box; }
+.fr-step[data-state="done"] { color: var(--w-ink); }
+.fr-step[data-state="done"] .fr-knot { color: var(--w-ink); }
+.fr-step[data-state="done"] .fr-knot::after { display: none; }
+.fr-step[data-state="done"] .fr-knot svg { animation: fr-settle var(--w-dur-settle) var(--w-ease-settle) both; }
+.fr-step[aria-current="step"] { color: var(--w-ink); font-weight: 600; }
+.fr-step[aria-current="step"] .fr-knot { background: var(--w-sunken); }
+.fr-step[aria-current="step"] .fr-knot::after { width: 10px; height: 10px; border: 0; background: var(--w-tide); }
+.fr-opt { margin-left: auto; color: var(--w-ink-faint); font-size: var(--w-text-label); font-weight: 400; }
+.fr-path-foot { margin: auto 0 0; padding: 0 4px; color: var(--w-ink-faint); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+
+/* The stage */
+.fr-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: 10px 10px 10px 0; background: var(--w-surface); border: 1px solid var(--w-edge); border-radius: var(--w-radius-lg); }
+.fr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 48px 56px 8px; display: flex; flex-direction: column; gap: 28px; animation: fr-glide var(--w-dur-base) var(--w-ease-glide) both; }
+.fr-body:focus { outline: none; }
+.fr-title h1 { margin: 0; font-family: var(--w-font-display); font-size: var(--w-text-title); font-weight: var(--w-title-weight); letter-spacing: var(--w-title-tracking); line-height: var(--w-leading-tight); text-wrap: balance; max-width: 30ch; }
+.fr-title p { margin: 8px 0 0; max-width: 62ch; color: var(--w-ink-soft); line-height: var(--w-leading-body); }
+.fr-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 56px 26px; }
+.fr-spacer { flex: 1; }
+.fr-hint { color: var(--w-ink-faint); font-size: var(--w-text-label); }
+
+.fr-card { border-block: 1px solid var(--w-edge); }
+.fr-soft { color: var(--w-ink-soft); }
+.fr-meta { margin: 0; color: var(--w-ink-faint); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+.fr-mono { font-family: var(--w-font-mono); font-size: var(--w-text-label); }
+.fr-label { font-size: var(--w-text-label); font-weight: 600; color: var(--w-ink-soft); }
+
+.fr-rows { display: flex; flex-direction: column; padding: 0 20px; border: 1px solid transparent; border-radius: var(--w-radius-lg); background: var(--w-sunken); }
+.fr-row { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--w-edge); }
+.fr-row:first-child { border-top: 0; }
+.fr-row-text { flex: 1; min-width: 0; }
+.fr-row-text strong, .fr-row-text label { display: block; font-weight: 600; font-size: var(--w-text-small); }
+.fr-row-text span { display: block; margin-top: 2px; color: var(--w-ink-soft); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+.fr-tick { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--w-ink); color: var(--w-on-action); }
+.fr-tick[data-tone="warn"] { background: var(--w-warning-tint); color: var(--w-warning-ink); }
+.fr-tick[data-tone="idle"] { background: var(--w-sunken); color: var(--w-ink-soft); }
+/* The shared .w-input is full width and loads after this file, so the dropdown names its own size here
+   (t6-19): 300 px beside its label and hint, never shrinking them to nothing; half the row at most. */
+.fr-row .fr-select { flex: none; width: 300px; max-width: 50%; text-overflow: ellipsis; }
+
+/* Practice desk: a text box with the overlay pill over it */
+.fr-desk { position: relative; padding: 60px 28px 28px; border-radius: var(--w-radius-xl); background: var(--w-sunken); border: 1px solid var(--w-edge); }
+.fr-practice { width: 100%; min-height: 104px; box-sizing: border-box; resize: vertical; }
+.fr-practice:focus-visible { outline: 2px solid var(--w-ink); outline-offset: 3px; border-color: var(--w-ink); }
+/* Above the box, as the overlay sits over a text field, never on its first line (t9-vf-96). */
+.fr-pill-spot { position: absolute; left: 50%; top: 28px; transform: translate(-50%, -50%); max-width: calc(100% - 32px); }
+.fr-pill { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; font-size: var(--w-text-small); white-space: nowrap; overflow: hidden; }
+/* The overlay's capsule: the words sit on the line. */
+.w-glass.fr-capsule { border-radius: var(--w-radius-lg); padding-bottom: 6px; }
+.fr-capsule .w-line { display: block; width: calc(100% - 32px); margin: 0 16px; }
+.fr-pill .fr-partial { color: var(--w-ink-faint); }
+/* A pill that runs out of room says so (vc-hunt-L22). */
+.fr-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fr-ai-word { color: var(--w-ink); font-weight: 700; }
+
+.fr-howto { display: grid; grid-template-columns: auto 1fr; gap: 14px 18px; align-items: center; font-size: var(--w-text-small); }
+.fr-howto span { color: var(--w-ink-soft); }
+.fr-howto strong { color: var(--w-ink); font-weight: 600; }
+.fr-howto--wide { grid-template-columns: minmax(140px, 180px) 1fr; gap: 12px 24px; }
+
+.fr-script { list-style: none; margin: 0; padding: 22px 0; display: flex; flex-direction: column; gap: 18px; }
+.fr-script li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; }
+.fr-draft { max-width: 520px; padding: 14px 16px; border-radius: var(--w-radius-md); background: var(--w-surface); border: 1px solid var(--w-edge-strong); box-shadow: var(--w-shadow-2); line-height: var(--w-leading-body); }
+.fr-tries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--w-text-small); }
+.fr-tries mark { background: color-mix(in oklch, var(--w-yellow) 35%, var(--w-surface)); color: var(--w-ink); border-radius: 4px; padding: 0 4px; margin-right: 6px; }
+
+.fr-states { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.fr-state { padding: 20px 0; display: flex; flex-direction: column; gap: 12px; }
+.fr-state h2 { margin: 0; font-size: var(--w-text-body); font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.fr-state ul { margin: 0; padding-left: 18px; color: var(--w-ink-soft); font-size: var(--w-text-small); line-height: var(--w-leading-body); }
+.fr-state[data-on] { border-top: 2px solid var(--w-ink); }
+
+.fr-howsteps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; }
+.fr-howsteps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--w-edge); font-size: var(--w-text-small); line-height: var(--w-leading-body); }
+.fr-howsteps li:first-child { border-top: 0; }
+.fr-howsteps li::before { content: counter(s); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--w-sunken); color: var(--w-ink-soft); font-size: var(--w-text-label); font-weight: 600; }
+.fr-copyline { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; padding: 2px 4px 2px 10px; border-radius: var(--w-radius-sm); background: var(--w-sunken); border: 1px solid var(--w-edge); vertical-align: middle; }
+
+.fr-callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: var(--w-radius-md); font-size: var(--w-text-small); line-height: var(--w-leading-body); color: var(--w-ink-on-tint); }
+.fr-callout svg { flex: none; margin-top: 2px; }
+.fr-callout[data-tone="warn"] { background: var(--w-warning-tint); }
+.fr-callout[data-tone="warn"] svg { color: var(--w-warning-ink); }
+.fr-callout[data-tone="info"] { background: var(--w-info-tint); }
+.fr-callout[data-tone="info"] svg { color: var(--w-info-ink); }
+.fr-callout[data-tone="ok"] { background: var(--w-success-tint); }
+.fr-callout[data-tone="ok"] svg { color: var(--w-success-ink); }
+
+.fr-meter { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 0; }
+.fr-meter__line { flex: 1 1 200px; min-width: 0; }
+.fr-waiting { display: flex; align-items: center; gap: 10px; color: var(--w-ink-soft); font-size: var(--w-text-small); }
+
+/* Starts visible: the step is readable on its first frame, then settles 4px. */
+@keyframes fr-glide { from { opacity: 0.6; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fr-settle { from { transform: scale(0.6); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-body { animation: fr-fade var(--w-dur-quick) linear both; }
+  .fr-step[data-state="done"] .fr-knot svg { animation: none; }
+}
+@keyframes fr-fade { from { opacity: 0.4; } to { opacity: 1; } }
+
+@media (max-width: 760px) {
+  /* vc-hunt-L20: the window opens 720 wide, so the step list stays, in a rail as wide as the app's
+     sidebar. */
+  .fr-path { width: 200px; padding: 18px 12px; }
+  .fr-body, .fr-bar { padding-left: 24px; padding-right: 24px; }
+  /* t6-vf-216: half a narrow row cut long device names short; the dropdown goes under its label
+     and takes the row's full width. */
+  .fr-row:has(> .fr-select) { flex-wrap: wrap; }
+  .fr-row:has(> .fr-select) .fr-row-text { flex-basis: 100%; }
+  .fr-row .fr-select { width: 100%; max-width: none; }
+}
+
+/* Narrower than the window opens (a very small screen): the steps give way to the page. */
+@media (max-width: 600px) {
+  .fr { flex-direction: column; }
+  .fr-path { width: auto; padding: 16px 20px; }
+  .fr-stage { margin: 0 8px 8px; }
+  .fr-steps, .fr-path-foot { display: none; }
+  .fr-brand { padding-bottom: 0; }
+}
+
+/* All set's practice take (t9 onboarding-tryit): the three steps light up as the core's overlay
+   events arrive; the core's own overlay shows over the box. */
+.fr-take-box { display: flex; flex-direction: column; gap: 10px; padding: 0 0 20px; }
+.fr-take { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fr-take li { display: flex; align-items: center; gap: 10px; font-size: var(--w-text-small); color: var(--w-ink-soft); }
+.fr-take-mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--w-text-small); font-weight: var(--w-weight-semibold); background: var(--w-sunken); border: 1px solid var(--w-edge); color: var(--w-ink-soft); }
+.fr-take li[data-state="now"] { color: var(--w-ink); font-weight: var(--w-weight-semibold); }
+.fr-take li[data-state="now"] .fr-take-mark { background: var(--w-tide); border-color: var(--w-tide); color: var(--w-on-tide); }
+.fr-take li[data-state="done"] { color: var(--w-ink); }
+.fr-take li[data-state="done"] .fr-take-mark { background: var(--w-success-tint); border-color: transparent; color: var(--w-success-ink); }
+.fr-take li[data-state="done"] .fr-take-mark svg { animation: fr-settle var(--w-dur-settle) var(--w-ease-settle) both; }
+/* After its base rule on purpose: same selector, same specificity, so the later rule wins. */
+@media (prefers-reduced-motion: reduce) {
+  .fr-take li[data-state="done"] .fr-take-mark svg { animation: none; }
+}
+.fr-take li[data-state="optional"] .fr-take-mark { background: transparent; border-style: dashed; }
+.fr-take-live { display: flex; flex-direction: column; gap: 10px; }
+.fr-take-status { margin: 0; min-height: 1.4em; font-size: var(--w-text-small); color: var(--w-ink); }
+.fr-take-detail { display: block; margin-top: 4px; color: var(--w-ink-soft); }
+
+/* Windows High Contrast drops fills: the current step's dot and the take's "now" mark keep a system
+   colour (vc-hunt-L22). */
+@media (forced-colors: active) {
+  .fr-step[aria-current="step"] .fr-knot::after { background: Highlight; }
+  .fr-take li[data-state="now"] .fr-take-mark { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+}

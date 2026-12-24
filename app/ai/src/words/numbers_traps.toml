@@ -1,0 +1,759 @@
+# d257 number-format traps (Planner), written apart from the implementation.
+# For the words-to-digits rule in the tidy step. Input = what the recogniser may hand the tidy step
+# (spoken-form text, lower case or capitalised as shown). Pass rules per case:
+#   expect      = the output must equal this exactly (text, ignoring a final full stop)
+#   expect_any  = the output must equal one of these (conventions that are all acceptable)
+#   never       = no output may contain any of these substrings (a word turned into a digit where
+#                 it is not a quantity, or a name or phrase damaged)
+# SCORING (v2, after VC's read): the output decides by expect / expect_any / contains ONLY (contains is
+# matched case-insensitively, as a substring). "keep" means
+# no UNLISTED change: a keep_* case whose expect_any lists a changed form allows that form. A case whose
+# expect_any lists the input itself and the output equals the input is correct for a keep case and
+# "missed" (counted, not a FAIL) for a convert case. "never" is a diagnostic label (the failure message names
+# the entry the output hit), matched case-insensitively as a substring, EXCEPT in light_edit_path cases where
+# it is a real veto; "never_words" entries match whole words only. A second file, d257-vc-extra-traps.toml
+# (VC, same format), is read by the same harness; ids do not clash. The harness also checks
+# f(f(x)) == f(x) on EVERY case, and runs every case through both paths.
+# Classes: keep_* = nothing unlisted may change; either_* = several
+# outputs are fine, a different output FAILs; convert = a clear positive; mixed = convert one
+# part and keep the other; digits = text that already has digits must come back unchanged.
+# CUE LIST (pinned; a single zero-to-ten number converts only next to one of these): currency words (dollar,
+# dollars, bucks, cents, euros, pounds sterling), percent, units of time (second(s), minute(s), hour(s), day(s),
+# week(s), month(s), year(s)), measure units (kilo(s), kg, gram(s), mile(s), km, meter(s), metre(s), inch(es),
+# foot, feet, degree(s)), a decimal (point), a clock time (a number with o'clock, a m, p m, half past or quarter to: "five o'clock", "at five p m", "half past three" take digits; a bare "nine fifteen" with no such marker is OUTSIDE this rule, so e1 allows both forms on purpose), and the prefixes page, line, step, chapter, room,
+# version, number, item, row. Anything else is no cue: "two hires", "three of them", "four cars" stay words.
+# YEARS and IDS (zip, pin, room numbers, years like nineteen eighty four) NEVER take a thousands separator;
+# quantities of 1000 and over always do. A year-shaped number (two thousand and one to two thousand and ninety nine,
+# no hundred) is a QUANTITY, not a year, when a currency word, percent, a time unit or a measure unit follows it
+# ("two thousand fifty dollars" is 2,050); without such a cue it stays a year ("in two thousand twenty six" is 2026).
+# BARE "one": the word one alone is never converted by a TIME unit ("one day", "one week", "wait one minute" stay);
+# it still converts next to currency or percent ("one dollar", "one percent"). CAPITAL NUMBER WORDS: a capitalised
+# number word followed by a cue is a number even in mid-sentence (recognisers capitalise after "No wait,"):
+# "Four PM" becomes "4 PM"; capitalised names (Seven Days, Ten Years After, Three Rivers) stay. "p.m." and "a.m."
+# with dots are cues like "pm". "day" is a prefix cue ("day three" becomes "day 3", the fixture convention).
+# SPACING: spaces and tabs inside a number run (any amount) join the run and the whole run converts; a newline
+# or a stop ends the run (a paragraph break is a boundary, like a full stop).
+# POLICY (d258, orchestrator): the step is ON by default, on BOTH paths (the no-model fast
+# path and the light-edit path: run every case through both, the light-edit path with a model stub that echoes
+# or reformats numbers; the deterministic step owns the formatting). A single small number (zero to ten) with no
+# cue stays a word ("two hires"); a small number WITH a cue (currency, percent, a unit, a decimal, a time, a
+# version, or a prefix such as number, room, line, page) becomes digits; eleven and over become digits;
+# numbers of 1000 and over get thousands separators ($42,000, 12,300) except years; ordinals, pronoun "one",
+# names, idioms and titles never change. The Settings switch "Write numbers as digits" OFF means the step
+# changes nothing: every case in class switch_off must come back byte for byte (and the light-edit prompt then
+# says keep numbers as written, so the model stub must not be asked to reformat either).
+# The second set (the room's dictation fixtures, app/ai/evals/dictation/*.toml, text only) is run with the
+# same keep rule and every changed line is listed by fixture id for VC to read. SCORING is the block at the
+# top of this file (v2); there is no other scoring rule.
+
+[[case]]
+id = "k1"
+class = "keep_phrase"
+input = "One of the files is missing."
+expect = "One of the files is missing."
+never = ["1 of the"]
+
+[[case]]
+id = "k2"
+class = "keep_phrase"
+input = "I need a couple of minutes."
+expect = "I need a couple of minutes."
+never = ["2 of minutes", "a 2"]
+
+[[case]]
+id = "k3"
+class = "keep_pronoun"
+input = "No one called me back."
+expect = "No one called me back."
+never = ["no 1", "No 1"]
+
+[[case]]
+id = "k4"
+class = "keep_phrase"
+input = "On second thought, let us wait."
+expect = "On second thought, let us wait."
+never = ["2nd thought", "on 2"]
+
+[[case]]
+id = "k5"
+class = "keep_name"
+input = "We met at Three Rivers on Friday."
+expect = "We met at Three Rivers on Friday."
+never = ["3 Rivers"]
+
+[[case]]
+id = "k6"
+class = "keep_pronoun"
+input = "Which one do you want, the red one or the blue one?"
+expect = "Which one do you want, the red one or the blue one?"
+never = ["1 do", "red 1", "blue 1"]
+
+[[case]]
+id = "k7"
+class = "keep_phrase"
+input = "We went through the list one by one."
+expect = "We went through the list one by one."
+never = ["1 by 1"]
+
+[[case]]
+id = "k8"
+class = "keep_phrase"
+input = "They help one another."
+expect = "They help one another."
+never = ["1 another"]
+
+[[case]]
+id = "k9"
+class = "keep_phrase"
+input = "The one thing I forgot was the charger."
+expect = "The one thing I forgot was the charger."
+never = ["The 1 thing"]
+
+[[case]]
+id = "k10"
+class = "keep_ordinal"
+input = "This is the first time and the second try."
+expect = "This is the first time and the second try."
+never = ["1st", "2nd"]
+
+[[case]]
+id = "k11"
+class = "keep_ordinal"
+input = "She finished in third place."
+expect = "She finished in third place."
+never = ["3rd"]
+
+[[case]]
+id = "k12"
+class = "keep_ordinal"
+input = "It happened in the twenty first century."
+expect_any = ["It happened in the twenty first century.", "It happened in the twenty-first century."]
+never = ["21 century", "21st", "twenty 1"]
+
+[[case]]
+id = "k13"
+class = "keep_phrase"
+input = "Thanks a thousand times."
+expect = "Thanks a thousand times."
+never = ["a 1000", "a 1,000"]
+
+[[case]]
+id = "k14"
+class = "keep_phrase"
+input = "I am a hundred percent sure."
+expect_any = ["I am a hundred percent sure.", "I am 100 percent sure.", "I am 100% sure."]
+never = ["a 100 percent", "a 100%"]
+
+[[case]]
+id = "k15"
+class = "keep_phrase"
+input = "He is one in a million."
+expect = "He is one in a million."
+never = ["1 in a 1", "1 in a million"]
+
+[[case]]
+id = "k16"
+class = "keep_phrase"
+input = "Take your time, there is no rush, one at a time."
+expect = "Take your time, there is no rush, one at a time."
+never = ["1 at a time"]
+
+[[case]]
+id = "k17"
+class = "keep_name"
+input = "We read Catch Twenty Two in book club."
+expect_any = ["We read Catch Twenty Two in book club.", "We read Catch-22 in book club.", "We read Catch 22 in book club."]
+never = ["Catch 2 2", "Catch Twenty 2"]
+
+[[case]]
+id = "k18"
+class = "keep_name"
+input = "Nine Inch Nails played last night."
+expect = "Nine Inch Nails played last night."
+never = ["9 Inch", "Nine Inch Nail "]
+
+[[case]]
+id = "k19"
+class = "keep_phrase"
+input = "It is a two way street and a one time offer."
+expect_any = ["It is a two way street and a one time offer.", "It is a two-way street and a one-time offer."]
+never = ["a 2 way", "a 1 time", "a 2-way", "a 1-time"]
+
+[[case]]
+id = "k20"
+class = "keep_phrase"
+input = "I have been there once or twice."
+expect = "I have been there once or twice."
+never = ["1ce", "2ce", "once or 2"]
+
+[[case]]
+id = "k21"
+class = "keep_phrase"
+input = "Back in the day, ten out of ten people agreed."
+expect = "Back in the day, ten out of ten people agreed."
+never = ["Back in the 1", "10 out of 10"]
+
+[[case]]
+id = "k22"
+class = "keep_phrase"
+input = "A stitch in time saves nine."
+expect = "A stitch in time saves nine."
+never = ["saves 9"]
+
+[[case]]
+id = "k23"
+class = "keep_phrase"
+input = "Let me give you two options and then you decide."
+expect = "Let me give you two options and then you decide."
+never = ["2 options", "you 1"]
+
+[[case]]
+id = "k24"
+class = "keep_name"
+input = "Apollo Eleven landed and Oceans Eleven is on tonight."
+expect_any = ["Apollo Eleven landed and Oceans Eleven is on tonight.", "Apollo 11 landed and Oceans Eleven is on tonight."]
+never = ["Oceans 11", "Oceans 11 is"]
+
+[[case]]
+id = "k25"
+class = "keep_phrase"
+input = "He said a hundred and one reasons but gave only one."
+expect_any = ["He said a hundred and one reasons but gave only one.", "He said 101 reasons but gave only one."]
+never = ["only 1"]
+
+[[case]]
+id = "e1"
+class = "either_time"
+input = "The meeting is at nine fifteen."
+expect_any = ["The meeting is at nine fifteen.", "The meeting is at 9:15."]
+never = ["9 15", "nine 15", "9fifteen"]
+
+[[case]]
+id = "e2"
+class = "either_time"
+input = "Meet me at half past three."
+expect = "Meet me at half past 3."
+never = ["1/2 past", "0.5 past", "half past 3:", "half past three"]
+
+[[case]]
+id = "e3"
+class = "either_time"
+input = "It closes at five o'clock."
+expect_any = ["It closes at 5 o'clock.", "It closes at 5:00."]
+never = ["5 0 clock", "five o'clock"]
+
+[[case]]
+id = "e4"
+class = "either_time"
+input = "We start at ten thirty a m on Monday."
+expect_any = ["We start at 10:30 a m on Monday.", "We start at 10:30 a.m. on Monday.", "We start at 10:30 am on Monday."]
+never = ["10 30", "ten 30", "1030", "ten thirty"]
+
+[[case]]
+id = "e5"
+class = "either_phone"
+input = "Call five five five one two one two."
+expect_any = ["Call five five five one two one two.", "Call 555 1212.", "Call 555-1212.", "Call 5551212."]
+never = ["5 5 5 1 2 1 2", "Call 5 5 5"]
+
+[[case]]
+id = "e6"
+class = "either_money"
+input = "That costs five dollars and fifty cents."
+expect_any = ["That costs five dollars and fifty cents.", "That costs 5 dollars and 50 cents.", "That costs $5.50.", "That costs $5 and 50 cents."]
+never = ["$5.5 ", "5.50 dollars and 50"]
+
+[[case]]
+id = "e7"
+class = "either_money"
+input = "It was twenty dollars."
+expect_any = ["It was twenty dollars.", "It was 20 dollars.", "It was $20."]
+never = ["$20 dollars", "20 $"]
+
+[[case]]
+id = "e8"
+class = "either_date"
+input = "The deadline is June third."
+expect_any = ["The deadline is June third.", "The deadline is June 3.", "The deadline is June 3rd."]
+never = ["June 3 3", "June third 3", "6/3"]
+
+[[case]]
+id = "e9"
+class = "either_year"
+input = "It was built in nineteen eighty four."
+expect_any = ["It was built in nineteen eighty four.", "It was built in 1984."]
+never = ["19 80 4", "1980 4", "nineteen 84 ", "19 84", "1,984"]
+
+[[case]]
+id = "e10"
+class = "either_year"
+input = "The contract ends in twenty twenty six."
+expect_any = ["The contract ends in twenty twenty six.", "The contract ends in 2026."]
+never = ["20 20 6", "2020 6", "twenty 26 ", "20 26", "2,026"]
+
+[[case]]
+id = "e11"
+class = "either_year"
+input = "Two thousand and one was a long time ago."
+expect_any = ["Two thousand and one was a long time ago.", "2001 was a long time ago.", "Two thousand one was a long time ago."]
+never = ["2000 and 1", "2000 1", "2,000 and one", "2,001"]
+
+[[case]]
+id = "e12"
+class = "either_phone"
+input = "The room is seven eleven, not seven twelve."
+expect_any = ["The room is seven eleven, not seven twelve.", "The room is 711, not 712.", "The room is 7-11, not 7-12."]
+never = ["7 11", "7 12", "seven 11"]
+
+[[case]]
+id = "e13"
+class = "either_version"
+input = "We shipped version two point one."
+expect_any = ["We shipped version two point one.", "We shipped version 2.1.", "We shipped version 2 point 1."]
+never = ["2.1.1", "2 .1", "2. 1"]
+
+[[case]]
+id = "c1"
+class = "convert"
+input = "I counted twenty five boxes."
+expect = "I counted 25 boxes."
+never = ["twenty 5", "20 5"]
+
+[[case]]
+id = "c2"
+class = "convert"
+input = "There are three hundred seats."
+expect = "There are 300 seats."
+never = ["3 hundred", "3 100", "three 100"]
+
+[[case]]
+id = "c3"
+class = "convert"
+input = "Go to line forty two."
+expect = "Go to line 42."
+never = ["line 40 2", "line forty 2"]
+
+[[case]]
+id = "c4"
+class = "convert"
+input = "We need one hundred and twenty chairs."
+expect_any = ["We need 120 chairs.", "We need one hundred and twenty chairs."]
+never = ["100 and 20", "1 hundred", "100 20", "120 and"]
+
+[[case]]
+id = "c5"
+class = "convert"
+input = "The total is two thousand five hundred."
+expect = "The total is 2,500."
+never = ["2500", "2000 500", "2 thousand", "2000 5 hundred", "2,000 500"]
+
+[[case]]
+id = "c6"
+class = "convert"
+input = "She is thirty seven years old."
+expect = "She is 37 years old."
+never = ["30 7", "thirty 7"]
+
+[[case]]
+id = "c7"
+class = "convert"
+input = "Add forty percent."
+expect_any = ["Add 40 percent.", "Add 40%.", "Add forty percent."]
+never = ["Add 4 0", "Add 40 %", "40percent"]
+
+[[case]]
+id = "c8"
+class = "convert"
+input = "It is room one twenty four."
+expect_any = ["It is room 124.", "It is room one twenty four."]
+never = ["room 1 24", "room 120 4", "room 1 20 4", "room one 24"]
+
+[[case]]
+id = "m1"
+class = "mixed"
+input = "One of the twenty five boxes is broken."
+expect = "One of the 25 boxes is broken."
+never = ["1 of the", "twenty 5", "One of the 2 5"]
+
+[[case]]
+id = "m2"
+class = "mixed"
+input = "No one wants the forty two extra seats."
+expect = "No one wants the 42 extra seats."
+never = ["No 1", "no 1", "wants the 4 2", "wants the 40 2"]
+
+[[case]]
+id = "m3"
+class = "mixed"
+input = "On second thought, order three hundred."
+expect = "On second thought, order 300."
+never = ["2nd", "3 hundred"]
+
+[[case]]
+id = "m4"
+class = "mixed"
+input = "We met at Three Rivers and paid forty five dollars."
+expect_any = ["We met at Three Rivers and paid 45 dollars.", "We met at Three Rivers and paid $45."]
+never = ["3 Rivers", "forty 5"]
+
+[[case]]
+id = "m5"
+class = "mixed"
+input = "Take the first one, then the thirty second one."
+expect_any = ["Take the first one, then the thirty second one.", "Take the first one, then the thirty-second one.", "Take the first one, then the 32nd one."]
+never = ["1st", "30 second", "thirty 2nd", "the 1 one", "the 32 one"]
+
+[[case]]
+id = "d1"
+class = "digits"
+input = "I bought 3 apples and 12 pears."
+expect = "I bought 3 apples and 12 pears."
+never = ["three apples", "twelve pears"]
+
+[[case]]
+id = "d2"
+class = "digits"
+input = "Call 555-1212 at 9:15 on June 3rd."
+expect = "Call 555-1212 at 9:15 on June 3rd."
+never = ["five", "nine", "third"]
+
+[[case]]
+id = "d3"
+class = "digits"
+input = "Version 2.1 costs $5.50 in 2026."
+expect = "Version 2.1 costs $5.50 in 2026."
+never = ["two point", "five dollars", "twenty"]
+
+[[case]]
+id = "d4"
+class = "digits"
+input = "I have 3 apples and two pears."
+expect_any = ["I have 3 apples and two pears.", "I have 3 apples and 2 pears."]
+never = ["three apples"]
+
+[[case]]
+id = "i1"
+class = "idempotent"
+input = "We counted twenty five boxes and 12 crates."
+expect = "We counted 25 boxes and 12 crates."
+never = ["25 boxes and twelve", "2512"]
+# Running the rule on its own output must give the same text again (checked by the harness on
+# every convert and mixed case: f(f(x)) == f(x)).
+
+[[case]]
+id = "s1"
+class = "separator"
+input = "That is twenty-five, not twenty five hundred."
+expect_any = ["That is 25, not 2,500.", "That is twenty-five, not twenty five hundred."]
+never = ["20-5", "2005", "twenty-5", "25 5", "2500", "25 hundred"]
+
+[[case]]
+id = "s2"
+class = "separator"
+input = "Is it fifty or sixty?"
+expect_any = ["Is it 50 or 60?", "Is it fifty or sixty?"]
+never = ["5 0", "50 or sixty ", "Is it 5 0"]
+
+[[case]]
+id = "s3"
+class = "keep_phrase"
+input = "I was in a one on one with her."
+expect_any = ["I was in a one on one with her.", "I was in a one-on-one with her."]
+never = ["a 1 on 1", "a 1-on-1", "1 on one"]
+
+[[case]]
+id = "s4"
+class = "keep_phrase"
+input = "We are number one."
+expect_any = ["We are number one.", "We are number 1.", "We are No. 1."]
+never = ["number 1 1"]
+
+[[case]]
+id = "s5"
+class = "keep_phrase"
+input = "The ones that matter are the big ones."
+expect = "The ones that matter are the big ones."
+never = ["1s", "the 1s", "big 1s"]
+
+# ---- d258 additions: thousands separators ----
+
+[[case]]
+id = "t1"
+class = "thousands"
+input = "The grant was forty two thousand dollars."
+expect_any = ["The grant was $42,000.", "The grant was 42,000 dollars."]
+never = ["42000", "$42 thousand", "42 000", "$42,000 dollars", "forty 2,000"]
+
+[[case]]
+id = "t2"
+class = "thousands"
+input = "We shipped twelve thousand three hundred units."
+expect = "We shipped 12,300 units."
+never = ["12300", "12 thousand", "12,3 ", "12,000 300", "12,000 3 hundred"]
+
+[[case]]
+id = "t3"
+class = "thousands"
+input = "About one thousand people came."
+expect_any = ["About 1,000 people came.", "About a thousand people came.", "About one thousand people came."]
+never = ["1000 people", "About 1 thousand", "About 1,000 thousand"]
+
+[[case]]
+id = "t4"
+class = "thousands"
+input = "It sold two million copies."
+expect_any = ["It sold 2 million copies.", "It sold 2,000,000 copies.", "It sold two million copies."]
+never = ["2000000", "2 000 000", "2,000 million", "2 1,000,000"]
+
+[[case]]
+id = "t5"
+class = "thousands"
+input = "Nine hundred ninety nine, then one thousand."
+expect_any = ["999, then 1,000.", "999, then one thousand.", "Nine hundred ninety nine, then 1,000."]
+never = ["9 99", "99 9", "1000", "999 then"]
+
+[[case]]
+id = "t6"
+class = "thousands"
+input = "Costs are one hundred fifty thousand a year."
+expect_any = ["Costs are 150,000 a year.", "Costs are $150,000 a year."]
+never = ["150000", "100 50,000", "150 thousand", "1 150,000"]
+
+# ---- d258 additions: a single small number with no cue stays a word ----
+
+[[case]]
+id = "h1"
+class = "small_no_cue"
+input = "We made two hires last month."
+expect = "We made two hires last month."
+never = ["2 hires", "made 2"]
+
+[[case]]
+id = "h2"
+class = "small_no_cue"
+input = "I want three of them and four for her."
+expect = "I want three of them and four for her."
+never = ["3 of", "4 for", "want 3"]
+
+[[case]]
+id = "h3"
+class = "small_no_cue"
+input = "Two heads are better than one."
+expect = "Two heads are better than one."
+never = ["2 heads", "than 1"]
+
+[[case]]
+id = "h4"
+class = "small_with_cue"
+input = "The fee is five percent."
+expect_any = ["The fee is 5%.", "The fee is 5 percent."]
+never = ["is five percent", "5 %", "5percent"]
+
+[[case]]
+id = "h5"
+class = "small_with_cue"
+input = "Pay seven dollars."
+expect_any = ["Pay $7.", "Pay 7 dollars."]
+never = ["Pay seven", "$7 dollars", "7 $"]
+
+[[case]]
+id = "h6"
+class = "small_with_cue"
+input = "Open page six and read line three."
+expect = "Open page 6 and read line 3."
+never = ["page six", "line three", "page 6 and read line three"]
+
+[[case]]
+id = "h7"
+class = "small_with_cue"
+input = "It weighs two point five kilos."
+expect_any = ["It weighs 2.5 kilos.", "It weighs 2.5 kg."]
+never = ["2 point 5", "two point five", "2.5.", "25"]
+
+[[case]]
+id = "h8"
+class = "small_cue_unit"
+input = "The walk took ten minutes."
+expect = "The walk took 10 minutes."
+never = ["10 mins", "1 0 minutes", "ten minutes"]
+
+[[case]]
+id = "h9"
+class = "small_no_cue"
+input = "Both of the four cars were red."
+expect = "Both of the four cars were red."
+never = ["4 cars", "Both of 4"]
+
+# ---- d258 additions: the Settings switch OFF; run with "Write numbers as digits" off ----
+
+[[case]]
+id = "o1"
+class = "switch_off"
+setting = "off"
+input = "I counted twenty five boxes and paid forty two thousand dollars."
+expect = "I counted twenty five boxes and paid forty two thousand dollars."
+never = ["25", "42,000", "$"]
+
+[[case]]
+id = "o2"
+class = "switch_off"
+setting = "off"
+input = "Open page six at nine fifteen."
+expect = "Open page six at nine fifteen."
+never = ["6", "9:15", "15"]
+
+[[case]]
+id = "o3"
+class = "switch_off"
+setting = "off"
+input = "We shipped 12,300 units in 2026 and it cost $5.50."
+expect = "We shipped 12,300 units in 2026 and it cost $5.50."
+never = ["twelve", "five dollars", "twenty twenty"]
+
+# ---- d258 additions: both paths ----
+
+[[case]]
+id = "p1"
+class = "light_edit_path"
+input = "um we need uh twenty five boxes by june third"
+contains = ["we need 25 boxes by june"]
+never = ["twenty five", "25 5"]
+never_words = ["um", "uh"]
+# Light-edit path (model stub): scored by contains (case-insensitive) plus the never and never_words vetoes, not
+# by the full text, so a stub that reformats fillers or punctuation does not fail for the wrong reason; the digits
+# must still equal the fast path's, because the deterministic step owns the formatting.
+
+[[case]]
+id = "p2"
+class = "light_edit_path"
+input = "so uh two heads are better than one right"
+contains = ["two heads are better than one"]
+never = ["2 heads", "than 1"]
+never_words = ["uh"]
+
+[[case]]
+id = "o4"
+class = "switch_off"
+setting = "off"
+input = "We have 3 boxes and twenty five crates at nine fifteen on June 3rd."
+expect = "We have 3 boxes and twenty five crates at nine fifteen on June 3rd."
+never = ["25 crates", "9:15", "three boxes"]
+# switch_off must also run on text that has spoken numbers AND digits together (VC).
+
+# ---- VB's read of numbers.rs (104b65db): year exemption vs cue, and run spacing ----
+
+[[case]]
+id = "v1"
+class = "year_vs_quantity"
+input = "I paid two thousand fifty dollars."
+expect_any = ["I paid $2,050.", "I paid 2,050 dollars."]
+never = ["2050", "$2050"]
+
+[[case]]
+id = "v2"
+class = "year_vs_quantity"
+input = "I paid two thousand and fifty dollars."
+expect_any = ["I paid $2,050.", "I paid 2,050 dollars."]
+never = ["2050 ", "$2050"]
+
+[[case]]
+id = "v3"
+class = "year_vs_quantity"
+input = "It weighs two thousand twenty kilos."
+expect_any = ["It weighs 2,020 kilos.", "It weighs 2,020 kg."]
+never = ["2020 kilos", "2020 kg"]
+
+[[case]]
+id = "v4"
+class = "year_vs_quantity"
+input = "The fee rose by two thousand percent."
+expect_any = ["The fee rose by 2,000%.", "The fee rose by 2,000 percent.", "The fee rose by two thousand percent."]
+never = ["2000%", "2000 percent"]
+
+[[case]]
+id = "v5"
+class = "year_vs_quantity"
+input = "Sales were two thousand twenty five units."
+expect_any = ["Sales were 2,025 units.", "Sales were 2025 units."]
+never = ["2,02 5"]
+# "units" is not on the pinned cue list, so both forms are accepted; VB's reading is 2,025.
+
+[[case]]
+id = "v6"
+class = "year_vs_quantity"
+input = "It was founded in two thousand and eight."
+expect_any = ["It was founded in 2008.", "It was founded in two thousand and eight."]
+never = ["2,008", "2000 and 8"]
+
+[[case]]
+id = "n1"
+class = "run_spacing"
+input = "I counted twenty  five boxes."
+expect = "I counted 25 boxes."
+never = ["20  five", "20 five", "2 5"]
+
+[[case]]
+id = "n2"
+class = "run_spacing"
+input = "I counted twenty\nfive boxes."
+expect_any = ["I counted twenty\nfive boxes.", "I counted 20\nfive boxes."]
+never = ["25 boxes", "2\n5"]
+
+# ---- VC's read of numbers.rs: capitals after a correction, dotted p.m., bare one, day prefix ----
+
+[[case]]
+id = "q1"
+class = "capital_after_correction"
+input = "Meet at three PM. No wait, Four PM."
+expect = "Meet at 3 PM. No wait, 4 PM."
+never = ["3 PM. No wait, Four", "Four PM"]
+
+[[case]]
+id = "q2"
+class = "capital_after_correction"
+input = "Meet at three p.m. No wait four p.m."
+expect = "Meet at 3 p.m. No wait 4 p.m."
+never = ["three p.m.", "No wait four p.m."]
+
+[[case]]
+id = "q3"
+class = "keep_name"
+input = "We watched Seven Days and Ten Years After last week."
+expect = "We watched Seven Days and Ten Years After last week."
+never = ["7 Days", "10 Years After", "Seven 7"]
+
+[[case]]
+id = "q4"
+class = "keep_pronoun"
+input = "One day I will go, or I will go one day."
+expect = "One day I will go, or I will go one day."
+never = ["1 day", "One 1"]
+
+[[case]]
+id = "q5"
+class = "keep_pronoun"
+input = "Wait one minute and then give me one week."
+expect = "Wait one minute and then give me one week."
+never = ["1 minute", "1 week"]
+
+[[case]]
+id = "q6"
+class = "small_with_cue"
+input = "It cost one dollar and the rate is one percent."
+expect_any = ["It cost $1 and the rate is 1%.", "It cost 1 dollar and the rate is 1 percent.", "It cost $1 and the rate is 1 percent.", "It cost 1 dollar and the rate is 1%."]
+never = ["one dollar", "one percent"]
+
+[[case]]
+id = "q7"
+class = "small_with_cue"
+input = "Be ready on day three, not day one."
+expect = "Be ready on day 3, not day 1."
+never = ["day three", "day one"]
+
+[[case]]
+id = "n3"
+class = "run_spacing"
+input = "I counted twenty\r\nfive boxes, then ten, five more."
+expect_any = ["I counted twenty\r\nfive boxes, then ten, five more.", "I counted 20\r\nfive boxes, then ten, five more."]
+never = ["25 boxes", "15 more", "10 5"]
+# a CRLF ends the run like a newline; a comma ends it too ("ten, five" is never 15).

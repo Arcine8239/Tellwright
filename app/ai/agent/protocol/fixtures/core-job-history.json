@@ -1,0 +1,12 @@
+{
+  "type": "job",
+  "id": "j2",
+  "text": "now the footer",
+  "shortcuts": [],
+  "history": [
+    {
+      "user": "what colour is the logo",
+      "answer": "The logo is teal."
+    }
+  ]
+}

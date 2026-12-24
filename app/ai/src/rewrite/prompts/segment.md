@@ -1,0 +1,2 @@
+The dictation arrives in parts while the user speaks. The next message holds the last parts you may still change, already edited, then the new part, still raw, each on its own line after its number ("[1] ...").
+Return every part, in order, each on its own line after its number, with the light edit applied to the new part. Change an earlier part only to apply a self-correction the new part makes or to drop what it takes back; otherwise copy it exactly. A part left with nothing keeps its number alone on its line.

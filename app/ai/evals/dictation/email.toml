@@ -1,0 +1,105 @@
+# Rewrite evals for the "email" mode (t6 Task 8): a clear, polite email that keeps the meaning.
+# Schema: see basic.toml. Negations are kept as "not" where an email may expand "don't".
+
+[[fixture]]
+id = "email-01"
+mode = "email"
+kind = "mode"
+context = "I need an email for my tutor"
+dictation = "Hi Ms Lindqvist, um, I wanted to let you, uh, let you know that I can't make it to the seminar on Wednesday because of a doctor's appointment. Could I, um, could I get the reading list so I'm caught up next week? Thanks, Ravi."
+must_keep = ["Lindqvist", "Wednesday", "reading list", "Ravi"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "email-02"
+mode = "email"
+kind = "mode"
+context = "Email to my landlord"
+dictation = "Hi Marta, so, uh, the kitchen tap is still leaking, and the plumber you sent on the 3rd did not fix it. Um, please do not send the same company again, they, they left a mess. I'm home after 5 on weekdays. Thanks, Leo."
+must_keep = ["Marta", "3rd", "not", "after 5", "Leo"]
+must_drop = ["uh", "um"]
+
+[[fixture]]
+id = "email-03"
+mode = "email"
+kind = "mode"
+context = "Email to my manager Greg"
+dictation = "um tell Greg the report will be ready by Monday"
+must_keep = ["Greg", "Monday"]
+must_drop = ["um"]
+
+[[fixture]]
+id = "email-04"
+mode = "email"
+kind = "mode"
+context = "Email to the team about the offsite"
+dictation = "Hey everyone, um, so a few things about the offsite next month. It's on the 22nd and 23rd of May at the Harbor Lodge, uh, which is about an hour north. We'll leave from the office at 7:30 on the 22nd, so please be there by 7:15. You know, last time people were late and we, we lost half the morning. Lunch is covered both days but dinner on the 23rd is not covered, so plan for that. Also, um, please leave your laptops at home, I mean it, this is meant to be a, a break from screens. If you have dietary needs, send them to Anika by Friday. And, uh, nobody has to present anything, it's just, just open discussions. Thanks, Sam."
+must_keep = ["22nd", "23rd", "May", "Harbor Lodge", "7:30", "7:15", "not", "Anika", "Friday", "Sam"]
+must_drop = ["um", "uh", "you know"]
+
+[[fixture]]
+id = "email-05"
+mode = "email"
+kind = "mode"
+context = "Reply to a recruiter"
+dictation = "Hi Joanne, thanks for, uh, thanks for reaching out. I'm interested in the data engineer role but, um, I'm not available for interviews until after the 10th. Would the week of the 13th work? Best, Ines."
+must_keep = ["Joanne", "data engineer", "not", "10th", "13th", "Ines"]
+must_drop = ["uh", "um"]
+
+[[fixture]]
+id = "email-06"
+mode = "email"
+kind = "mode"
+context = "Email to a client"
+dictation = "uh can we move our call to 4:30 tomorrow"
+must_keep = ["4:30", "tomorrow"]
+must_drop = ["uh"]
+
+[[fixture]]
+id = "email-07"
+mode = "email"
+kind = "mode"
+dictation = "Dear Mr. Haddad, um, I'm writing about order number 58213. It arrived on Monday but the, the charger was missing from the box. Uh, I would like a replacement, not a refund. Kind regards, Clara Voss."
+must_keep = ["Haddad", "58213", "Monday", "charger", "not a refund", "Clara Voss"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "email-08"
+mode = "email"
+kind = "mode"
+context = "Email to my manager about an extension"
+dictation = "Hi Dr. Mensah, so, um, I'm asking for a short extension on the lab report that's due on October 9. I had the flu last week and, uh, I've only finished the first two sections. Would October 12 be okay? Thank you, Theo."
+must_keep = ["Mensah", "October 9", "October 12", "Theo"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "email-09"
+mode = "email"
+kind = "mode"
+context = "Email to the parents group"
+dictation = "Hi all, um, just a reminder that the club picnic is on June 6 and, uh, it starts at noon. Please do not bring anything with nuts, you know, because two of the kids have allergies. Thanks, Hana."
+must_keep = ["June 6", "noon", "not", "nuts", "Hana"]
+must_drop = ["um", "uh", "you know"]
+
+[[fixture]]
+id = "email-10"
+mode = "email"
+kind = "mode"
+context = "Email to accounts"
+dictation = "um please tell Priyanka the invoice is not paid yet"
+must_keep = ["Priyanka", "invoice", "not"]
+must_drop = ["um"]
+
+# Live L6: in email context mode the draft was
+# "Hi Alex, I was wondering if I could get an extension on the report until Friday because I have
+# been sick this week. Thanks." It dropped the name and the sign-off, with no "may have
+# dropped" flag. The transcript is as logged (lower case, as the live stream gives it).
+
+[[fixture]]
+id = "email-11"
+mode = "email"
+kind = "mode"
+context = "this is an email to my manager"
+dictation = "um hi ms lee, I was wondering if I could get an extension on the report until friday because I've been sick this week. thanks, Sam"
+must_keep = ["Lee", "extension", "report", "Friday", "sick", "Sam"]
+must_drop = ["um"]

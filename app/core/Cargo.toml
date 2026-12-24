@@ -1,0 +1,189 @@
+[package]
+name = "whisper-core"
+version = "0.4.0"
+description = "Whisper desktop app (Tauri core). See THIRD-PARTY-NOTICES.md for borrowed code."
+edition = "2021"
+publish = false
+default-run = "whisper-core"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[features]
+default = ["speech"]
+# The speech engine: sherpa-onnx through whisper-ai's `sherpa` feature. On by default, so the app can
+# load the dictation streamer and the meeting ASR; without it `Streamer::start` bails with "no speech
+# engine". Needs SHERPA_ONNX_LIB_DIR set to the models folder's pinned v2.0.3 libraries (build.rs
+# says how when it isn't); scripts/app-check.ps1 sets it for every cargo step.
+speech = ["whisper-ai/sherpa"]
+# Suites that drive real windows, keys or audio. Selected by scripts/app-check.ps1 under locks/desktop.
+desktop-tests = []
+# The dictation-replay tool (decision 86 Q5's in-app Gate S check); never shipped.
+replay = ["speech"]
+# Trial mode (src/trial.rs): a build that runs beside the installed app and touches nothing of its.
+# Off by default; it builds only `whisper-core-trial`, so no installer can carry it.
+trial = []
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "whisper_core"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# The trial copy's own program (src/trial.rs), so its exe is never taken for the installed one.
+[[bin]]
+name = "whisper-core-trial"
+path = "src/trial_main.rs"
+required-features = ["trial"]
+test = false
+
+# Plays a sine tone for the capture desktop suite (tests/capture_desktop.rs); never shipped.
+[[bin]]
+name = "tone"
+path = "tests/bin/tone.rs"
+required-features = ["desktop-tests"]
+test = false
+
+# Replays recordings through the dictation session's own Enter path and times Gate S (decision 86
+# Q5, #67.3); never shipped.
+[[bin]]
+name = "dictation-replay"
+path = "tests/bin/dictation-replay.rs"
+required-features = ["replay"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+# Checks the shipped sherpa-onnx DLLs against sherpa-dlls.toml (already a dependency, same version).
+sha2 = "0.10"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+
+[dependencies]
+once_cell = "1"
+# The OS's preferred languages (macOS, Linux; Windows' fallback). Already
+# pulled in by tauri-plugin-os.
+sys-locale = "0.3"
+tauri = { version = "2.11.5", features = [
+  "protocol-asset",
+  "tray-icon",
+  'image-png',
+] }
+tauri-plugin-log = "2.7.1"
+tauri-plugin-opener = "2.5.2"
+tauri-plugin-os = "2.3.2"
+tauri-plugin-clipboard-manager = "2.3.2"
+tauri-plugin-process = "2.3.1"
+rusqlite_migration = "2.3"
+tauri-plugin-fs = "2.4.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1.0.95"
+hound = "3.5.1"
+log = "0.4.25"
+env_filter = "0.1.0"
+tokio = { version = "1.43.0", features = ["process"] }
+enigo = "0.6.1"
+# Feedback sounds. No `recording`: microphone capture is handy-recorder's.
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "wav", "flac", "mp3", "vorbis"] }
+handy-recorder = "0.1.1"
+# rustls, not native-tls (interface pack 2): reqwest's defaults minus default-tls.
+reqwest = { version = "0.12", default-features = false, features = [
+  "rustls-tls",
+  "charset",
+  "http2",
+  "macos-system-configuration",
+  "json",
+  "stream",
+  "gzip",
+  "brotli",
+  "deflate",
+] }
+# The picture a block loads on a click (remote_image.rs); already in the tree through reqwest.
+base64 = "0.22"
+rustfft = "6.4.0"
+regex = "1"
+chrono = "0.4"
+# "bundled" compiles SQLite with FTS5 (rusqlite has no separate fts5 feature); a test checks it.
+# "hooks" (no new crate) gives the commit hook that counts writes for the dictation snapshot (d197).
+rusqlite = { version = "0.37", features = ["bundled", "hooks"] }
+crossbeam-channel = "0.5"
+sha2 = "0.10"
+libc = "0.2"
+handy-keys = "0.3.5"
+clap = { version = "4", features = ["derive"] }
+# serde_json: the agent dashboard ops carry free-form block fields.
+specta = { version = "=2.0.0-rc.22", features = ["serde_json"] }
+# The agent's block registry validates fields against the Component Library's JSON Schemas.
+# No default features: no HTTP or file schema fetching.
+jsonschema = { version = "0.63", default-features = false }
+# The meeting listener's pairing token: 128 bits from the OS CSPRNG (t7 Task 3), and the agent
+# sidecar's per-run whisper MCP token.
+getrandom = "0.3"
+specta-typescript = "0.0.9"
+tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
+tauri-plugin-dialog = "2.6"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = "2.5.1"
+tauri-plugin-global-shortcut = "2.3.1"
+tauri-plugin-single-instance = "2.3.2"
+
+[target.'cfg(windows)'.dependencies]
+# Used to reach ICoreWebView2Settings3 through the webview's controller
+# (disabling browser accelerator keys in the main window). Must match the
+# version wry links against so the COM types are identical.
+webview2-com = "0.38"
+windows = { version = "0.61.3", features = [
+  "System_UserProfile",
+  # Core Audio: echo-cancelled mic (IAcousticEchoCancellationControl) and process loopback.
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_ProcessStatus",
+  "Win32_System_JobObjects",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  # zoom-3: "Always" starts only while the session is unlocked (OpenInputDesktop) with input in the
+  # last five minutes (GetLastInputInfo + GetTickCount).
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_Security",
+  # The user's own API keys (ai_config/keys.rs).
+  "Win32_Security_Credentials",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Ole",
+  "Win32_System_Memory",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  # DwmGetWindowAttribute(DWMWA_CLOAKED): the meeting's call-window guess skips cloaked windows.
+  "Win32_Graphics_Dwm",
+  # SHGetKnownFolderPath for data_dir() and docs_dir().
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+  # t6-31 §C: the agent's Windows notices, as WinRT toasts (the CoS's pick: no new crate).
+  "Foundation",
+  "Data_Xml_Dom",
+  "UI_Notifications",
+] }
+winreg = "0.55"
+# Per-process loopback capture for meetings (t7 Task 1).
+wasapi = "0.28"
+
+[dev-dependencies]
+tempfile = "3"
+# The scheduler tests run in a fixed zone.
+chrono-tz = "0.10"
+# One test per env lookup sets env vars; #[serial] keeps them from racing.
+serial_test = "3"
+# tauri::test::mock_app for the managed-state test.
+tauri = { version = "2.11.5", features = ["test"] }
+tokio = { version = "1.43.0", features = ["macros", "net", "io-util", "sync", "time", "rt-multi-thread"] }
+
+[dependencies.whisper-ai]
+path = "../ai"

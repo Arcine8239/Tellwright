@@ -1,0 +1,116 @@
+# Keep the speaker's wording: a light edit takes out what says nothing and leaves the sentences and
+# word choice alone. Each fixture keeps the speaker's own phrases (must_keep, whole phrases, in the
+# order said) and must stay within max_edit of the expected light edit. wording-01 is the case in
+# point ("what would be 9 + 5" may become "what is 9 + 5"). Schema: see basic.toml.
+
+[[fixture]]
+id = "wording-01"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "er, you know, what would be 9 + 5"
+must_keep = ["what", "9 + 5"]
+must_drop = ["er", "you know"]
+in_order = true
+expected = "What is 9 + 5?"
+# Decision 47: the target adds "is"; scored on meaning, edit distance and clean input only.
+skip_new_words = true
+
+[[fixture]]
+id = "wording-02"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "so, um, honestly the new onboarding flow feels kind of clunky to me, like there are way too many clicks before you even see the dashboard"
+must_keep = ["honestly", "feels kind of clunky", "way too many clicks", "before you even see the dashboard"]
+must_drop = ["um"]
+in_order = true
+expected = "Honestly the new onboarding flow feels kind of clunky to me, there are way too many clicks before you even see the dashboard."
+
+[[fixture]]
+id = "wording-03"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "I reckon we just, uh, push the launch back a week and call it a day"
+must_keep = ["I reckon", "push the launch back a week", "call it a day"]
+must_drop = ["uh"]
+in_order = true
+expected = "I reckon we just push the launch back a week and call it a day."
+
+[[fixture]]
+id = "wording-04"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "my gut says the, the second design is cleaner but the first one is more fun to look at"
+must_keep = ["my gut says", "second design is cleaner", "more fun to look at"]
+must_drop = ["the, the"]
+in_order = true
+expected = "My gut says the second design is cleaner but the first one is more fun to look at."
+
+[[fixture]]
+id = "wording-05"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "Um, can you grab me a coffee on your way in, nothing fancy, just a flat white"
+must_keep = ["grab me a coffee", "nothing fancy", "just a flat white"]
+must_drop = ["um"]
+in_order = true
+expected = "Can you grab me a coffee on your way in? Nothing fancy, just a flat white."
+
+[[fixture]]
+id = "wording-06"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "the thing is, uh, the API keeps timing out whenever the payload is bigger than like 2 megabytes"
+must_keep = ["keeps timing out", "2 megabytes"]
+must_drop = ["uh"]
+in_order = true
+expected = "The thing is, the API keeps timing out whenever the payload is bigger than 2 megabytes."
+
+[[fixture]]
+id = "wording-07"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "uh, give me a dead simple bash one-liner that counts the lines in every csv file in this folder"
+must_keep = ["give me a", "dead simple", "bash one-liner", "every csv file"]
+must_drop = ["uh"]
+in_order = true
+expected = "Give me a dead simple bash one-liner that counts the lines in every CSV file in this folder."
+
+[[fixture]]
+id = "wording-08"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "So I was thinking, um, we could do tacos on Friday and then maybe pizza on Sunday if people are up for it"
+must_keep = ["tacos on Friday", "maybe pizza on Sunday", "up for it"]
+must_drop = ["um"]
+in_order = true
+expected = "I was thinking we could do tacos on Friday and then maybe pizza on Sunday if people are up for it."
+
+[[fixture]]
+id = "wording-09"
+mode = "AI prompt"
+kind = "mode"
+group = "filler"
+dictation = "um, rewrite this paragraph so it sounds less stiff, but keep it, uh, under a hundred words"
+must_keep = ["rewrite this paragraph", "sounds less stiff", "under 100 words"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "Rewrite this paragraph so it sounds less stiff, but keep it under 100 words."
+
+[[fixture]]
+id = "wording-10"
+mode = "basic"
+kind = "basic"
+group = "clean"
+dictation = "the meeting went fine I think, nobody pushed back on the budget, which honestly surprised me"
+must_keep = ["went fine I think", "nobody pushed back", "honestly surprised me"]
+in_order = true
+expected = "The meeting went fine I think, nobody pushed back on the budget, which honestly surprised me."
+max_edit = 0.1

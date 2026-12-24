@@ -1,0 +1,473 @@
+/*
+ * Tellwright design tokens: yellow, ink and paper.
+ * The one source of truth for colour, type, space, radius, depth and motion.
+ * JS mirror: ./tokens.ts (a test keeps them in sync).
+ *
+ * One yellow, ink on paper, ink actions, and one line of sound.
+ *   ground / rail / surface / raised / sunken   where things sit
+ *   ink / ink-soft / ink-faint                  text, by importance
+ *   edge / edge-strong                          hairlines, control borders
+ *   action                                      ink: primary buttons, selection, focus
+ *   flare (= live)                              ONLY where something is happening now:
+ *                                               listening, recording, a job running, a timer
+ *   cobalt foam lilac amber aqua ink            voices: speakers, chart series, writing styles
+ *   coral                                       the old name of danger; never a voice
+ *                                               (moss, sky, ultramarine, orchid, sun, flare),
+ *                                               never states
+ *   danger                                      a true red, always with an icon and words
+ *   glass-*                                     overlay and HUD surfaces only
+ * --w-tide* are the old names of action and stay as aliases.
+ * Every voice has base (lines, chart marks), tint (fills) and ink (text on its tint).
+ */
+
+@import "../assets/fonts/fonts.css";
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --w-ground: oklch(0.964 0.012 92);
+  --w-rail: oklch(0.94 0.015 90);
+  --w-surface: oklch(0.997 0.005 95);
+  --w-raised: oklch(0.997 0.005 95);
+  --w-sunken: oklch(0.964 0.012 92);
+  --w-scrim: oklch(0.202 0.008 286 / 0.32);
+
+  /* Ink */
+  --w-ink: oklch(0.202 0.008 286);
+  --w-ink-soft: oklch(0.4 0.013 95);
+  --w-ink-faint: oklch(0.49 0.014 92);
+  --w-ink-tint: var(--w-sunken);
+  --w-ink-ink: var(--w-ink);
+  --w-ink-on-tint: oklch(0.287 0.009 286);
+
+  /* Edges */
+  --w-edge: oklch(0.946 0.005 95);
+  --w-edge-strong: oklch(0.62 0.02 93);
+
+  /* Action */
+  --w-action: oklch(0.202 0.008 286);
+  --w-action-hover: oklch(0.331 0.01 286);
+  --w-action-press: oklch(0.116 0.003 286);
+  --w-on-action: oklch(1 0 0);
+
+  /* Flare */
+  --w-flare: oklch(0.645 0.2 40);
+  --w-flare-ink: oklch(0.5 0.16 40);
+  --w-flare-tint: oklch(0.955 0.03 50);
+
+  /* Voices */
+  --w-foam: oklch(0.56 0.12 150);
+  --w-foam-tint: oklch(0.955 0.035 150);
+  --w-foam-ink: oklch(0.4 0.09 150);
+  --w-aqua: oklch(0.61 0.12 230);
+  --w-aqua-tint: oklch(0.955 0.03 230);
+  --w-aqua-ink: oklch(0.42 0.09 235);
+  --w-aqua-fill: oklch(0.55 0.11 230);
+  --w-cobalt: oklch(0.52 0.2 265);
+  --w-cobalt-tint: oklch(0.95 0.03 265);
+  --w-cobalt-ink: oklch(0.4 0.17 265);
+  --w-lilac: oklch(0.6 0.19 328);
+  --w-lilac-tint: oklch(0.953 0.035 328);
+  --w-lilac-ink: oklch(0.45 0.17 328);
+  --w-amber: oklch(0.62 0.12 85);
+  --w-amber-tint: oklch(0.962 0.045 90);
+  --w-amber-ink: oklch(0.45 0.09 80);
+  --w-coral: oklch(0.54 0.2 22);
+  --w-coral-tint: oklch(0.955 0.025 22);
+  --w-coral-ink: oklch(0.46 0.17 22);
+
+  /* Danger */
+  --w-danger: oklch(0.54 0.2 22);
+  --w-danger-hover: oklch(0.49 0.19 22);
+  --w-on-danger: oklch(1 0 0);
+  --w-danger-tint: oklch(0.955 0.025 22);
+  --w-danger-ink: oklch(0.46 0.17 22);
+
+  /* Glass */
+  --w-glass: oklch(0.997 0.005 95 / 0.95);
+  --w-glass-strong: oklch(0.997 0.005 95 / 0.97);
+  --w-glass-highlight: oklch(1 0 0 / 0.95);
+  --w-glass-rim: oklch(0.202 0.008 286 / 0.08);
+  --w-target-ring: oklch(0.68 0.2 42 / 0.8);
+  --w-target-glow: oklch(0.68 0.2 42 / 0);
+
+  /* Depth */
+  --w-shadow-1: 0 0 0 0 oklch(0 0 0 / 0);
+  --w-shadow-2: 0 1px 2px oklch(0 0 0 / 0.04), 0 8px 28px -10px oklch(0 0 0 / 0.12);
+  --w-shadow-3: 0 40px 90px -30px oklch(0.29 0.1 290 / 0.35), 0 10px 30px -12px oklch(0 0 0 / 0.18);
+  --w-shadow-glass: 0 40px 90px -30px oklch(0.29 0.1 290 / 0.35), 0 10px 30px -12px oklch(0 0 0 / 0.18);
+  --w-selection: oklch(0.846 0.169 85 / 0.45);
+
+  /* The old names of the action colour: everything that pointed at tide is ink now. */
+  --w-tide: var(--w-action);
+  --w-tide-hover: var(--w-action-hover);
+  --w-tide-press: var(--w-action-press);
+  --w-tide-tint: var(--w-sunken);
+  --w-tide-ink: var(--w-ink);
+  --w-on-tide: var(--w-on-action);
+
+  /* State roles */
+  --w-success: var(--w-foam);
+  --w-success-tint: var(--w-foam-tint);
+  --w-success-ink: var(--w-foam-ink);
+  --w-warning: var(--w-amber);
+  --w-warning-tint: var(--w-amber-tint);
+  --w-warning-ink: var(--w-amber-ink);
+  --w-info: var(--w-aqua);
+  --w-info-tint: var(--w-aqua-tint);
+  --w-info-ink: var(--w-aqua-ink);
+  /* "Hey whisper": talking to the AI, never dictation. */
+  --w-ai: var(--w-lilac);
+  --w-ai-tint: var(--w-lilac-tint);
+  --w-ai-ink: var(--w-lilac-ink);
+  /* Listening, recording, running: the one signal colour. */
+  --w-live: var(--w-flare);
+
+  --w-glass-blur: 18px;
+  /* The focus ring takes the area's colour (its readable ink). */
+  --w-focus: 0 0 0 2px var(--w-ground), 0 0 0 5px var(--w-area-ink);
+
+  /* Type. Inter (UI), Newsreader (titles) and Geist Mono (keys and code) are bundled; the Windows
+     fonts stand behind them for other scripts. */
+  --w-font-ui: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, sans-serif;
+  --w-font-display: "Newsreader Variable", "Newsreader", Georgia, serif;
+  --w-font-mono: "Geist Mono Variable", "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace,
+    monospace;
+
+  /* Nothing under 13px. */
+  --w-text-micro: 14px;
+  --w-text-label: 14px;
+  --w-text-small: 14px;
+  --w-text-meta: 15px;
+  --w-text-body: 16px;
+  --w-text-lead: 17px;
+  --w-text-lede: 17px;
+  --w-text-title-s: 18px;
+  --w-text-title-m: 20px;
+  --w-text-title-l: 23px;
+  --w-text-title: 46px;
+  --w-text-display-s: 28px;
+  --w-text-display: 40px;
+  --w-text-hero: 34px;
+  --w-text-stat: 52px;
+
+  --w-leading-tight: 1.14;
+  --w-leading-snug: 1.35;
+  --w-leading-body: 1.5;
+  --w-tracking-body: -0.011em;
+
+  --w-weight-regular: 400;
+  --w-weight-medium: 500;
+  --w-weight-semibold: 600;
+  --w-weight-bold: 700;
+
+  /* Space: 4px grid */
+  --w-space-0: 0px;
+  --w-space-1: 4px;
+  --w-space-2: 8px;
+  --w-space-3: 12px;
+  --w-space-4: 16px;
+  --w-space-5: 20px;
+  --w-space-6: 24px;
+  --w-space-8: 32px;
+  --w-space-10: 40px;
+  --w-space-12: 48px;
+  --w-space-16: 64px;
+
+  /* Layout: the one page column every section uses, and its side gutter. */
+  --w-page-max: 860px;
+  --w-page-gutter: var(--w-space-8);
+  --w-page-top: 104px;
+  /* The page title's weight and tracking: .w-title, which every page's h1 uses. */
+  --w-title-weight: 440;
+  --w-title-tracking: -0.025em;
+
+  /* Radius: 9 controls, 13 rows and nav items, 20 lists, cards and panels, 26 heroes and asks;
+     full for buttons, the overlay capsule and avatars. */
+  --w-radius-xs: 6px;
+  --w-radius-sm: 9px;
+  --w-radius-md: 13px;
+  --w-radius-lg: 20px;
+  --w-radius-xl: 26px;
+  --w-radius-pebble: 999px;
+
+  /* Control heights */
+  --w-control-sm: 30px;
+  --w-control-md: 38px;
+  --w-control-lg: 44px;
+  --w-overlay-pill: 44px;
+
+  /* Motion: 120 press, 200 state, 320 enter. Lists enter once. */
+  --w-ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --w-ease-glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --w-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --w-dur-instant: 80ms;
+  --w-dur-quick: 120ms;
+  --w-dur-base: 200ms;
+  --w-dur-settle: 320ms;
+  --w-dur-slow: 320ms;
+  --w-dur-pulse: 900ms;
+  /* Things that move: the one spring, with its time. Colour and opacity keep the eases above. */
+  --w-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.104 24.3%,
+    1.107, 1.092 29.7%, 1.02 38%, 0.99 45%, 0.988 50%, 0.997 60%, 1.002 72%, 1);
+  --w-dur-spring: 550ms;
+  --w-stagger: 45ms;
+
+  /* Layers */
+  --w-z-base: 0;
+  --w-z-sticky: 10;
+  --w-z-dropdown: 30;
+  --w-z-popover: 40;
+  --w-z-modal: 50;
+  --w-z-toast: 60;
+  --w-z-tooltip: 70;
+
+  /* Areas: each part of the app has three tones of one colour for its wash and hero, a fill white
+     text reads on, and an ink that reads as text on the page. No gradient crosses colour families
+     (tokens.test.ts). [data-area] below picks one as --w-area*. */
+  --w-home: oklch(0.846 0.169 85);
+  --w-home-2: oklch(0.885 0.144 89);
+  --w-home-3: oklch(0.792 0.165 78);
+  --w-home-fill: oklch(0.846 0.169 85);
+  --w-home-ink: oklch(0.202 0.008 286);
+  --w-meetings: oklch(0.475 0.226 266);
+  --w-meetings-2: oklch(0.565 0.183 269);
+  --w-meetings-3: oklch(0.397 0.185 266);
+  --w-meetings-fill: oklch(0.475 0.226 266);
+  --w-meetings-ink: oklch(0.475 0.226 266);
+  --w-dictation: oklch(0.634 0.206 35);
+  --w-dictation-2: oklch(0.696 0.168 37);
+  --w-dictation-3: oklch(0.526 0.171 36);
+  --w-dictation-fill: oklch(0.584 0.206 35);
+  --w-dictation-ink: oklch(0.559 0.206 35);
+  --w-agent: oklch(0.202 0.008 286);
+  --w-agent-2: oklch(0.296 0.013 286);
+  --w-agent-3: oklch(0.116 0.003 286);
+  --w-agent-fill: oklch(0.202 0.008 286);
+  --w-agent-ink: oklch(0.202 0.008 286);
+  --w-settings: oklch(0.569 0.019 92);
+  --w-settings-2: oklch(0.65 0.021 91);
+  --w-settings-3: oklch(0.453 0.015 92);
+  --w-settings-fill: oklch(0.564 0.019 92);
+  --w-settings-ink: oklch(0.539 0.019 92);
+  --w-area: var(--w-yellow);
+  --w-area-2: var(--w-yellow-light);
+  --w-area-3: var(--w-yellow-light);
+  --w-area-fill: var(--w-yellow);
+  --w-area-ink: var(--w-ink);
+  --w-area-tint: color-mix(in oklch, var(--w-yellow) 20%, var(--w-surface));
+
+  /* The live line in the dictation overlay: one solid colour, its place's. The numbered names are
+     that same colour, for code that still draws three stops. */
+  --w-wave: var(--w-ink);
+  --w-wave-1: var(--w-wave);
+  --w-wave-2: var(--w-wave);
+  --w-wave-3: var(--w-wave);
+
+  /* The floating sidebar, its picked row, and the switch. */
+  /* Icon tiles: identity, never a status. */
+  --w-tile-home: var(--w-yellow);
+  --w-tile-meetings: oklch(0.475 0.226 266);
+  --w-tile-dictation: oklch(0.634 0.206 35);
+  --w-tile-agent: oklch(0.202 0.008 286);
+  --w-tile-settings: oklch(0.569 0.019 92);
+  --w-tile-pink: var(--w-pink-fill);
+  --w-tile-teal: var(--w-teal-fill);
+
+  /* Pink and teal by name (#e8246d, #0b9d8f), for what mixes its own: white reads on -fill, -ink on any page. */
+  --w-pink: oklch(0.61 0.227 6);
+  --w-pink-fill: oklch(0.595 0.227 6);
+  --w-pink-ink: oklch(0.565 0.227 6);
+  --w-teal: oklch(0.626 0.109 184);
+  --w-teal-fill: oklch(0.546 0.109 184);
+  --w-teal-ink: oklch(0.516 0.109 184);
+  --w-knob: oklch(1 0 0);
+  --w-side-glass: oklch(0.997 0.005 95 / 0.86);
+  --w-side-blur: 30px;
+  --w-pill: oklch(1 0 0);
+  --w-switch-on: oklch(0.202 0.008 286);
+  --w-switch-off: oklch(0.638 0.018 92);
+  --w-yellow: oklch(0.846 0.169 85);
+  --w-yellow-light: oklch(0.885 0.144 89);
+  --w-yellow-deep: oklch(0.792 0.165 78);
+  --w-on-yellow: oklch(0.202 0.008 286);
+  --w-knob-on: oklch(0.846 0.169 85);
+  --w-tile-done: oklch(0.531 0.091 185);
+  --w-tile-home-on: var(--w-on-yellow);
+  --w-tile-meetings-on: oklch(1 0 0);
+  --w-tile-dictation-on: oklch(1 0 0);
+  --w-tile-agent-on: var(--w-yellow);
+  --w-tile-settings-on: oklch(1 0 0);
+  --w-tile-done-on: oklch(1 0 0);
+  --w-tile-pink-on: oklch(1 0 0);
+  --w-tile-teal-on: oklch(1 0 0);
+  --w-on-area: var(--w-on-yellow);
+}
+
+/* Dark. Follows the OS unless the theme setting forces one. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --w-ground: oklch(0.155 0.004 85);
+    --w-rail: oklch(0.155 0.004 85);
+    --w-surface: oklch(0.2 0.006 92);
+    --w-raised: oklch(0.235 0.01 89);
+    --w-sunken: oklch(0.256 0.011 92);
+    --w-scrim: oklch(0.155 0.004 85 / 0.6);
+    --w-ink: oklch(0.976 0.012 92);
+    --w-ink-soft: oklch(0.84 0.018 93);
+    --w-ink-faint: oklch(0.74 0.019 93);
+    --w-ink-tint: var(--w-sunken);
+    --w-ink-ink: var(--w-ink);
+    --w-ink-on-tint: oklch(0.924 0.016 95);
+    --w-edge: oklch(0.289 0.007 95);
+    --w-edge-strong: oklch(0.538 0.019 92);
+    --w-action: oklch(0.846 0.169 85);
+    --w-action-hover: oklch(0.885 0.144 89);
+    --w-action-press: oklch(0.792 0.165 78);
+    --w-on-action: oklch(0.202 0.008 286);
+    --w-flare: oklch(0.68 0.2 42);
+    --w-flare-ink: oklch(0.79 0.15 52);
+    --w-flare-tint: oklch(0.3 0.06 45);
+    --w-foam: oklch(0.74 0.12 150);
+    --w-foam-tint: oklch(0.3 0.045 150);
+    --w-foam-ink: oklch(0.88 0.07 150);
+    --w-aqua: oklch(0.78 0.09 230);
+    --w-aqua-tint: oklch(0.3 0.04 230);
+    --w-aqua-ink: oklch(0.88 0.06 230);
+    --w-aqua-fill: var(--w-aqua);
+    --w-cobalt: oklch(0.7 0.15 265);
+    --w-cobalt-tint: oklch(0.3 0.06 265);
+    --w-cobalt-ink: oklch(0.86 0.07 265);
+    --w-lilac: oklch(0.74 0.15 328);
+    --w-lilac-tint: oklch(0.31 0.06 328);
+    --w-lilac-ink: oklch(0.87 0.07 328);
+    --w-amber: oklch(0.83 0.12 90);
+    --w-amber-tint: oklch(0.32 0.05 90);
+    --w-amber-ink: oklch(0.9 0.08 90);
+    --w-coral: oklch(0.68 0.18 22);
+    --w-coral-tint: oklch(0.31 0.06 22);
+    --w-coral-ink: oklch(0.87 0.07 22);
+    --w-danger: oklch(0.68 0.18 22);
+    --w-danger-hover: oklch(0.73 0.16 22);
+    --w-on-danger: oklch(0.17 0.02 22);
+    --w-danger-tint: oklch(0.31 0.06 22);
+    --w-danger-ink: oklch(0.87 0.07 22);
+    --w-glass: oklch(0.2 0.006 92 / 0.94);
+    --w-glass-strong: oklch(0.2 0.006 92 / 0.97);
+    --w-glass-highlight: oklch(1 0 0 / 0.1);
+    --w-glass-rim: oklch(1 0 0 / 0.1);
+    --w-target-ring: oklch(0.72 0.19 45 / 0.8);
+    --w-target-glow: oklch(0.72 0.19 45 / 0);
+    --w-shadow-1: 0 0 0 0 oklch(0 0 0 / 0);
+    --w-shadow-2: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 28px -10px oklch(0 0 0 / 0.8);
+    --w-shadow-3: 0 40px 90px -30px oklch(0 0 0), 0 10px 30px -12px oklch(0 0 0 / 0.67);
+    --w-shadow-glass: 0 40px 90px -30px oklch(0 0 0), 0 10px 30px -12px oklch(0 0 0 / 0.67);
+    --w-selection: oklch(0.846 0.169 85 / 0.3);
+    --w-home-ink: oklch(0.976 0.012 92);
+    --w-meetings-ink: oklch(0.664 0.226 266);
+    --w-dictation-ink: oklch(0.659 0.206 35);
+    --w-agent-ink: oklch(0.976 0.012 92);
+    --w-settings-ink: oklch(0.634 0.019 92);
+    --w-pink-ink: oklch(0.68 0.227 6);
+    --w-teal-ink: oklch(0.631 0.109 184);
+    --w-side-glass: oklch(0.256 0.011 92 / 0.9);
+    --w-pill: oklch(0.329 0.016 92);
+    --w-switch-on: oklch(0.846 0.169 85);
+    --w-knob-on: oklch(0.202 0.008 286);
+    --w-tile-agent: oklch(0.329 0.016 92);
+    --w-wave: var(--w-yellow);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --w-ground: oklch(0.155 0.004 85);
+  --w-rail: oklch(0.155 0.004 85);
+  --w-surface: oklch(0.2 0.006 92);
+  --w-raised: oklch(0.235 0.01 89);
+  --w-sunken: oklch(0.256 0.011 92);
+  --w-scrim: oklch(0.155 0.004 85 / 0.6);
+  --w-ink: oklch(0.976 0.012 92);
+  --w-ink-soft: oklch(0.84 0.018 93);
+  --w-ink-faint: oklch(0.74 0.019 93);
+  --w-ink-tint: var(--w-sunken);
+  --w-ink-ink: var(--w-ink);
+  --w-ink-on-tint: oklch(0.924 0.016 95);
+  --w-edge: oklch(0.289 0.007 95);
+  --w-edge-strong: oklch(0.538 0.019 92);
+  --w-action: oklch(0.846 0.169 85);
+  --w-action-hover: oklch(0.885 0.144 89);
+  --w-action-press: oklch(0.792 0.165 78);
+  --w-on-action: oklch(0.202 0.008 286);
+  --w-flare: oklch(0.68 0.2 42);
+  --w-flare-ink: oklch(0.79 0.15 52);
+  --w-flare-tint: oklch(0.3 0.06 45);
+  --w-foam: oklch(0.74 0.12 150);
+  --w-foam-tint: oklch(0.3 0.045 150);
+  --w-foam-ink: oklch(0.88 0.07 150);
+  --w-aqua: oklch(0.78 0.09 230);
+  --w-aqua-tint: oklch(0.3 0.04 230);
+  --w-aqua-ink: oklch(0.88 0.06 230);
+  --w-aqua-fill: var(--w-aqua);
+  --w-cobalt: oklch(0.7 0.15 265);
+  --w-cobalt-tint: oklch(0.3 0.06 265);
+  --w-cobalt-ink: oklch(0.86 0.07 265);
+  --w-lilac: oklch(0.74 0.15 328);
+  --w-lilac-tint: oklch(0.31 0.06 328);
+  --w-lilac-ink: oklch(0.87 0.07 328);
+  --w-amber: oklch(0.83 0.12 90);
+  --w-amber-tint: oklch(0.32 0.05 90);
+  --w-amber-ink: oklch(0.9 0.08 90);
+  --w-coral: oklch(0.68 0.18 22);
+  --w-coral-tint: oklch(0.31 0.06 22);
+  --w-coral-ink: oklch(0.87 0.07 22);
+  --w-danger: oklch(0.68 0.18 22);
+  --w-danger-hover: oklch(0.73 0.16 22);
+  --w-on-danger: oklch(0.17 0.02 22);
+  --w-danger-tint: oklch(0.31 0.06 22);
+  --w-danger-ink: oklch(0.87 0.07 22);
+  --w-glass: oklch(0.2 0.006 92 / 0.94);
+  --w-glass-strong: oklch(0.2 0.006 92 / 0.97);
+  --w-glass-highlight: oklch(1 0 0 / 0.1);
+  --w-glass-rim: oklch(1 0 0 / 0.1);
+  --w-target-ring: oklch(0.72 0.19 45 / 0.8);
+  --w-target-glow: oklch(0.72 0.19 45 / 0);
+  --w-shadow-1: 0 0 0 0 oklch(0 0 0 / 0);
+  --w-shadow-2: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 28px -10px oklch(0 0 0 / 0.8);
+  --w-shadow-3: 0 40px 90px -30px oklch(0 0 0), 0 10px 30px -12px oklch(0 0 0 / 0.67);
+  --w-shadow-glass: 0 40px 90px -30px oklch(0 0 0), 0 10px 30px -12px oklch(0 0 0 / 0.67);
+  --w-selection: oklch(0.846 0.169 85 / 0.3);
+  --w-home-ink: oklch(0.976 0.012 92);
+  --w-meetings-ink: oklch(0.664 0.226 266);
+  --w-dictation-ink: oklch(0.659 0.206 35);
+  --w-agent-ink: oklch(0.976 0.012 92);
+  --w-settings-ink: oklch(0.634 0.019 92);
+  --w-pink-ink: oklch(0.68 0.227 6);
+  --w-teal-ink: oklch(0.631 0.109 184);
+  --w-side-glass: oklch(0.256 0.011 92 / 0.9);
+  --w-pill: oklch(0.329 0.016 92);
+  --w-switch-on: oklch(0.846 0.169 85);
+  --w-knob-on: oklch(0.202 0.008 286);
+  --w-tile-agent: oklch(0.329 0.016 92);
+  --w-wave: var(--w-yellow);
+}
+
+/* Reduced motion: short fades. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --w-dur-quick: 1ms;
+    --w-dur-spring: 1ms;
+    --w-stagger: 0ms;
+    --w-spring: linear;
+    --w-dur-base: 120ms;
+    --w-dur-settle: 120ms;
+    --w-dur-slow: 160ms;
+    --w-ease-settle: linear;
+    --w-ease-glide: linear;
+  }
+}
+
+/* data-area still says where you are; every place has the one theme colour (5-DAYLIGHT 0). */

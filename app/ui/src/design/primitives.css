@@ -1,0 +1,1034 @@
+/*
+ * Whisper core primitives as plain classes, so React components, the overlay
+ * windows and the design-system artifact all render from the same CSS.
+ * React wrappers live in ./primitives/. Spec: docs/design/system.md.
+ */
+@import "./motion.css";
+@import "./pen.css";
+
+/* ---------- Browser surfaces carry the design too ---------- */
+.w-root,
+[data-w-root] {
+  font-family: var(--w-font-ui);
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-body);
+  color: var(--w-ink);
+  background: var(--w-ground);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--w-tracking-body);
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--w-action);
+  accent-color: var(--w-action);
+}
+.w-root ::selection,
+[data-w-root] ::selection {
+  background: var(--w-selection);
+}
+/* Focus is an outline, never a box-shadow: state shadows (pressed chip, checked segment) can't hide it,
+   and Windows High Contrast keeps it. */
+.w-root :focus-visible,
+[data-w-root] :focus-visible {
+  outline: 3px solid var(--w-area-ink);
+  outline-offset: 2px;
+}
+.w-root a,
+[data-w-root] a {
+  color: var(--w-ink);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* ---------- Type helpers ---------- */
+.w-display {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-display);
+  line-height: var(--w-leading-tight);
+  font-weight: var(--w-title-weight);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* The page title: every page's h1 (cross-screen B). */
+.w-title {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title);
+  line-height: var(--w-leading-tight);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+  text-wrap: balance;
+}
+.w-heading {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-l);
+  line-height: var(--w-leading-snug);
+  font-weight: var(--w-title-weight);
+}
+/* A group's heading inside a page or card: Settings groups, Dictation cards, Agent sections
+   (cross-screen D). The scale: .w-title (page, 22px), .w-heading (section, 18px), .w-subhead (14px). */
+.w-subhead {
+  margin: 0;
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-snug);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+}
+/* A row of tabs (cross-screen D): Dictation's look, wrapping when the row is too narrow, never
+   scrolling or clipping (design pass 1). The selected tab (aria-selected) or page (aria-current)
+   is raised on the surface. */
+.w-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+.w-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--w-control-md);
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--w-ink-soft);
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--w-dur-quick) var(--w-ease-glide),
+    color var(--w-dur-quick) var(--w-ease-glide);
+}
+.w-tab:hover {
+  color: var(--w-ink);
+}
+.w-tab[aria-selected="true"],
+.w-tab[aria-current="page"] {
+  border-bottom-color: var(--w-ink);
+  color: var(--w-ink);
+  font-weight: var(--w-title-weight);
+}
+.w-label {
+  font-size: var(--w-text-label);
+  line-height: var(--w-leading-snug);
+  font-weight: var(--w-weight-medium);
+  color: var(--w-ink-soft);
+}
+.w-hint {
+  font-size: var(--w-text-small);
+  line-height: var(--w-leading-snug);
+  color: var(--w-ink-faint);
+}
+.w-mono {
+  font-family: var(--w-font-mono);
+  font-size: 0.92em;
+}
+
+/* ---------- Button ---------- */
+.w-btn {
+  position: relative;
+  overflow: hidden;
+  --btn-h: var(--w-control-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--w-space-2);
+  height: var(--btn-h);
+  padding: 0 var(--w-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-pebble);
+  font: inherit;
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--w-dur-quick) var(--w-ease-glide),
+    border-color var(--w-dur-quick) var(--w-ease-glide),
+    color var(--w-dur-quick) var(--w-ease-glide),
+    scale var(--w-dur-spring) var(--w-spring),
+    translate var(--w-dur-spring) var(--w-spring);
+}
+.w-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  translate: 0 -1px;
+}
+.w-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  scale: 0.96;
+  translate: 0 0;
+}
+.w-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.w-btn[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.8;
+}
+.w-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.w-btn--sm {
+  --btn-h: var(--w-control-sm);
+  padding: 0 var(--w-space-3);
+  font-size: var(--w-text-label);
+}
+.w-btn--lg {
+  --btn-h: var(--w-control-lg);
+  padding: 0 var(--w-space-5);
+  font-size: var(--w-text-body);
+}
+.w-btn--primary:not(.w-btn--sm) {
+  --btn-h: var(--w-control-lg);
+  font-size: var(--w-text-body);
+}
+.w-btn--primary {
+  background: var(--w-action);
+  color: var(--w-on-action);
+}
+.w-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--w-action-hover);
+}
+.w-btn--primary:active:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--w-action-press);
+}
+.w-btn--secondary {
+  background: color-mix(in oklch, var(--w-ink) 6%, transparent);
+  color: var(--w-ink);
+}
+.w-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: color-mix(in oklch, var(--w-ink) 11%, transparent);
+}
+.w-btn--ghost {
+  background: transparent;
+  color: var(--w-ink-soft);
+}
+.w-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--w-sunken);
+  color: var(--w-ink);
+}
+.w-btn--danger {
+  background: var(--w-danger);
+  color: var(--w-on-danger);
+}
+.w-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--w-danger-hover);
+}
+.w-btn--icon {
+  width: var(--btn-h);
+  padding: 0;
+}
+
+/* ---------- Surfaces ---------- */
+.w-surface {
+  background: var(--w-sunken);
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-lg);
+}
+.w-surface--raised {
+  background: var(--w-raised);
+  box-shadow: var(--w-shadow-3);
+}
+.w-surface--sunken {
+  background: var(--w-sunken);
+  box-shadow: none;
+}
+.w-surface--flat {
+  box-shadow: none;
+}
+
+/* Glass: overlays and HUDs only. */
+.w-glass {
+  position: relative;
+  background: var(--w-glass);
+  backdrop-filter: blur(var(--w-glass-blur));
+  -webkit-backdrop-filter: blur(var(--w-glass-blur));
+  border: 1px solid var(--w-glass-rim);
+  border-radius: var(--w-radius-xl);
+  box-shadow:
+    inset 0 1px 0 var(--w-glass-highlight),
+    var(--w-shadow-glass);
+  color: var(--w-ink);
+}
+.w-glass--pill {
+  border-radius: var(--w-radius-pebble);
+  min-height: var(--w-overlay-pill);
+}
+.w-glass--strong {
+  background: var(--w-glass-strong);
+}
+
+/* The ring around the focused text box while dictating. */
+.w-target-ring {
+  border-radius: var(--w-radius-md);
+  box-shadow:
+    0 0 0 2px var(--w-target-ring),
+    0 0 0 7px var(--w-target-glow);
+  pointer-events: none;
+  animation: w-settle-in var(--w-dur-settle) var(--w-ease-settle) both;
+}
+
+/* ---------- Hue scoping ---------- */
+[data-hue="foam"] { --h: var(--w-foam); --h-tint: var(--w-foam-tint); --h-ink: var(--w-foam-ink); }
+[data-hue="aqua"] { --h: var(--w-aqua); --h-tint: var(--w-aqua-tint); --h-ink: var(--w-aqua-ink); }
+[data-hue="cobalt"] { --h: var(--w-cobalt); --h-tint: var(--w-cobalt-tint); --h-ink: var(--w-cobalt-ink); }
+[data-hue="lilac"] { --h: var(--w-lilac); --h-tint: var(--w-lilac-tint); --h-ink: var(--w-lilac-ink); }
+[data-hue="amber"] { --h: var(--w-amber); --h-tint: var(--w-amber-tint); --h-ink: var(--w-amber-ink); }
+[data-hue="coral"] { --h: var(--w-coral); --h-tint: var(--w-coral-tint); --h-ink: var(--w-coral-ink); }
+[data-hue="ink"] { --h: var(--w-ink); --h-tint: var(--w-sunken); --h-ink: var(--w-ink); }
+[data-hue="tide"] { --h: var(--w-action); --h-tint: var(--w-sunken); --h-ink: var(--w-ink); }
+[data-hue="live"] { --h: var(--w-live); --h-tint: var(--w-flare-tint); --h-ink: var(--w-flare-ink); }
+[data-hue="danger"] { --h: var(--w-danger); --h-tint: var(--w-danger-tint); --h-ink: var(--w-danger-ink); }
+[data-hue="neutral"] { --h: var(--w-ink-faint); --h-tint: var(--w-sunken); --h-ink: var(--w-ink-soft); }
+
+/* ---------- Chip (mode label, tag, filter) ---------- */
+/* Defaults at zero specificity so a [data-hue] on the chip itself wins. */
+:where(.w-chip) {
+  --h: var(--w-ink-faint);
+  --h-tint: var(--w-sunken);
+  --h-ink: var(--w-ink-soft);
+}
+.w-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--w-radius-sm);
+  background: transparent;
+  color: var(--w-ink);
+  font-size: var(--w-text-label);
+  font-weight: var(--w-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color var(--w-dur-base) var(--w-ease-glide), color var(--w-dur-base) var(--w-ease-glide);
+}
+.w-chip::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--h);
+  flex: none;
+}
+.w-chip--plain::before {
+  display: none;
+}
+button.w-chip {
+  padding: 0 8px;
+  border: 1px solid var(--w-edge);
+  cursor: pointer;
+  font-family: inherit;
+}
+button.w-chip:hover {
+  border-color: var(--w-ink);
+}
+/* Only what is happening now, or has gone wrong, is tinted. */
+.w-chip[data-hue="live"],
+.w-chip[data-hue="danger"] {
+  padding: 0 8px;
+  background: var(--h-tint);
+  color: var(--h-ink);
+}
+.w-chip[aria-pressed="true"] {
+  border-color: var(--w-ink);
+  box-shadow: inset 0 0 0 1px var(--w-ink);
+}
+
+/* ---------- Badge (counts, the approval dot on the agent icon) ---------- */
+.w-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-action);
+  color: var(--w-on-action);
+  font-size: var(--w-text-micro);
+  font-weight: var(--w-weight-bold);
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--w-ground);
+}
+.w-badge--attention {
+  background: var(--w-danger);
+  color: var(--w-on-danger);
+  animation: w-settle-in var(--w-dur-settle) var(--w-ease-settle) both;
+}
+.w-badge--dot {
+  min-width: 10px;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+}
+
+/* ---------- Status dot ---------- */
+.w-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.w-status__dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--h, var(--w-ink-faint));
+  flex: none;
+}
+/* A live dot still marked coral (recording, listening) is live, not an error. */
+.w-status--live[data-hue="coral"] {
+  --h: var(--w-live);
+}
+.w-status--live .w-status__dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--h);
+  animation: w-ping 1.6s var(--w-ease-glide) infinite;
+}
+
+/* ---------- Kbd ---------- */
+.w-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--w-edge-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--w-radius-xs);
+  background: var(--w-surface);
+  color: var(--w-ink-soft);
+  font-family: var(--w-font-mono);
+  font-size: var(--w-text-micro);
+  font-weight: var(--w-weight-semibold);
+  line-height: 1;
+}
+.w-kbd-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ---------- Fields ---------- */
+.w-field {
+  display: grid;
+  gap: 6px;
+}
+.w-input,
+.w-textarea {
+  /* Design pass 2: windows without the app's base styles (the overlay, the notepad) size fields by
+     their content box, so 100% plus padding and border ran past the card. */
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--w-control-md);
+  padding: 0 var(--w-space-3);
+  border: 1px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-md);
+  background: var(--w-surface);
+  color: var(--w-ink);
+  font: inherit;
+  font-size: var(--w-text-body);
+  transition: border-color var(--w-dur-quick) var(--w-ease-glide), box-shadow var(--w-dur-quick) var(--w-ease-glide);
+}
+/* The small field, beside small buttons (cross-screen C: Settings' compact inputs). */
+.w-input--sm {
+  min-height: var(--w-control-sm);
+  padding: 0 var(--w-space-2);
+  font-size: var(--w-text-small);
+}
+.w-textarea {
+  padding: var(--w-space-2) var(--w-space-3);
+  line-height: var(--w-leading-body);
+  resize: vertical;
+}
+.w-input::placeholder,
+.w-textarea::placeholder {
+  color: var(--w-ink-faint);
+}
+.w-input:hover,
+.w-textarea:hover {
+  border-color: var(--w-ink-faint);
+}
+.w-input:focus-visible,
+.w-textarea:focus-visible {
+  /* Transparent, not none: Windows High Contrast paints it, so focus still shows there. */
+  outline: 2px solid transparent;
+  border-color: var(--w-action);
+  box-shadow: 0 0 0 3px var(--w-sunken);
+}
+.w-input[aria-invalid="true"],
+.w-textarea[aria-invalid="true"] {
+  border-color: var(--w-danger);
+}
+/* An invalid field keeps its red border, so focus needs its own ring. */
+.w-input[aria-invalid="true"]:focus-visible,
+.w-textarea[aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--w-action);
+  outline-offset: 2px;
+}
+.w-input:disabled,
+.w-textarea:disabled {
+  background: var(--w-sunken);
+  color: var(--w-ink-faint);
+  cursor: not-allowed;
+}
+.w-field__error {
+  font-size: var(--w-text-small);
+  color: var(--w-danger-ink);
+}
+
+/* ---------- Switch ---------- */
+.w-switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-switch-off);
+  cursor: pointer;
+  transition: background-color var(--w-dur-base) var(--w-ease-glide);
+}
+.w-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--w-radius-pebble);
+  /* White reads on both tracks in both themes (measured in tokens.test.ts). */
+  background: var(--w-knob);
+  box-shadow: 0 2px 5px oklch(0 0 0 / 0.2);
+  /* The stretch is a scale from the left edge, so nothing lays out while it moves. */
+  transform-origin: left center;
+  transition:
+    translate var(--w-dur-spring) var(--w-spring),
+    scale var(--w-dur-base) var(--w-ease-settle);
+}
+.w-switch[aria-checked="true"] {
+  background: var(--w-switch-on);
+}
+.w-switch[aria-checked="true"]::after {
+  translate: 18px 0;
+  background: var(--w-knob-on);
+}
+.w-switch:active:not(:disabled)::after {
+  scale: 1.25 1; /* 24px to 30px */
+}
+.w-switch[aria-checked="true"]:active:not(:disabled)::after {
+  translate: 12px 0;
+}
+.w-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Segmented control ---------- */
+.w-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.w-segmented__item {
+  height: calc(var(--w-control-md) - 8px);
+  padding: 0 var(--w-space-3);
+  border: 0;
+  border-radius: var(--w-radius-sm);
+  background: transparent;
+  color: var(--w-ink-soft);
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: var(--w-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--w-dur-quick) var(--w-ease-glide), color var(--w-dur-quick) var(--w-ease-glide);
+}
+.w-segmented__item:hover {
+  color: var(--w-ink);
+}
+/* With a hint on any option, every item grows to hold the two lines. */
+.w-segmented:has(.w-segmented__hint) .w-segmented__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: calc(var(--w-control-md) - 8px);
+  padding-block: var(--w-space-2);
+}
+.w-segmented__label {
+  font-size: var(--w-text-meta);
+}
+.w-segmented__hint {
+  font-size: var(--w-text-micro);
+  font-weight: var(--w-weight-regular);
+}
+.w-segmented__item[aria-checked="true"] {
+  background: var(--w-surface);
+  color: var(--w-ink);
+  /* The ring is what marks the selected one at 3:1 (d250, cl-nt-segmented-L1): the lifted fill alone is 1.1. */
+  box-shadow: inset 0 0 0 1px var(--w-edge-strong), var(--w-shadow-1);
+}
+
+/* ---------- Loading ---------- */
+.w-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in oklch, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  animation: w-spin 700ms linear infinite;
+  flex: none;
+}
+.w-skeleton {
+  border-radius: var(--w-radius-sm);
+  background: var(--w-sunken);
+  animation: w-breathe 1.4s ease-in-out infinite alternate;
+}
+.w-progress {
+  height: 6px;
+  border-radius: var(--w-radius-pebble);
+  /* Design pass P3: a track that shows on any surface, the overlay's dark glass included. */
+  background: color-mix(in oklch, var(--w-ink) 14%, transparent);
+  overflow: hidden;
+}
+.w-progress__bar {
+  height: 100%;
+  width: var(--value, 0%);
+  border-radius: inherit;
+  background: var(--h, var(--w-action));
+  transition: width var(--w-dur-slow) var(--w-ease-glide);
+}
+
+/* ---------- Empty state ---------- */
+.w-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--w-space-2);
+  padding: var(--w-space-10) var(--w-space-6);
+  text-align: center;
+  color: var(--w-ink-soft);
+}
+.w-empty__title {
+  font-size: var(--w-text-lead);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+}
+.w-empty__body {
+  max-width: 44ch;
+  font-size: var(--w-text-small);
+}
+.w-empty__mark {
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--w-space-1);
+  color: var(--w-ink-faint);
+}
+
+/* ---------- Signature: the pulse (AI confirms, not text) ---------- */
+.w-pulse {
+  position: relative;
+  isolation: isolate;
+  /* It wraps the overlay pill, so the ripple and wash follow the pebble. */
+  border-radius: var(--w-radius-pebble);
+}
+.w-pulse[data-pulsing="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--h, var(--w-ai));
+  z-index: -1;
+  pointer-events: none;
+  animation: w-ripple var(--w-dur-pulse) var(--w-ease-glide) both;
+}
+.w-pulse[data-pulsing="true"] {
+  animation: w-wash var(--w-dur-pulse) var(--w-ease-glide) both;
+}
+
+/* ---------- Live waveform (overlay) ---------- */
+.w-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+}
+.w-wave__bar {
+  width: 3px;
+  height: calc(4px + var(--level, 0) * 14px);
+  border-radius: 2px;
+  background: var(--h, var(--w-live));
+  transition: height 80ms linear;
+}
+.w-wave[data-idle="true"] .w-wave__bar {
+  height: 4px;
+  opacity: 0.5;
+}
+
+/* ---------- Divider ---------- */
+.w-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--w-edge);
+}
+
+/* ---------- Entrances (one law: settle, glide) ---------- */
+.w-settle-in {
+  animation: w-settle-in var(--w-dur-settle) var(--w-ease-settle) both;
+}
+.w-glide-in {
+  animation: w-glide-in var(--w-dur-base) var(--w-ease-glide) both;
+}
+
+@keyframes w-settle-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 4px;
+  }
+}
+@keyframes w-glide-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes w-ripple {
+  0% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.18 1.6;
+  }
+}
+@keyframes w-wash {
+  0% {
+    background-color: var(--h-tint, var(--w-ai-tint));
+  }
+}
+@keyframes w-ping {
+  0% {
+    opacity: 0.7;
+    scale: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes w-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes w-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-pulse[data-pulsing="true"]::after,
+  .w-status--live .w-status__dot::after,
+  .w-skeleton {
+    animation: none;
+  }
+  .w-spinner {
+    animation-duration: 1.6s;
+  }
+  /* T9-10: entrances only fade (a later @keyframes of the same name wins while this applies). */
+  @keyframes w-settle-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes w-glide-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------- Toast ---------- */
+.w-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-space-3);
+  max-width: min(480px, calc(100vw - var(--w-space-8)));
+  padding: var(--w-space-2) var(--w-space-3) var(--w-space-2) var(--w-space-4);
+  background: var(--w-raised);
+  color: var(--w-ink);
+  border: 1px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-md);
+  box-shadow: var(--w-shadow-2);
+  font-size: var(--w-text-small);
+  animation: w-glide-in var(--w-dur-base) var(--w-ease-glide) both;
+}
+.w-toast__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.w-toast__close {
+  display: inline-grid;
+  place-items: center;
+  width: var(--w-control-sm);
+  height: var(--w-control-sm);
+  padding: 0;
+  color: var(--w-ink-soft);
+  background: none;
+  border: 0;
+  border-radius: var(--w-radius-sm);
+  cursor: pointer;
+}
+.w-toast__close:hover {
+  color: var(--w-ink);
+}
+.w-toast__close:focus-visible {
+  outline: 2px solid var(--w-action);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .w-toast {
+    border-color: CanvasText;
+  }
+}
+
+/* ---------- Windows High Contrast ---------- */
+@media (forced-colors: active) {
+  .w-switch {
+    border: 1px solid ButtonText;
+  }
+  .w-switch::after {
+    background: ButtonText;
+  }
+  .w-switch[aria-checked="true"] {
+    background: Highlight;
+  }
+  .w-switch[aria-checked="true"]::after {
+    background: HighlightText;
+  }
+  .w-segmented__item[aria-checked="true"],
+  button.w-chip[aria-pressed="true"] {
+    border: 1px solid Highlight;
+  }
+  /* A selected tab is raised by a background and a shadow, which forced colours drop (vc-hunt-M25):
+     an underline marks it. The focus ring stays the outline. */
+  .w-tab {
+    border-bottom-color: Canvas;
+  }
+  .w-tab[aria-selected="true"],
+  .w-tab[aria-current="page"] {
+    border-bottom-color: Highlight;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+/* ---------- A page's content. The app's frame gives the column and the space above it (.w-page,
+   App.css); this is what stands in it. ---------- */
+.w-column {
+  width: 100%;
+  margin-inline: auto;
+}
+.w-column[data-width="read"] {
+  max-width: 640px;
+}
+.w-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--w-space-6);
+  margin-bottom: 34px;
+}
+.w-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-2);
+}
+.w-lede {
+  margin: var(--w-space-2) 0 0;
+  max-width: 46ch;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-lede);
+}
+
+/* ---------- Group and row: the grey rounded list ---------- */
+.w-section + .w-section {
+  margin-top: 34px;
+}
+.w-group__title {
+  margin: 0 var(--w-space-1) var(--w-space-2);
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink-soft);
+}
+.w-group {
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+  overflow: hidden;
+}
+.w-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-4);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: var(--w-space-3) var(--w-space-5);
+  border: 0;
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+}
+.w-row + .w-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--w-space-5);
+  right: var(--w-space-5);
+  height: 1px;
+  background: var(--w-edge);
+}
+.w-row--tile + .w-row--tile::before {
+  left: 66px;
+}
+button.w-row {
+  cursor: pointer;
+  transition:
+    background-color var(--w-dur-base) var(--w-ease-settle),
+    scale var(--w-dur-spring) var(--w-spring);
+}
+button.w-row:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--w-ink) 5%, transparent);
+}
+button.w-row:active:not(:disabled) {
+  scale: 0.99;
+}
+button.w-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+/* The group clips what is outside it, so a row's ring goes inside. */
+.w-root .w-group .w-row:focus-visible,
+[data-w-root] .w-group .w-row:focus-visible {
+  outline-offset: -3px;
+}
+.w-row[aria-current] {
+  background: var(--w-pill);
+}
+.w-row__body {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.w-row__title {
+  font-weight: var(--w-weight-semibold);
+}
+.w-row__sub {
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-meta);
+}
+.w-row__end {
+  margin-left: auto;
+  flex: none;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- Tile: an icon on its colour ---------- */
+.w-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--w-radius-sm);
+  color: var(--w-knob);
+  transition: scale var(--w-dur-spring) var(--w-spring), rotate var(--w-dur-spring) var(--w-spring);
+}
+.w-tile svg {
+  width: 17px;
+  height: 17px;
+}
+.w-tile[data-tile="home"] { background: var(--w-tile-home); color: var(--w-tile-home-on); }
+.w-tile[data-tile="meetings"] { background: var(--w-tile-meetings); color: var(--w-tile-meetings-on); }
+.w-tile[data-tile="dictation"] { background: var(--w-tile-dictation); color: var(--w-tile-dictation-on); }
+.w-tile[data-tile="agent"] { background: var(--w-tile-agent); color: var(--w-tile-agent-on); }
+.w-tile[data-tile="settings"] { background: var(--w-tile-settings); color: var(--w-tile-settings-on); }
+.w-tile[data-tile="pink"] { background: var(--w-tile-pink); color: var(--w-tile-pink-on); }
+.w-tile[data-tile="teal"] { background: var(--w-tile-teal); color: var(--w-tile-teal-on); }
+button:hover:not(:disabled) > .w-tile {
+  scale: 1.12;
+  rotate: -5deg;
+}
+
+/* ---------- Banner ---------- */
+.w-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  padding: 36px 38px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-xl);
+  color: var(--w-on-yellow);
+  /* Flat yellow with one lighter circle; ink words and an ink focus ring in both themes. */
+  --w-area-ink: var(--w-on-yellow);
+  background:
+    radial-gradient(circle at 92% 6%, var(--w-yellow-light) 0 110px, transparent 111px),
+    var(--w-yellow);
+}
+.w-banner__title {
+  margin: 0;
+  max-width: 19ch;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-hero);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+  line-height: var(--w-leading-tight);
+}
+.w-banner > p + p {
+  max-width: 42ch;
+  margin: var(--w-space-2) 0 0;
+  font-size: var(--w-text-lead);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-btn:hover,
+  button:hover > .w-tile {
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@media (forced-colors: active) {
+  .w-row[aria-current] {
+    border: 1px solid Highlight;
+  }
+}

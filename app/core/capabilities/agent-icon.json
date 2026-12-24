@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "agent-icon",
+  "description": "The agent icon and its quick select (G3-ICON).",
+  "windows": [
+    "agent-icon"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

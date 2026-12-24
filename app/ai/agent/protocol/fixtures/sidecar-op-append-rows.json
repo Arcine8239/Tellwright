@@ -1,0 +1,16 @@
+{
+  "type": "op",
+  "op_id": "6b8c4e3a-2d9f-4a91-bc73-5e4f3a2b1c0d",
+  "job": "j1",
+  "op": {
+    "op": "append_rows",
+    "block_id": 17,
+    "rows": [
+      [
+        "Dentist Tuesday 3pm",
+        3,
+        null
+      ]
+    ]
+  }
+}

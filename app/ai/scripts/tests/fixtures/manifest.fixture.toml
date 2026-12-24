@@ -1,0 +1,83 @@
+# Test manifest for Fetch.Tests.ps1. __FIXTURES__ is replaced with this folder's file:// URI by the test.
+# tiny.bin: 1024 bytes, byte i = i mod 256.
+
+[[model]]
+name = "tiny-good"
+group = "chosen"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-good.bin"
+bytes = 1024
+sha256 = "785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9"
+licence = "test"
+source_page = "test"
+
+[[model]]
+name = "tiny-pin"
+group = "chosen"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-pin.bin"
+bytes = 1024
+sha256 = "pin-after-first-download"
+licence = "test"
+source_page = "test"
+
+[[model]]
+name = "tiny-bad"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-bad.bin"
+bytes = 1024
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+licence = "test"
+source_page = "test"
+
+[[model]]
+name = "tiny-fallback"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-fallback.bin"
+bytes = 1024
+sha256 = "785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9"
+licence = "test"
+source_page = "test"
+
+# No usable hash: fetch must refuse these, never pin them.
+[[model]]
+name = "tiny-empty-hash"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-empty-hash.bin"
+bytes = 1024
+sha256 = ""
+licence = "test"
+source_page = "test"
+
+[[model]]
+name = "tiny-missing-hash"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-missing-hash.bin"
+bytes = 1024
+licence = "test"
+source_page = "test"
+
+# bytes does not match tiny.bin (1024): fetch must refuse, never keep or pin.
+[[model]]
+name = "tiny-wrong-size"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-wrong-size.bin"
+bytes = 1000
+sha256 = "785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9"
+licence = "test"
+source_page = "test"
+
+[[model]]
+name = "tiny-pin-wrong-size"
+group = "fallback"
+url = "__FIXTURES__/tiny.bin"
+file = "tiny-pin-wrong-size.bin"
+bytes = 1000
+sha256 = "pin-after-first-download"
+licence = "test"
+source_page = "test"

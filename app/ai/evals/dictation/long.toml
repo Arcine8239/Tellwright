@@ -1,0 +1,47 @@
+# Gate L, long dictations (decision 47): 60 words or more, so segment cleanup runs on them
+# (`whisper-eval --segments --min-words 60`). With basic-05 and aiprompt-05 there are six.
+# Schema: see basic.toml.
+
+[[fixture]]
+id = "long-01"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Okay so for the offsite next month, um, we booked the lodge near Lake Tahoe for the 14th through the 16th, actually no, the 15th through the 17th because the lodge was full on the 14th. Everyone needs to send me their dietary needs by Friday, and, uh, please don't book your own flights yet, I'm getting a group rate with the travel agent this week."
+must_keep = ["Lake Tahoe", "15th through the 17th", "Friday", "don't book", "group rate with the travel agent"]
+must_drop = ["um", "uh", "actually no", "14th through the 16th"]
+in_order = true
+expected = "For the offsite next month, we booked the lodge near Lake Tahoe for the 15th through the 17th because the lodge was full on the 14th. Everyone needs to send me their dietary needs by Friday, and please don't book your own flights yet, I'm getting a group rate with the travel agent this week."
+
+[[fixture]]
+id = "long-02"
+mode = "basic"
+kind = "basic"
+group = "ramble"
+dictation = "Um, so the quarterly report. I spent all weekend on it, ugh, my laptop kept crashing, whatever. The main thing is revenue was up 12 percent, mostly from the new enterprise plan, and churn dropped to 3 percent. Uh, Marcus wants the slides by Wednesday so he can, you know, show them to the board on Thursday. Also we still need the numbers from the Berlin office before we can call it final."
+must_keep = ["12 percent", "3 percent", "Marcus", "Wednesday", "Thursday", "Berlin"]
+must_drop = ["um", "uh", "ugh", "whatever", "laptop kept crashing", "you know"]
+in_order = true
+expected = "The quarterly report. The main thing is revenue was up 12 percent, mostly from the new enterprise plan, and churn dropped to 3 percent. Marcus wants the slides by Wednesday so he can show them to the board on Thursday. Also we still need the numbers from the Berlin office before we can call it final."
+
+[[fixture]]
+id = "long-03"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "So, um, about the new hire onboarding, I think we should, uh, we should give everyone a buddy for the first two weeks, someone from a different team, you know, so they meet more people. And the laptop should be ready on day one, not day three like last time. I'd also like a short welcome lunch on the first Friday, nothing big, just the team."
+must_keep = ["buddy", "first two weeks", "day 1", "not day 3", "first Friday", "nothing big"]
+must_drop = ["um", "uh", "you know"]
+in_order = true
+expected = "About the new hire onboarding, I think we should give everyone a buddy for the first two weeks, someone from a different team, so they meet more people. And the laptop should be ready on day 1, not day 3 like last time. I'd also like a short welcome lunch on the first Friday, nothing big, just the team."
+
+[[fixture]]
+id = "long-04"
+mode = "AI prompt"
+kind = "mode"
+group = "selfcorrect"
+dictation = "um write a short email to our landlord, uh, asking to fix the heating in the bedroom, it has been broken since Monday, no wait, since last Sunday, and the nights are getting really cold. Keep it polite but firm, mention that we already reported it twice by phone, and, you know, ask for a date when someone can come by this week. Do not threaten anything, just ask clearly."
+must_keep = ["landlord", "heating in the bedroom", "since last Sunday", "twice by phone", "this week", "Do not threaten"]
+must_drop = ["um", "uh", "no wait", "since Monday", "you know"]
+in_order = true
+expected = "Write a short email to our landlord asking to fix the heating in the bedroom. It has been broken since last Sunday, and the nights are getting really cold. Keep it polite but firm, mention that we already reported it twice by phone, and ask for a date when someone can come by this week. Do not threaten anything, just ask clearly."

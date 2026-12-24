@@ -1,0 +1,16 @@
+{
+  "type": "op",
+  "op_id": "7c9d5f4b-3eaf-4ba2-8d84-6f5a4b3c2d1e",
+  "job": "j1",
+  "op": {
+    "op": "append_items",
+    "block_id": 18,
+    "items": [
+      "eggs",
+      {
+        "text": "milk",
+        "done": false
+      }
+    ]
+  }
+}

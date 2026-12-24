@@ -1,0 +1,598 @@
+/* The Daylight shell: a glass pill that grows into the menu, the page across the window, settings in two
+ * panes, the command bar. Colours come from tokens.css. */
+
+/* ---------- The menu: one glass pill, which grows into the panel ---------- */
+.shell-menu {
+  position: fixed;
+  z-index: 30;
+  top: 18px;
+  left: 18px;
+  box-sizing: border-box;
+  width: var(--mw, 168px);
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  /* Tinted until its words read over anything that scrolls under it. */
+  background: color-mix(in oklch, var(--w-surface) 76%, transparent);
+  backdrop-filter: url(#w-lens) blur(14px) saturate(1.9);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), var(--w-shadow-3);
+  transition:
+    top var(--w-dur-base) var(--w-ease-settle),
+    left var(--w-dur-base) var(--w-ease-settle),
+    width var(--w-dur-base) var(--w-ease-settle),
+    height var(--w-dur-base) var(--w-ease-settle),
+    border-radius var(--w-dur-base) var(--w-ease-settle),
+    scale var(--w-dur-spring) var(--w-spring);
+}
+.shell-menu[data-open="false"]:hover {
+  scale: 1.035;
+}
+.shell-menu[data-open="true"] {
+  width: 290px;
+  max-width: calc(100vw - 36px);
+  height: 480px;
+  max-height: calc(100vh - 36px);
+  border-radius: 30px;
+  background: var(--w-side-glass);
+  transition:
+    width var(--w-dur-spring) var(--w-spring),
+    height var(--w-dur-spring) var(--w-spring),
+    border-radius var(--w-dur-spring) var(--w-spring);
+}
+.shell-menu__defs {
+  position: absolute;
+}
+.shell-menu__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  width: max-content;
+  height: 46px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-weight: var(--w-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The pill and, beside it, the agent's count when the page isn't the agent's. */
+.shell-menu__top {
+  display: flex;
+  align-items: center;
+  width: max-content;
+}
+.shell-menu__jobs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 46px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* A hairline says it is a thing of its own, not part of the page's name. */
+.shell-menu__jobs::before {
+  content: "";
+  width: 1px;
+  height: 20px;
+  margin-inline-end: 8px;
+  background: var(--w-edge-strong);
+}
+.shell-menu__pill:has(+ .shell-menu__jobs) {
+  padding-inline-end: 4px;
+}
+/* The menu clips what is outside it, so the pill's ring goes inside. */
+.w-root .shell-menu button:focus-visible,
+[data-w-root] .shell-menu button:focus-visible {
+  outline-offset: -3px;
+}
+.shell-menu__work {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-pebble);
+}
+/* The word sits with its dot, closer than the pill's other parts. */
+.shell-menu__mode {
+  margin-inline-start: -5px;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-meta);
+  white-space: nowrap;
+}
+.shell-menu__work[data-state="On"],
+.shell-menu__work[data-state="Loading"] {
+  border-color: var(--w-live);
+  background: var(--w-live);
+}
+.shell-menu__work[data-state="Loading"] {
+  animation: shell-wait 1.2s ease-in-out infinite;
+}
+.shell-menu__work[data-state="failed"] {
+  border-color: var(--w-danger);
+  background: var(--w-danger);
+}
+@keyframes shell-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* An ink number; red is for errors. The pill's has the drawn ring. */
+.shell-count {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  color: var(--w-ink);
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.shell-count .w-ring {
+  left: -6px;
+  top: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+}
+/* One ring a page: a page that draws its own keeps it. */
+body:has(.shell-scroll .w-ring) .shell-count .w-ring {
+  display: none;
+}
+
+/* Once the page is scrolled the pill is its tile alone, in a corner the page leaves free (App.tsx). */
+.shell-menu[data-compact="true"][data-open="false"] {
+  top: 12px;
+  left: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+}
+.shell-menu[data-compact="true"][data-open="false"] .shell-menu__jobs {
+  display: none;
+}
+.shell-menu[data-compact="true"][data-open="false"] .shell-menu__pill {
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  padding: 0 7px;
+}
+
+.shell-side {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: 56px;
+  left: 9px;
+  right: 9px;
+  bottom: 9px;
+  overflow-y: auto;
+  visibility: hidden;
+  transition: visibility 0s var(--w-dur-base);
+}
+.shell-menu[data-open="true"] .shell-side {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.shell-side__items {
+  position: relative;
+  display: grid;
+}
+/* The drop of glass under the page you are on. */
+.shell-side__glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  border-radius: 17px;
+  background: var(--w-pill);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), var(--w-shadow-3);
+  translate: 0 calc(var(--at) * 50px);
+  transition: translate var(--w-dur-spring) var(--w-spring);
+}
+.shell-side__glide[data-swing="a"] {
+  animation: shell-stretch-a var(--w-dur-spring) var(--w-ease-settle);
+}
+.shell-side__glide[data-swing="b"] {
+  animation: shell-stretch-b var(--w-dur-spring) var(--w-ease-settle);
+}
+@keyframes shell-stretch-a {
+  40% {
+    scale: 0.97 1.3;
+  }
+}
+@keyframes shell-stretch-b {
+  40% {
+    scale: 0.97 1.3;
+  }
+}
+.shell-side .sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  height: 50px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-weight: var(--w-weight-medium);
+  text-align: start;
+  cursor: pointer;
+}
+.shell-side .sidebar-item:hover {
+  background: color-mix(in oklch, var(--w-ink) 6%, transparent);
+}
+.shell-side .sidebar-item[aria-current="page"] {
+  background: transparent;
+  font-weight: var(--w-weight-semibold);
+}
+.shell-side .sidebar-item:active > .w-tile {
+  scale: 0.9;
+}
+.shell-side .shell-count {
+  margin-inline-start: auto;
+}
+/* Items land one after another. */
+.shell-side__items > .sidebar-item,
+.shell-side > :not(.shell-side__items) {
+  opacity: 0;
+  translate: 0 -14px;
+  transition:
+    opacity var(--w-dur-quick) var(--w-ease-settle),
+    translate var(--w-dur-quick) var(--w-ease-settle);
+}
+.shell-menu[data-open="true"] .shell-side__items > .sidebar-item,
+.shell-menu[data-open="true"] .shell-side > :not(.shell-side__items) {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--w-dur-base) calc(0.07s + var(--i, 5) * 0.032s) var(--w-ease-settle),
+    translate var(--w-dur-spring) calc(0.05s + var(--i, 5) * 0.032s) var(--w-spring);
+}
+
+.shell-work {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--w-space-1) var(--w-space-3);
+  margin-top: auto;
+  margin-bottom: var(--w-space-1);
+  padding: 14px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: var(--w-pill);
+  box-shadow: var(--w-shadow-3);
+  color: var(--w-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.shell-work__words {
+  display: grid;
+}
+.shell-work__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.shell-work__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-live);
+}
+.shell-work__dot[data-failed] {
+  background: var(--w-danger);
+}
+.shell-work__switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-switch-off);
+  transition: background-color var(--w-dur-base) var(--w-ease-glide);
+}
+.shell-work__switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-knob);
+  box-shadow: 0 2px 5px oklch(0 0 0 / 0.2);
+  transition: translate var(--w-dur-spring) var(--w-spring);
+}
+.shell-work[aria-checked="true"] .shell-work__switch {
+  background: var(--w-switch-on);
+}
+.shell-work[aria-checked="true"] .shell-work__switch::after {
+  translate: 18px 0;
+  background: var(--w-knob-on);
+}
+.shell-work__why,
+.shell-work__line {
+  grid-column: 1 / -1;
+}
+
+/* Under the open menu: the page is veiled, and a press there closes it. */
+.shell-veil {
+  position: fixed;
+  z-index: 29;
+  inset: 0;
+  background: color-mix(in oklch, var(--w-surface) 34%, transparent);
+  animation: shell-veil-in var(--w-dur-base) var(--w-ease-settle);
+}
+@keyframes shell-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- The page ---------- */
+.shell-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  /* The area's colour washes the top of the page. */
+  background:
+    radial-gradient(620px 300px at 12% -60px, color-mix(in oklch, var(--w-area) 22%, transparent), transparent 74%),
+    radial-gradient(560px 280px at 92% -90px, color-mix(in oklch, var(--w-area-2) 20%, transparent), transparent 74%),
+    var(--w-surface);
+  transition: transform var(--w-dur-base) var(--w-ease-settle);
+}
+.shell-menu[data-open="true"] ~ .shell-panel {
+  transform: scale(0.982) translateX(8px);
+  transition: transform var(--w-dur-spring) var(--w-spring);
+}
+/* Nothing scrolled into view hides under the pill. */
+.shell-scroll {
+  /* Holds what is placed absolutely inside it (the screen-reader lines): without this they sit in the
+     document at their place down the page, and the whole window scrolls to an empty strip. */
+  position: relative;
+  scroll-padding-top: 80px;
+  /* A page that scrolls and one that doesn't keep the same column. */
+  scrollbar-gutter: stable;
+}
+
+/* What needs saying sits top right, beside the pill; with nothing to say there is no row. */
+.shell-notices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--w-space-4);
+  min-height: 48px;
+  padding: 18px 18px 0 240px;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+.shell-notices:empty {
+  display: none;
+}
+
+/* ---------- Settings: its own page of rows, then one page at a time ---------- */
+.shell-settings-home > .w-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: var(--w-space-4);
+}
+.shell-settings__none {
+  margin: 0;
+  color: var(--w-ink-soft);
+}
+.shell-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-4);
+  width: 100%;
+  max-width: var(--w-page-max);
+}
+.shell-settings .shell-settings__back {
+  align-self: flex-start;
+}
+
+/* ---------- Command bar ---------- */
+.shell-bar {
+  position: fixed;
+  inset: 0;
+  z-index: var(--w-z-modal);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh var(--w-space-4) var(--w-space-4);
+  background: var(--w-scrim);
+}
+.shell-bar__box {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  /* A floating bar, so real glass, tinted until its words read over the veiled page. */
+  background: color-mix(in oklch, var(--w-raised) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.8);
+  color: var(--w-ink);
+  border: 1px solid var(--w-edge);
+  border-radius: 29px;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), var(--w-shadow-3);
+  animation: shell-bar-in var(--w-dur-spring) var(--w-spring);
+}
+@keyframes shell-bar-in {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+    scale: 0.96;
+  }
+}
+.shell-bar input {
+  flex: none;
+  height: 58px;
+  padding: 0 var(--w-space-6);
+  border: 0;
+  border-bottom: 1px solid var(--w-edge);
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-size: var(--w-text-lead);
+}
+/* The box is the only thing that can hold focus in here, so its underline is the ring. */
+.shell-bar input:focus-visible {
+  outline: 2px solid transparent;
+  border-bottom: 2px solid var(--w-ink);
+}
+.shell-bar ul {
+  margin: 0;
+  padding: var(--w-space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+.shell-bar li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--w-space-3);
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: var(--w-space-2) var(--w-space-4);
+  border-radius: var(--w-radius-md);
+  font-size: var(--w-text-body);
+  cursor: pointer;
+}
+.shell-bar li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shell-bar li[data-said] {
+  flex-wrap: wrap;
+}
+.shell-bar li bdi {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.shell-bar li small {
+  flex: none;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-label);
+}
+.shell-bar li[aria-selected="true"] {
+  background: var(--w-sunken);
+  box-shadow: inset 0 0 0 1px var(--w-edge-strong);
+}
+.shell-bar__none {
+  margin: 0;
+  padding: var(--w-space-3) var(--w-space-4) var(--w-space-4);
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+
+.shell-work__why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--w-danger-ink);
+  font-size: var(--w-text-label);
+  overflow-wrap: anywhere;
+}
+
+/* 200% zoom: the menu is the same; the page gives up its side room. */
+@media (max-width: 639px) {
+  .shell-panel {
+    --w-page-gutter: var(--w-space-3);
+    --w-page-top: 80px;
+  }
+  .shell-notices {
+    padding: 76px var(--w-space-3) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-menu[data-open="true"] .shell-side__items > .sidebar-item,
+  .shell-menu[data-open="true"] .shell-side > :not(.shell-side__items) {
+    transition-delay: 0s;
+  }
+  .shell-menu[data-open="false"]:hover {
+    scale: 1;
+  }
+  .shell-menu[data-open="true"] ~ .shell-panel {
+    transform: none;
+  }
+  .shell-side__glide,
+  .shell-menu__work,
+  .shell-bar__box {
+    animation: none !important;
+  }
+}
+
+/* Windows High Contrast drops the backgrounds and shadows that mark the pick. */
+@media (forced-colors: active) {
+  .shell-bar__box {
+    border-color: CanvasText;
+    background: Canvas;
+    backdrop-filter: none;
+  }
+  .shell-bar li[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .shell-menu,
+  .shell-menu[data-open="true"] {
+    background: Canvas;
+    border-color: CanvasText;
+    backdrop-filter: none;
+  }
+  .shell-menu__work,
+  .shell-work__dot,
+  .shell-work__switch,
+  .shell-work__switch::after {
+    forced-color-adjust: none;
+  }
+  .shell-menu__work {
+    border-color: CanvasText;
+  }
+  .shell-menu__work[data-state="On"],
+  .shell-menu__work[data-state="Loading"],
+  .shell-work__dot {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .shell-work__switch {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .shell-work__switch::after {
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  .shell-work[aria-checked="true"] .shell-work__switch {
+    background: Highlight;
+  }
+  .shell-work[aria-checked="true"] .shell-work__switch::after {
+    background: HighlightText;
+  }
+}

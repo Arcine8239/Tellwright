@@ -1,0 +1,5 @@
+{
+  "type": "error",
+  "job": "j1",
+  "message": "This page needs your sign-in. Sign in in BrowserOS, then send the job again."
+}

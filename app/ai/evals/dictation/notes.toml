@@ -1,0 +1,88 @@
+# Rewrite evals for the "notes" mode (t6 Task 8): short points that keep the meaning.
+# Schema: see basic.toml. Negations are contrasts ("X, not Y") or "never", which survive note form.
+
+[[fixture]]
+id = "notes-01"
+mode = "notes"
+kind = "mode"
+context = "Notes for my cooking class"
+dictation = "um so mitochondria make ATP through, uh, cellular respiration, and, and the Krebs cycle happens in the matrix."
+must_keep = ["mitochondria", "ATP", "Krebs cycle", "matrix"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "notes-02"
+mode = "notes"
+kind = "mode"
+context = "Meeting notes"
+dictation = "Okay, uh, so from the standup, Lena is blocked on the API keys, um, Marcus finishes the export by Wednesday, and the review is in room 204, not 240."
+must_keep = ["Lena", "API keys", "Marcus", "Wednesday", "204", "not 240"]
+must_drop = ["uh", "um"]
+
+[[fixture]]
+id = "notes-03"
+mode = "notes"
+kind = "mode"
+dictation = "uh grocery list, eggs, oat milk, um, two lemons, and, you know, coffee filters"
+must_keep = ["eggs", "oat milk", "lemons", "coffee filters"]
+must_drop = ["uh", "um", "you know"]
+
+[[fixture]]
+id = "notes-04"
+mode = "notes"
+kind = "mode"
+context = "Notes from the call with the contractor"
+dictation = "So, um, the contractor, Felipe, came by at 10 and looked at the bathroom. He said the subfloor is, uh, is rotten near the tub, so that has to be replaced first. The quote is 6,800 for everything including tiles, but not the vanity. He can start on the 9th, uh, the 9th of next month, and it takes about three weeks. You know, he said we can't use the shower during that time at all. The first visit was free. I need to send him the tile choice by Friday."
+must_keep = ["Felipe", "subfloor", "6,800", "not", "vanity", "9th", "Friday"]
+must_drop = ["um", "uh", "you know"]
+
+[[fixture]]
+id = "notes-05"
+mode = "notes"
+kind = "mode"
+dictation = "um, session 7, supply and demand, uh, price ceilings cause shortages"
+must_keep = ["7", "price ceilings", "shortages"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "notes-06"
+mode = "notes"
+kind = "mode"
+dictation = "note to self, uh, never reply-all on the vendor thread, Grace gets annoyed"
+must_keep = ["never", "reply-all", "Grace"]
+must_drop = ["uh"]
+
+[[fixture]]
+id = "notes-07"
+mode = "notes"
+kind = "mode"
+context = "Book notes"
+dictation = "Okay so chapter 3 of, um, Thinking in Systems, the main idea is that, uh, stocks change through flows, and, and delays cause oscillation."
+must_keep = ["Thinking in Systems", "stocks", "flows", "delays", "oscillation"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "notes-08"
+mode = "notes"
+kind = "mode"
+context = "Notes for my trip"
+dictation = "um flight is on the 12th at 6:40, uh, the gate closes 20 minutes before, and the hotel is the one on Main Street, not the one by the station, so, you know, take the train."
+must_keep = ["12th", "6:40", "20 minutes", "Main Street", "not", "train"]
+must_drop = ["um", "uh", "you know"]
+
+[[fixture]]
+id = "notes-09"
+mode = "notes"
+kind = "mode"
+context = "Lab notes"
+dictation = "um sample B, uh, was not centrifuged, so it can't go in the assay, use sample C instead"
+must_keep = ["sample B", "not centrifuged", "sample C"]
+must_drop = ["um", "uh"]
+
+[[fixture]]
+id = "notes-10"
+mode = "notes"
+kind = "mode"
+dictation = "uh so the password policy, minimum 12 characters, um, rotated every 90 days"
+must_keep = ["12 characters", "90 days"]
+must_drop = ["uh", "um"]

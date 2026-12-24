@@ -1,0 +1,187 @@
+/* The "AI models" page in the Daylight look: one grey rounded list of features. Tokens only. */
+.ai-page {
+  width: 100%;
+  max-width: 860px;
+  color: var(--w-ink);
+}
+.ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.ai-head h1 {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title);
+  line-height: var(--w-leading-tight);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+}
+.ai-head p {
+  margin: 6px 0 0;
+  color: var(--w-ink-soft);
+}
+.ai-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+}
+.ai-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.15fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--w-edge);
+  overflow-wrap: anywhere;
+}
+.ai-row:first-child {
+  border-top: 0;
+}
+.ai-row b {
+  font-weight: 600;
+}
+.ai-row span {
+  display: block;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-meta);
+}
+/* A solid tick stays here; a dotted one goes elsewhere. */
+.ai-where {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-where::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  border-top: 2px solid currentColor;
+}
+.ai-where--net::before {
+  border-top-style: dotted;
+}
+@media (max-width: 960px) {
+  .ai-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 16px;
+  }
+  .ai-row > :not(button) {
+    grid-column: 1;
+  }
+  .ai-row > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* The panel: the shared dialog, docked to the right edge. */
+div:has(> .ai-panel) {
+  justify-content: flex-end;
+  padding: 0;
+}
+.ai-panel.ai-panel {
+  max-width: 440px;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 16px 0 0 16px;
+}
+.ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--w-ink);
+}
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-actions:empty {
+  display: none;
+}
+.ai-actions--end {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--w-edge);
+}
+.ai-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--w-text-small);
+}
+.ai-file {
+  margin: 0;
+  direction: ltr;
+  overflow-wrap: anywhere;
+}
+.ai-saved {
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.ai-price {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-test q {
+  display: block;
+  margin-top: 4px;
+  color: var(--w-ink-soft);
+}
+.ai-consent {
+  border-block: 1px solid var(--w-ink);
+  padding: 14px 0;
+}
+.ai-consent p {
+  margin: 0 0 10px;
+}
+
+/* The four places fill the bar evenly. */
+.ai-panel .w-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+/* Where it runs: two rows of two, each with room for its line of explanation. */
+.ai-panel .ai-runs {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+}
+.ai-more summary {
+  cursor: pointer;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.ai-more[open] summary {
+  margin-bottom: 10px;
+}
+/* The panel's foot sticks to its lower edge, over the fields scrolling behind it. */
+.ai-foot {
+  position: sticky;
+  bottom: -16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: -16px;
+  padding-bottom: 16px;
+  background: var(--color-background);
+}
+/* The page before the choices are read. */
+.ai-page > .ds-status {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-3);
+  color: var(--w-ink-soft);
+}

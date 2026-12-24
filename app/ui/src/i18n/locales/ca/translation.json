@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "General",
+    "advanced": "Avançat",
+    "debug": "Depuració",
+    "about": "Quant a"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Micròfon",
+        "why": "Perquè el Tellwright us pugui sentir. L'àudio es converteix en text en aquest ordinador i el Tellwright no el puja mai pel seu compte."
+      },
+      "accessibility": {
+        "name": "Accessibilitat",
+        "why": "Perquè la drecera funcioni a totes les aplicacions i el Tellwright pugui escriure el text on tingueu el cursor."
+      },
+      "errors": {
+        "checkFailed": "No s'han pogut comprovar els permisos. Torneu-ho a provar.",
+        "requestFailed": "No s'ha pogut sol·licitar el permís. Torneu-ho a provar."
+      },
+      "titleMac": "Dos permisos i ja està",
+      "titleWindows": "Un permís i ja està",
+      "subtitleMac": "El macOS pregunta abans que qualsevol aplicació pugui escoltar o escriure.",
+      "subtitleWindows": "El Windows pregunta abans que qualsevol aplicació pugui escoltar.",
+      "allow": "Permet",
+      "openSettings": "Obre la configuració",
+      "allowed": "Permès",
+      "waiting": "En espera",
+      "turnOnMac": "Activeu el Whisper a Configuració del Sistema i torneu aquí.",
+      "turnOnWindows": "Activeu l'accés al micròfon a Configuració de Windows i torneu aquí.",
+      "hintBoth": "Permeteu-los tots dos per continuar",
+      "hintMicrophone": "Permeteu el micròfon per continuar",
+      "welcomeBack": "Us donem la benvinguda de nou. Continuem on ho havíeu deixat.",
+      "relaunch": "La drecera no respon després d'això? <relaunch>Reinicieu el Tellwright</relaunch> i tornareu a aparèixer just aquí."
+    },
+    "shell": {
+      "back": "Enrere",
+      "continue": "Continua",
+      "progress": "Pas {{step}} de {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "So",
+      "microphone": {
+        "title": "Micròfon",
+        "description": "Selecciona el micròfon preferit",
+        "placeholder": "Seleccionaun micròfon...",
+        "loading": "S'està carregant..."
+      },
+      "audioFeedback": {
+        "label": "Avisos sonors",
+        "description": "Reprodueix un so quan s'inicia i s'atura l'enregistrament"
+      },
+      "outputDevice": {
+        "title": "Dispositiu de sortida",
+        "description": "Selecciona el dispositiu de sortida d'àudio preferit per als avisos sonors",
+        "placeholder": "Selecciona un dispositiu de sortida...",
+        "loading": "S'està carregant..."
+      },
+      "volume": {
+        "title": "Volum",
+        "description": "Ajusta el volum dels avisos sonors"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Experimental"
+      },
+      "experimentalToggle": {
+        "label": "Funcions experimentals",
+        "description": "Activa les funcions experimentals que encara estan en desenvolupament."
+      },
+      "startHidden": {
+        "label": "Inicia ocult",
+        "description": "Inicia a la safata del sistema sense obrir la finestra."
+      },
+      "autostart": {
+        "label": "Inicia en entrar a la sessió",
+        "description": "Inicia automàticament el Tellwright quan entreu a la sessió de l'ordinador."
+      },
+      "showTrayIcon": {
+        "label": "Mostra la icona a la safata",
+        "description": "Mostra la icona del Tellwright a la safata del sistema."
+      },
+      "pasteMethod": {
+        "title": "Mètode d'enganxament",
+        "description": "Trieu com s'insereix el text. Directe: simula l'escriptura mitjançant l'entrada del sistema. Cap: no enganxa el text, només actualitza l'historial i el porta-retalls.",
+        "options": {
+          "clipboard": "Porta-retalls ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Porta-retalls (Ctrl+Maj+V)",
+          "clipboardShiftInsert": "Porta-retalls (Maj+Insert)",
+          "direct": "Directe",
+          "none": "Cap",
+          "externalScript": "Script extern"
+        },
+        "externalScriptPlaceholder": "/camí/al/vostre/script.sh"
+      },
+      "typingTool": {
+        "title": "Eina d'escriptura",
+        "description": "Trieu l'eina d'escriptura del Linux que s'utilitzarà amb el mètode d'enganxament directe. L'opció automàtica detecta i utilitza la millor eina disponible per al sistema.",
+        "options": {
+          "auto": "Automàtica (recomanada)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Gestió del porta-retalls",
+        "description": "«No modifiqueu el porta-retalls» conserva el contingut actual del porta-retalls després de la transcripció. «Copieu al porta-retalls» hi deixa el resultat de la transcripció després d'enganxar-lo.",
+        "options": {
+          "dontModify": "No modifiqueu el porta-retalls",
+          "copyToClipboard": "Copia al porta-retalls"
+        }
+      },
+      "autoSubmit": {
+        "title": "Enviament automàtic",
+        "description": "Envia automàticament la combinació de tecles seleccionada després d'inserir el text. S'utilitza Cmd+Enter al macOS i Super+Enter al Windows i al Linux.",
+        "options": {
+          "off": "Desactivat",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Paraules personalitzades",
+        "description": "Ajudeu els models compatibles a reconèixer noms i termes especialitzats. Actualment, la correcció per similitu es limita a paraules amb lletres de la A a la Z i números.",
+        "placeholder": "Afegiu una paraula",
+        "add": "Afegiu",
+        "remove": "Suprimiu {{word}}",
+        "duplicate": "«{{word}}» ja existeix"
+      }
+    },
+    "debug": {
+      "title": "Depuració",
+      "logDirectory": {
+        "title": "Directori de registres",
+        "description": "Ubicació on es desen els fitxers de registre"
+      },
+      "logLevel": {
+        "title": "Nivell de registre",
+        "description": "Establiu el nivell de detall dels registres"
+      },
+      "liveLogs": {
+        "title": "Registres en directe",
+        "description": "Mostra els registres de l'aplicació en temps real per diagnosticar problemes sense obrir el fitxer de registre. Només es mostren els registres emesos mentre aquest tauler és obert; es respecta el nivell de registre establert més amunt.",
+        "live": "En directe",
+        "paused": "En pausa",
+        "pause": "Pauseu",
+        "resume": "Repreneu",
+        "copied": "Copiat",
+        "lineCount": "{{count}} línies",
+        "empty": "S'estan esperant registres… Les entrades apareixeran aquí a mesura que l'aplicació les emeti."
+      },
+      "whatsNewPreview": {
+        "title": "Previsualització de les novetats",
+        "description": "Obre les últimes notes de la versió incloses sense marcar-les com a llegides",
+        "button": "Previsualitzeu"
+      },
+      "soundTheme": {
+        "label": "Tema de so",
+        "description": "Trieu un tema de so per als avisos d'inici i d'aturada de l'enregistrament"
+      },
+      "muteWhileRecording": {
+        "label": "Silencia durant l'enregistrament",
+        "description": "Silencia l'àudio del sistema durant l'enregistrament"
+      },
+      "appendTrailingSpace": {
+        "label": "Afegiu un espai al final",
+        "description": "Afegeix un espai après de la transcripció enganxada"
+      },
+      "keyboardImplementation": {
+        "title": "Implementació del teclat",
+        "description": "Tria el motor de dreceres de teclat.",
+        "bindingsReset": "Les dreceres de teclat eren incompatibles i s'han restablert als valors per defecte"
+      },
+      "pasteDelay": {
+        "title": "Retard abans d'enganxar",
+        "description": "Retard (en mil·lisegons) després de copiar el text i abans d'enviar la combinació de tecles per enganxar-lo. Augmenteu-lo si no s'enganxa res."
+      },
+      "pasteDelayAfter": {
+        "title": "Retard après d'enganxar",
+        "description": "Retard (en mil·lisegons) després d'enviar la combinació de tecles per enganxar i abans de restaurar el porta-retalls anterior. Augmenteu-lo si s'enganxa el contingut antic del porta-retalls en lloc de la transcripció."
+      },
+      "reliablePaste": {
+        "title": "Enganxament fiable (beta)",
+        "description": "Restaura el porta-retalls només quan l'aplicació de destinació ha llegit la transcripció, en lloc de fer-ho després d'un retard fix. Pensat per evitar que s'enganxi el contingut antic del porta-retalls quan el sistema està carregat. Requereix un mètode d'enganxament amb el porta-retalls; només al macOS i al Windows."
+      },
+      "recordingBuffer": {
+        "title": "Marge addicional d'enregistrament",
+        "description": "Temps addicional (en mil·lisegons) durant el qual es continua enregistrant després de deixar anar la tecla per capturar l'àudio final. 0 = sense marge addicional."
+      },
+      "keyboardDiagnostic": {
+        "title": "Diagnòstic del teclat",
+        "description": "Comprova si els esdeveniments del teclat arriben al Tellwright. Només se'n registra el recompte, mai les tecles que premeu.",
+        "run": "Executa un diagnòstic de 10 s",
+        "running": "S'està escoltant… prema la drecera unes quantes vegades (p. ex., Option+Space)",
+        "secureInputLabel": "Entrada segura",
+        "enabled": "activada",
+        "disabled": "desactivada",
+        "holder": "en ús per {{name}} (pid {{pid}})",
+        "holderUnknown": "cap procés responsable visible",
+        "keyDown": "Tecla premuda",
+        "keyUp": "Tecla alliberada",
+        "flagsChanged": "Modificadors",
+        "mouse": "Ratolí",
+        "verdictBlocked": "L'entrada segura bloca els esdeveniments de tecla. Les dreceres amb tecles no poden funcionar fins que es resolgui.",
+        "verdictSuspicious": "Han arribat esdeveniments de modificadors, però no de tecles. Alguna cosa suprimeix les tecles tot i que l'entrada segura consta com a desactivada. Informeu-ne al GitHub.",
+        "verdictOk": "Els esdeveniments de tecla arriben al Tellwright amb normalitat.",
+        "verdictNoEvents": "No s'ha capturat cap esdeveniment. Heu premut alguna tecla durant la prova?",
+        "failed": "El diagnòstic ha fallat: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Quant a",
+      "version": {
+        "title": "Versió",
+        "description": "Versió actual del Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "Mostra les novetats",
+        "description": "Mostra les notes de la versió després d'actualitzar el Tellwright"
+      },
+      "appDataDirectory": {
+        "title": "Directori de dades de l'aplicació",
+        "description": "Ubicació on el Tellwright desa les dades"
+      },
+      "sourceCode": {
+        "title": "Codi font",
+        "description": "Consulta el codi font i col·laboreu-hi",
+        "button": "Mostra al GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Dona suport al desenvolupament",
+        "description": "Ajudeu-nos a continuar desenvolupant el Tellwright",
+        "button": "Feu una donació"
+      },
+      "acknowledgments": {
+        "title": "Agraïments",
+        "ggml": {
+          "title": "ggml",
+          "description": "Biblioteca de tensors d'alt rendiment per a la inferència d'aprenentatge automàtic al dispositiu",
+          "details": "La transcripció local de veu a text del Tellwright es basa en el transcribe.cpp i el ggml. Gràcies a la gran feina de Georgi Gerganov i dels col·laboradors."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Novetats del Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "Posició de reproducció",
+    "resetSetting": "Restableix {{setting}} al valor predeterminat",
+    "loading": "S'està carregant...",
+    "delete": "Suprimeix",
+    "close": "Tanca",
+    "open": "Obre",
+    "copy": "Copia",
+    "clear": "Neteja",
+    "noOptionsFound": "No s'ha trobat cap opció"
+  },
+  "errors": {
+    "loadDirectory": "Error en carregar el directori: {{error}}",
+    "micPermissionDeniedTitle": "Accés al micròfon denegat",
+    "micPermissionDenied": {
+      "generic": "El sistema operatiu ha denegat l'accés al micròfon. Concediu el permís del micròfon a la configuració del sistema.",
+      "windows": "Activa l'accés al micròfon a Configuració → Privadesa i seguretat → Micròfon (inclòs l'accés de les aplicacions d'escriptori).",
+      "macos": "Concediu l'accés al micròfon a Configuració del sistema → Privadesa i seguretat → Micròfon.",
+      "linux": "Concediu l'accés al micròfon a la configuració de so o de privadesa del sistema."
+    },
+    "noInputDeviceTitle": "No s'ha trobat cap micròfon",
+    "noInputDevice": "No s'ha detectat cap dispositiu d'entrada d'àudio. Connecteu un micròfon o uns auriculars amb micròfon i torneu-ho a provar.",
+    "microphoneSilentTitle": "El micròfon està en silenci",
+    "microphoneSilent": "El micròfon només ha enviat silenci. Comprova que no estigui silenciat o tria un altre micròfon a Configuració.",
+    "recordingFailedTitle": "No s'ha pogut iniciar l'enregistrament",
+    "modelLoadFailed": "Tellwright no ha pogut carregar aquest model. Torna-ho a provar o tria'n un altre.",
+    "modelLoadFailedTitle": "No s'ha pogut carregar el model",
+    "pasteFailedTitle": "No s'ha pogut enganxar el text",
+    "pasteFailed": "No s'ha pogut enganxar el text a l'aplicació activa.",
+    "pasteBlockedElevatedTitle": "No es pot enganxar en apps admin",
+    "pasteBlockedElevated": "L'aplicació activa s'executa com a administrador, així que Tellwright no hi pot enganxar. Pots copiar la transcripció des d'Historial.",
+    "postProcessFailedTitle": "Enganxat sense postprocessament",
+    "postProcessFailed": "El postprocessament no ha acabat, així que la transcripció s'ha enganxat tal qual.",
+    "filePostProcessFailedTitle": "Transcrit sense postprocessament",
+    "filePostProcessFailed": "El postprocessament no ha acabat, així que la transcripció s'ha desat tal qual.",
+    "fileTranscriptionFailedTitle": "La transcripció del fitxer ha fallat",
+    "transcriptionFailedTitle": "La transcripció ha fallat"
+  },
+  "notices": {
+    "errorOne": "{{n}} error",
+    "errorMany": "{{n}} errors",
+    "warningOne": "{{n}} avís",
+    "warningMany": "{{n}} avisos",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Llengua de l'aplicació",
+    "description": "Canvia la llengua de la interfície del Tellwright"
+  },
+  "theme": {
+    "title": "Tema de l'aplicació",
+    "description": "Tria si el Tellwright segueix el tema del sistema o es manté en mode clar o fosc",
+    "options": {
+      "system": "Sistema",
+      "light": "Clar",
+      "dark": "Fosc"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} pot estar blocant 1 drecera",
+    "blockedWithCulprit_other": "{{name}} pot estar blocant {{count}} dreceres",
+    "blockedNoCulprit_one": "El macOS està blocant temporalment 1 drecera",
+    "blockedNoCulprit_other": "El macOS està blocant temporalment {{count}} dreceres",
+    "recorderBlockedWithCulprit": "{{name}} pot estar blocant els canvis de dreceres",
+    "recorderBlockedNoCulprit": "El macOS està blocant temporalment els canvis de dreceres",
+    "learnMore": "Com es resol",
+    "dismiss": "Descarta"
+  }
+}

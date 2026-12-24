@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "Általános",
+    "advanced": "Speciális",
+    "debug": "Hibakeresés",
+    "about": "Névjegy"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Mikrofon",
+        "why": "Hogy a Tellwright hallja a hangodat. A hang ezen a számítógépen alakul szöveggé, és a Tellwright magától soha nem tölti fel."
+      },
+      "accessibility": {
+        "name": "Kisegítő lehetőségek",
+        "why": "Hogy a billentyűparancs minden alkalmazásban működjön, és a Tellwright oda írhassa a szöveget, ahol a kurzor van."
+      },
+      "errors": {
+        "checkFailed": "Az engedélyek ellenőrzése sikertelen. Próbáld újra.",
+        "requestFailed": "Az engedély kérése sikertelen. Próbáld újra."
+      },
+      "titleMac": "Két engedély, és kész is vagy",
+      "titleWindows": "Egy engedély, és kész is vagy",
+      "subtitleMac": "A macOS rákérdez, mielőtt egy alkalmazás hallgathatna vagy gépelhetne.",
+      "subtitleWindows": "A Windows rákérdez, mielőtt egy alkalmazás hallgathatna.",
+      "allow": "Engedélyezés",
+      "openSettings": "Beállítások megnyitása",
+      "allowed": "Engedélyezve",
+      "waiting": "Várakozás",
+      "turnOnMac": "Kapcsold be a Whispert a Rendszerbeállításokban, majd gyere vissza ide.",
+      "turnOnWindows": "Kapcsold be a mikrofonhozzáférést a Windows beállításaiban, majd gyere vissza ide.",
+      "hintBoth": "A folytatáshoz engedélyezd mindkettőt",
+      "hintMicrophone": "A folytatáshoz engedélyezd a mikrofont",
+      "welcomeBack": "Üdv újra! Ott folytatjuk, ahol abbahagytad.",
+      "relaunch": "Ezután sem reagál a billentyűparancs? <relaunch>Indítsd újra a Tellwrightt</relaunch>, és pontosan ide térsz vissza."
+    },
+    "shell": {
+      "back": "Vissza",
+      "continue": "Tovább",
+      "progress": "{{step}}/{{count}}. lépés"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "Hang",
+      "microphone": {
+        "title": "Mikrofon",
+        "description": "Válaszd ki a használni kívánt mikrofont",
+        "placeholder": "Mikrofon kiválasztása...",
+        "loading": "Betöltés..."
+      },
+      "audioFeedback": {
+        "label": "Hangjelzés",
+        "description": "Hang lejátszása a felvétel indításakor és leállításakor"
+      },
+      "outputDevice": {
+        "title": "Kimeneti eszköz",
+        "description": "Válaszd ki a visszajelző hangokhoz használt hangkimenetet",
+        "placeholder": "Kimeneti eszköz kiválasztása...",
+        "loading": "Betöltés..."
+      },
+      "volume": {
+        "title": "Hangerő",
+        "description": "A hangjelzések hangerejének beállítása"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Kísérleti"
+      },
+      "experimentalToggle": {
+        "label": "Kísérleti funkciók",
+        "description": "A még fejlesztés alatt álló kísérleti funkciók engedélyezése."
+      },
+      "startHidden": {
+        "label": "Indítás rejtve",
+        "description": "Indítás a tálcára, az ablak megnyitása nélkül."
+      },
+      "autostart": {
+        "label": "Automatikus indítás",
+        "description": "A Tellwright automatikus indítása, amikor bejelentkezel a számítógépedre."
+      },
+      "showTrayIcon": {
+        "label": "Tálcaikon megjelenítése",
+        "description": "A Tellwright ikonjának megjelenítése a tálcán."
+      },
+      "pasteMethod": {
+        "title": "Beillesztés módja",
+        "description": "Válaszd ki, hogyan kerüljön be a szöveg. Közvetlen: a gépelést szimulálja a rendszer bemenetén át. Nincs: kihagyja a beillesztést, csak az előzményeket és a vágólapot frissíti.",
+        "options": {
+          "clipboard": "Vágólap ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Vágólap (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Vágólap (Shift+Insert)",
+          "direct": "Közvetlen",
+          "none": "Nincs",
+          "externalScript": "Külső szkript"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "Gépelőeszköz",
+        "description": "Válaszd ki, melyik linuxos gépelőeszközt használja a Közvetlen beillesztési mód. Az Automatikus felismeri és használja a rendszeredhez legjobban illőt.",
+        "options": {
+          "auto": "Automatikus (ajánlott)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Vágólap kezelése",
+        "description": "A Vágólap változatlanul hagyása az átírás után is megőrzi a vágólap jelenlegi tartalmát. A Másolás a vágólapra beillesztés után a vágólapon hagyja az átírás eredményét.",
+        "options": {
+          "dontModify": "Vágólap változatlanul hagyása",
+          "copyToClipboard": "Másolás a vágólapra"
+        }
+      },
+      "autoSubmit": {
+        "title": "Automatikus küldés",
+        "description": "A szöveg beszúrása után automatikusan elküldi a kiválasztott billentyűkombinációt. A Cmd+Enter macOS-en érvényes, Windowson és Linuxon a Super+Enter.",
+        "options": {
+          "off": "Ki",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Egyéni szavak",
+        "description": "Segít a támogatott modelleknek felismerni a neveket és a szakkifejezéseket. A közelítő javítás jelenleg csak az A–Z betűket és számokat tartalmazó szavakra működik.",
+        "placeholder": "Szó hozzáadása",
+        "add": "Hozzáadás",
+        "remove": "Eltávolítás: {{word}}",
+        "duplicate": "„{{word}}” már szerepel a listában"
+      }
+    },
+    "debug": {
+      "title": "Hibakeresés",
+      "logDirectory": {
+        "title": "Naplók mappája",
+        "description": "A naplófájlok tárolási helye"
+      },
+      "logLevel": {
+        "title": "Naplózási szint",
+        "description": "A naplózás részletességének beállítása"
+      },
+      "liveLogs": {
+        "title": "Élő naplók",
+        "description": "Az alkalmazás naplóinak valós idejű közvetítése, hogy a naplófájl megnyitása nélkül diagnosztizálhasd a hibákat. Csak a panel nyitva tartása alatt keletkezett naplók jelennek meg; figyelembe veszi a fenti Naplózási szint beállítást.",
+        "live": "Élő",
+        "paused": "Szüneteltetve",
+        "pause": "Szünet",
+        "resume": "Folytatás",
+        "copied": "Másolva",
+        "lineCount": "{{count}} sor",
+        "empty": "Várakozás a naplókra… A bejegyzések itt jelennek meg, ahogy az alkalmazás naplóz."
+      },
+      "whatsNewPreview": {
+        "title": "Újdonságok előnézete",
+        "description": "A legutóbbi mellékelt kiadási jegyzet megnyitása anélkül, hogy megtekintettnek jelölné",
+        "button": "Előnézet"
+      },
+      "soundTheme": {
+        "label": "Hangtéma",
+        "description": "Válassz hangtémát a felvétel indítási és leállítási hangjelzéséhez"
+      },
+      "muteWhileRecording": {
+        "label": "Némítás felvétel közben",
+        "description": "A rendszerhang némítása a felvétel alatt"
+      },
+      "appendTrailingSpace": {
+        "label": "Záró szóköz hozzáfűzése",
+        "description": "Szóköz hozzáadása a beillesztett átirat után"
+      },
+      "keyboardImplementation": {
+        "title": "Billentyűzetkezelés",
+        "description": "Válaszd ki a billentyűparancsokat kezelő háttérrendszert.",
+        "bindingsReset": "A billentyűparancsok nem voltak kompatibilisek, ezért visszaálltak az alapértelmezettekre"
+      },
+      "pasteDelay": {
+        "title": "Beillesztési késleltetés (előtte)",
+        "description": "Késleltetés (ezredmásodpercben) a szöveg másolása után, a beillesztés billentyűleütésének elküldése előtt. Növeld, ha nem illesztődik be semmi."
+      },
+      "pasteDelayAfter": {
+        "title": "Beillesztési késleltetés (utána)",
+        "description": "Késleltetés (ezredmásodpercben) a beillesztés billentyűleütése után, az előző vágólap-tartalom visszaállítása előtt. Növeld, ha az átirat helyett a régi vágólap-tartalom illesztődik be."
+      },
+      "reliablePaste": {
+        "title": "Megbízható beillesztés (béta)",
+        "description": "A vágólapot fix késleltetés helyett csak azután állítja vissza, hogy a célalkalmazás ténylegesen beolvasta az átiratot. Célja, hogy rendszerterhelés alatt ne a régi vágólap-tartalom illesztődjön be. Vágólapos beillesztési módot igényel; csak macOS-en és Windowson."
+      },
+      "recordingBuffer": {
+        "title": "Extra felvételi puffer",
+        "description": "Extra idő (ezredmásodpercben), ameddig a billentyű elengedése után is rögzít, hogy a lecsengő hang is felkerüljön. 0 = nincs extra puffer."
+      },
+      "keyboardDiagnostic": {
+        "title": "Billentyűzet-diagnosztika",
+        "description": "Ellenőrzi, eljutnak-e a billentyűesemények a Whisperhez. Csak az események számát rögzíti, soha azt, hogy mely billentyűket nyomod meg.",
+        "run": "10 mp-es diagnosztika futtatása",
+        "running": "Figyelés… nyomd meg néhányszor a billentyűparancsodat (pl. Option+Space)",
+        "secureInputLabel": "Biztonságos bevitel",
+        "enabled": "bekapcsolva",
+        "disabled": "kikapcsolva",
+        "holder": "foglalja: {{name}} (PID {{pid}})",
+        "holderUnknown": "nem látható, mi foglalja",
+        "keyDown": "Billentyű lenyomása",
+        "keyUp": "Billentyű felengedése",
+        "flagsChanged": "Módosító billentyűk",
+        "mouse": "Egér",
+        "verdictBlocked": "A Biztonságos bevitel blokkolja a billentyűeseményeket, a billentyűparancsok nem működhetnek, amíg ez meg nem oldódik.",
+        "verdictSuspicious": "Módosítóesemények érkeztek, de billentyűesemények nem: valami elnyeli a billentyűket, bár a Biztonságos bevitel kikapcsoltnak jelzi magát. Jelezd ezt a GitHubon.",
+        "verdictOk": "A billentyűesemények rendesen eljutnak a Whisperhez.",
+        "verdictNoEvents": "Nem érkezett esemény. Nyomtál meg billentyűket a teszt alatt?",
+        "failed": "A diagnosztika sikertelen: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Névjegy",
+      "version": {
+        "title": "Verzió",
+        "description": "A Tellwright jelenlegi verziója"
+      },
+      "whatsNewUpdates": {
+        "label": "Újdonságok megjelenítése",
+        "description": "A kiadási jegyzetek megjelenítése a Tellwright frissítései után"
+      },
+      "appDataDirectory": {
+        "title": "Alkalmazásadatok mappája",
+        "description": "A hely, ahol a Tellwright az adatait tárolja"
+      },
+      "sourceCode": {
+        "title": "Forráskód",
+        "description": "A forráskód megtekintése és közreműködés",
+        "button": "Megtekintés a GitHubon"
+      },
+      "supportDevelopment": {
+        "title": "A fejlesztés támogatása",
+        "description": "Segíts, hogy tovább építhessük a Whispert",
+        "button": "Adományozás"
+      },
+      "acknowledgments": {
+        "title": "Köszönetnyilvánítás",
+        "ggml": {
+          "title": "ggml",
+          "description": "Nagy teljesítményű tenzorkönyvtár gépi tanulási modellek eszközön történő futtatásához",
+          "details": "A Tellwright helyi beszédfelismerése a transcribe.cpp-re és a ggml-re épül. Köszönet Georgi Gerganov és a közreműködők csodálatos munkájáért."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "A Tellwright v{{version}} újdonságai"
+  },
+  "common": {
+    "playbackPosition": "Lejátszási pozíció",
+    "resetSetting": "Alapértelmezés visszaállítása: {{setting}}",
+    "loading": "Betöltés...",
+    "delete": "Törlés",
+    "close": "Bezárás",
+    "open": "Megnyitás",
+    "copy": "Másolás",
+    "clear": "Törlés",
+    "noOptionsFound": "Nem található lehetőség"
+  },
+  "errors": {
+    "loadDirectory": "Hiba a mappa betöltésekor: {{error}}",
+    "micPermissionDeniedTitle": "A mikrofonhozzáférés megtagadva",
+    "micPermissionDenied": {
+      "generic": "Az operációs rendszer megtagadta a mikrofonhozzáférést. Add meg a mikrofonengedélyt a rendszerbeállításokban.",
+      "windows": "Kapcsold be a mikrofonhozzáférést itt: Beállítások → Adatvédelem és biztonság → Mikrofon (az asztali alkalmazások hozzáférését is beleértve).",
+      "macos": "Add meg a mikrofonhozzáférést itt: Rendszerbeállítások → Adatvédelem és biztonság → Mikrofon.",
+      "linux": "Add meg a mikrofonhozzáférést a rendszer hang- vagy adatvédelmi beállításaiban."
+    },
+    "noInputDeviceTitle": "Nem található mikrofon",
+    "noInputDevice": "Nem található hangbemeneti eszköz. Csatlakoztass mikrofont vagy headsetet, és próbáld újra.",
+    "microphoneSilentTitle": "A mikrofon néma",
+    "microphoneSilent": "A mikrofonod csak csendet küldött. Ellenőrizd, hogy nincs-e némítva, vagy válassz másik mikrofont a Beállításokban.",
+    "recordingFailedTitle": "A felvétel indítása sikertelen",
+    "modelLoadFailed": "A Tellwright nem tudta betölteni ezt a modellt. Próbáld újra, vagy válassz másikat.",
+    "modelLoadFailedTitle": "A modell betöltése sikertelen",
+    "pasteFailedTitle": "A szöveg beillesztése sikertelen",
+    "pasteFailed": "A szöveget nem sikerült beilleszteni az aktív alkalmazásba.",
+    "pasteBlockedElevatedTitle": "Rendszergazdai alkalmazásba nem lehet beilleszteni",
+    "pasteBlockedElevated": "Az aktív alkalmazás rendszergazdaként fut, ezért a Tellwright nem tud beilleszteni bele. Az átiratot az Előzményekből másolhatod ki.",
+    "postProcessFailedTitle": "Beillesztve utófeldolgozás nélkül",
+    "postProcessFailed": "Az utófeldolgozás nem fejeződött be, ezért az eredeti átirat lett beillesztve.",
+    "filePostProcessFailedTitle": "Átírva utófeldolgozás nélkül",
+    "filePostProcessFailed": "Az utófeldolgozás nem fejeződött be, ezért az eredeti átirat lett mentve.",
+    "fileTranscriptionFailedTitle": "A fájl átírása sikertelen",
+    "transcriptionFailedTitle": "Az átírás sikertelen"
+  },
+  "notices": {
+    "errorOne": "{{n}} hiba",
+    "errorMany": "{{n}} hiba",
+    "warningOne": "{{n}} figyelmeztetés",
+    "warningMany": "{{n}} figyelmeztetés",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Az alkalmazás nyelve",
+    "description": "A Tellwright felületének nyelve"
+  },
+  "theme": {
+    "title": "Az alkalmazás témája",
+    "description": "Válaszd ki, hogy a Tellwright kövesse a rendszer témáját, vagy maradjon világos vagy sötét",
+    "options": {
+      "system": "Rendszer",
+      "light": "Világos",
+      "dark": "Sötét"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} 1 billentyűparancsot blokkolhat",
+    "blockedWithCulprit_other": "{{name}} {{count}} billentyűparancsot blokkolhat",
+    "blockedNoCulprit_one": "A macOS átmenetileg blokkol 1 billentyűparancsot",
+    "blockedNoCulprit_other": "A macOS átmenetileg blokkol {{count}} billentyűparancsot",
+    "recorderBlockedWithCulprit": "{{name}} blokkolhatja a billentyűparancsok módosítását",
+    "recorderBlockedNoCulprit": "A macOS átmenetileg blokkolja a billentyűparancsok módosítását",
+    "learnMore": "Megoldás",
+    "dismiss": "Elrejtés"
+  }
+}

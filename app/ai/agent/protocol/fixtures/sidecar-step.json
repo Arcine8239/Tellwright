@@ -1,0 +1,21 @@
+{
+  "type": "step",
+  "job": "j1",
+  "step": {
+    "kind": "tool",
+    "title": "Clicked element 4",
+    "model": "claude-haiku-5-5",
+    "input": "{\"page\":1,\"element\":4}",
+    "result_summary": "ok click",
+    "result_full": "ok click",
+    "status": "ok",
+    "duration_ms": 812,
+    "input_tokens": 1200,
+    "output_tokens": 40,
+    "cost_usd": 0.00014,
+    "decided": {
+      "auto": true,
+      "rule": "reversible_click"
+    }
+  }
+}

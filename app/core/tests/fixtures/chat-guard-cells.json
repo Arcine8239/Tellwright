@@ -1,0 +1,174 @@
+[
+ {
+  "cell": "=1+1",
+  "guarded": true
+ },
+ {
+  "cell": "+SUM(A1)",
+  "guarded": true
+ },
+ {
+  "cell": "-cmd|' /C calc'!A0",
+  "guarded": true
+ },
+ {
+  "cell": "@SUM(A1)",
+  "guarded": true
+ },
+ {
+  "cell": "\tsneaky",
+  "guarded": true
+ },
+ {
+  "cell": "\rsneaky",
+  "guarded": true
+ },
+ {
+  "cell": "-5+3",
+  "guarded": true
+ },
+ {
+  "cell": "+3.2x",
+  "guarded": true
+ },
+ {
+  "cell": "-",
+  "guarded": true
+ },
+ {
+  "cell": "+",
+  "guarded": true
+ },
+ {
+  "cell": "-1,",
+  "guarded": true
+ },
+ {
+  "cell": "--5",
+  "guarded": true
+ },
+ {
+  "cell": "-5e",
+  "guarded": true
+ },
+ {
+  "cell": "+.",
+  "guarded": true
+ },
+ {
+  "cell": "=5",
+  "guarded": true
+ },
+ {
+  "cell": "-5",
+  "guarded": false
+ },
+ {
+  "cell": "+3",
+  "guarded": false
+ },
+ {
+  "cell": "+3.2",
+  "guarded": false
+ },
+ {
+  "cell": "5",
+  "guarded": false
+ },
+ {
+  "cell": "0.5",
+  "guarded": false
+ },
+ {
+  "cell": ".5",
+  "guarded": false
+ },
+ {
+  "cell": "-.5",
+  "guarded": false
+ },
+ {
+  "cell": "-0.25",
+  "guarded": false
+ },
+ {
+  "cell": "-1,234.50",
+  "guarded": false
+ },
+ {
+  "cell": "+1e3",
+  "guarded": false
+ },
+ {
+  "cell": "-2.5E-3",
+  "guarded": false
+ },
+ {
+  "cell": "",
+  "guarded": false
+ },
+ {
+  "cell": "hello",
+  "guarded": false
+ },
+ {
+  "cell": "5 apples",
+  "guarded": false
+ },
+ {
+  "cell": "a=b",
+  "guarded": false
+ },
+ {
+  "cell": "x-y",
+  "guarded": false
+ },
+ {
+  "cell": "name@example.com",
+  "guarded": false
+ },
+ {
+  "cell": "12:30",
+  "guarded": false
+ },
+ {
+  "cell": "a;=1+1",
+  "guarded": true
+ },
+ {
+  "cell": "a;\"=1+1\"",
+  "guarded": true
+ },
+ {
+  "cell": "a; =1+1",
+  "guarded": true
+ },
+ {
+  "cell": ";@SUM(A1)",
+  "guarded": true
+ },
+ {
+  "cell": "a;+cmd|x",
+  "guarded": true
+ },
+ {
+  "cell": "a;-5;=1",
+  "guarded": true
+ },
+ {
+  "cell": "a;-5+3",
+  "guarded": true
+ },
+ {
+  "cell": "a;-5",
+  "guarded": false
+ },
+ {
+  "cell": "a;b",
+  "guarded": false
+ },
+ {
+  "cell": "a; -1,234;b",
+  "guarded": false
+ }
+]

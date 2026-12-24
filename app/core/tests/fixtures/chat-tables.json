@@ -1,0 +1,407 @@
+[
+ {
+  "name": "a table in a ``` fence is code, the one after it is table 1",
+  "answer": "```\n| A | B |\n|---|---|\n| 1 | 2 |\n```\n\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a ~~~ fence is closed only by ~~~",
+  "answer": "~~~\n```\n| A | B |\n|---|---|\n| 1 | 2 |\n~~~\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a fence may be indented up to three spaces and may name a language",
+  "answer": "   ```text\n| A | B |\n|---|---|\n| 1 | 2 |\n   ```\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "four spaces is not a fence",
+  "answer": "    ```\n| A | B |\n|---|---|\n| 1 | 2 |",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a fence that is never closed hides the rest",
+  "answer": "| A | B |\n|---|---|\n| 1 | 2 |\n\n```\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a rule row with no pipe is not a table",
+  "answer": "| A |\n---\n| 1 |\n\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a one-column table whose rule row has pipes",
+  "answer": "| A |\n| --- |\n| 1 |",
+  "tables": [
+   [
+    [
+     "A"
+    ],
+    [
+     "1"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "two tables are numbered in order",
+  "answer": "| A | B |\n|---|---|\n| 1 | 2 |\n\ntext\n\n| C | D |\n|---|---|\n| 3 | 4 |",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ],
+   [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a header and a rule row of different widths are no table",
+  "answer": "| A | B | C |\n|---|---|\n| 1 | 2 | 3 |",
+  "tables": []
+ },
+ {
+  "name": "outer pipes are optional and cells are trimmed",
+  "answer": "A | B\n--- | ---\n  x  |  y ",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "x",
+     "y"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "an escaped pipe stays in its cell",
+  "answer": "| Cmd | Note |\n|---|---|\n| a \\| b | ok |",
+  "tables": [
+   [
+    [
+     "Cmd",
+     "Note"
+    ],
+    [
+     "a | b",
+     "ok"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a short row is padded and a wide row names the extra columns",
+  "answer": "| A | B |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |",
+  "tables": [
+   [
+    [
+     "A",
+     "B",
+     "Column 3"
+    ],
+    [
+     "1",
+     "",
+     ""
+    ],
+    [
+     "1",
+     "2",
+     "3"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "CRLF line ends",
+  "answer": "| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a header with no rows",
+  "answer": "| A | B |\n|---|---|",
+  "tables": [
+   [
+    [
+     "A",
+     "B"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a line without a pipe ends the table",
+  "answer": "| A |\n|---|\n| 1 |\nnot a row\n| 2 |",
+  "tables": [
+   [
+    [
+     "A"
+    ],
+    [
+     "1"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "alignment colons are not data",
+  "answer": "| A | B | C |\n|:--|:-:|--:|\n| 1 | 2 | 3 |",
+  "tables": [
+   [
+    [
+     "A",
+     "B",
+     "C"
+    ],
+    [
+     "1",
+     "2",
+     "3"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "bold and code marks go",
+  "answer": "| h |\n|---|\n| **bold** |\n| __also__ |\n| `code` |\n| **a** and **b** |\n| **unclosed |\n| `a` `b` |",
+  "tables": [
+   [
+    [
+     "h"
+    ],
+    [
+     "bold"
+    ],
+    [
+     "also"
+    ],
+    [
+     "code"
+    ],
+    [
+     "a and b"
+    ],
+    [
+     "**unclosed"
+    ],
+    [
+     "a b"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "italic marks go only around whole words",
+  "answer": "| h |\n|---|\n| *it* |\n| _it_ |\n| *a* *b* |\n| (*a*) |\n| say *this*, now |\n| snake_case_name |\n| 2 * 3 * 4 |\n| a*b*c |\n| *x_ |",
+  "tables": [
+   [
+    [
+     "h"
+    ],
+    [
+     "it"
+    ],
+    [
+     "it"
+    ],
+    [
+     "a b"
+    ],
+    [
+     "(a)"
+    ],
+    [
+     "say this, now"
+    ],
+    [
+     "snake_case_name"
+    ],
+    [
+     "2 * 3 * 4"
+    ],
+    [
+     "a*b*c"
+    ],
+    [
+     "*x_"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a link keeps its address, an image too",
+  "answer": "| h |\n|---|\n| [site](https://a.test/x) |\n| ![i](http://x.test) |\n| [x](a b) |\n| [a](u) [b](v) |",
+  "tables": [
+   [
+    [
+     "h"
+    ],
+    [
+     "site (https://a.test/x)"
+    ],
+    [
+     "!i (http://x.test)"
+    ],
+    [
+     "[x](a b)"
+    ],
+    [
+     "a (u) b (v)"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "a break tag is a space, other tags stay text",
+  "answer": "| h |\n|---|\n| one<br>two |\n| one<BR />two |\n| <br/>lead |\n| <b>x</b> |",
+  "tables": [
+   [
+    [
+     "h"
+    ],
+    [
+     "one two"
+    ],
+    [
+     "one two"
+    ],
+    [
+     "lead"
+    ],
+    [
+     "<b>x</b>"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "what a formula looks like is judged without its marks",
+  "answer": "| h |\n|---|\n| **=1+1** |\n| `-5` |\n| _@SUM(A1)_ |",
+  "tables": [
+   [
+    [
+     "h"
+    ],
+    [
+     "=1+1"
+    ],
+    [
+     "-5"
+    ],
+    [
+     "@SUM(A1)"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "header cells are plain words too",
+  "answer": "| **Name** | `Total` |\n|---|---|\n| Ann | 3 |",
+  "tables": [
+   [
+    [
+     "Name",
+     "Total"
+    ],
+    [
+     "Ann",
+     "3"
+    ]
+   ]
+  ]
+ }
+]

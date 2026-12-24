@@ -1,0 +1,23 @@
+node_modules/
+graphify-out/
+.room/board/
+.room/run/
+.room/local/
+.env
+.room/maintain/report-*.md
+.room/maintain/incoming/
+
+# local machine only
+.claude/worktrees/
+.claude/settings.local.json
+%SystemDrive%/
+
+# Whisper app build output
+/target/
+app/ui/dist/
+app/ui/test-results/
+app/ui/playwright-report/
+
+# ruflo local state
+.claude-flow/
+.swarm/

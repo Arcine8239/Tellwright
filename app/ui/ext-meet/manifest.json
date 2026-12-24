@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Tellwright meeting names",
+  "version": "0.1.0",
+  "description": "Names everyone in your Meet and Zoom web calls for Tellwright's meeting notes. Sends only to Tellwright on this PC.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://meet.google.com/*", "https://app.zoom.us/wc/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*"], "js": ["meet.js"], "run_at": "document_idle" },
+    { "matches": ["https://app.zoom.us/wc/*"], "js": ["zoom.js"], "run_at": "document_idle", "all_frames": true }
+  ],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Tellwright meeting names" }
+}

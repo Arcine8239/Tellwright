@@ -1,0 +1,20 @@
+{
+  "type": "op",
+  "op_id": "4f6a2c1e-0b7d-4e7f-9a51-3c2d1e0f9a8b",
+  "job": "j1",
+  "op": {
+    "op": "add_block",
+    "tab": 3,
+    "block_type": "notes_table",
+    "fields": {
+      "columns": [
+        "Note"
+      ],
+      "rows": [
+        [
+          "Dentist Tuesday 3pm"
+        ]
+      ]
+    }
+  }
+}

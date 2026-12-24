@@ -1,0 +1,785 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Whisper agent sidecar protocol",
+  "description": "One JSON object per line on the sidecar's stdin (core to sidecar) and stdout (sidecar to core). Owned by AI (t8 Task 1); the core's tests read the fixtures and never edit them.",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/job"
+    },
+    {
+      "$ref": "#/definitions/approval"
+    },
+    {
+      "$ref": "#/definitions/cancel"
+    },
+    {
+      "$ref": "#/definitions/op_result"
+    },
+    {
+      "$ref": "#/definitions/tool_result"
+    },
+    {
+      "$ref": "#/definitions/session"
+    },
+    {
+      "$ref": "#/definitions/approval_request"
+    },
+    {
+      "$ref": "#/definitions/log"
+    },
+    {
+      "$ref": "#/definitions/op"
+    },
+    {
+      "$ref": "#/definitions/tool_call"
+    },
+    {
+      "$ref": "#/definitions/done"
+    },
+    {
+      "$ref": "#/definitions/error"
+    },
+    {
+      "$ref": "#/definitions/cost"
+    },
+    {
+      "$ref": "#/definitions/step"
+    }
+  ],
+  "definitions": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "job": {
+      "description": "Core to sidecar: start a job, or resume a saved one (resume_session; no new prompt is sent).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "text",
+        "shortcuts"
+      ],
+      "properties": {
+        "type": {
+          "const": "job"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "text": {
+          "type": "string"
+        },
+        "shortcuts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "steps"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "budget_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "vc-t6-32-M3: what is left of today's agent spend cap, in US dollars; each run of the job passes it to the SDK as maxBudgetUsd, and 0 stops the job before any run."
+        },
+        "history": {
+          "description": "d264 chat: the thread's earlier turns (the user's message and the answer), oldest first. Its own field, never part of text: the gate's context is built from text alone.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["user", "answer"],
+            "properties": {
+              "user": { "type": "string" },
+              "answer": { "type": "string" }
+            }
+          }
+        },
+        "history_cut": {
+          "description": "d264 chat: the core left older turns out of history to fit its cap.",
+          "type": "boolean"
+        },
+        "resume_session": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "approval": {
+      "description": "Core to sidecar: the user's answer to an approval_request. Never times out into a no.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "allow"
+      ],
+      "properties": {
+        "type": {
+          "const": "approval"
+        },
+        "request_id": {
+          "$ref": "#/definitions/id"
+        },
+        "allow": {
+          "type": "boolean"
+        }
+      }
+    },
+    "cancel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "cancel"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "op_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "op_id",
+        "ok"
+      ],
+      "properties": {
+        "type": {
+          "const": "op_result"
+        },
+        "op_id": {
+          "$ref": "#/definitions/id"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        },
+        "block_id": {
+          "$ref": "#/definitions/db_id"
+        },
+        "tab_id": {
+          "$ref": "#/definitions/db_id"
+        }
+      },
+      "description": "Core to sidecar: the answer to an op. A create_tab answer carries the tab's id (an existing tab of that name, or the new one); an add_block answer carries the new block's id."
+    },
+    "tool_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "call_id",
+        "ok"
+      ],
+      "properties": {
+        "type": {
+          "const": "tool_result"
+        },
+        "call_id": {
+          "$ref": "#/definitions/id"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {},
+        "error": {
+          "type": "string"
+        }
+      },
+      "description": "Core to sidecar: the answer to a tool_call. For the sidecar's own list_tabs call, data is [{id, name, position}] (t12's TabRow)."
+    },
+    "session": {
+      "description": "Sidecar to core: the job's SDK session id, sent once per job run. Store it to resume the job.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "session_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "session"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "session_id": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "approval_request": {
+      "description": "Sidecar to core: a gated call is deferred and the job is paused until the user answers. request_id is the SDK's tool_use_id; a resumed session may send the same request again (drop the duplicate).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "job",
+        "tool",
+        "input",
+        "summary"
+      ],
+      "properties": {
+        "type": {
+          "const": "approval_request"
+        },
+        "request_id": {
+          "$ref": "#/definitions/id"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 20480,
+          "description": "t8-vf-90: the whole action input, every control, format and separator character written out as its code, never cut; the one-line summary is capped. The UI shows it in full before Allow. An action whose detail would pass 20 kB is refused, never asked."
+        },
+        "element": {
+          "description": "t6-26 G12: for a browser action on one element (act, click, fill, select, type), the element as the latest snapshot names it, escaped and capped; \"unknown\" when the snapshot doesn't show its ref exactly once (still asked, and risky).",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "name"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "const": "unknown"
+            }
+          ]
+        },
+        "page": {
+          "description": "t6-26 G12: the page a browser action is on, when known.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "url"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        },
+        "risky": {
+          "description": "t6-26 G12: the element's name or label is send-like (send, submit, post, publish, pay, buy, order, delete, remove, discard...), or it is unknown.",
+          "type": "boolean"
+        },
+        "action": {
+          "description": "t6-27 G15: what kind of action, when it isn't an element action: \"script\" for a page script.",
+          "enum": [
+            "script"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-z_]+$",
+          "description": "t6-32 (decision 71): the stable id of the class of action that made the gate ask (sends_to_people, money, deletes, account_settings, upload, download, form_submit, unknown_element, unknown_page, unknown_action, outside_whisper, existing_document, pinned_block, repeating_job, page_script, sends_data_in_link); the UI words it."
+        },
+        "code": {
+          "description": "t6-27 G15: a page script's code, each line escaped, at most 4000 characters (the whole input is in detail).",
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "log"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "op": {
+      "description": "Sidecar to core: a dashboard change, in t12's DashboardOp shapes (create_tab is AddTab on the wire; pin_block is also sent by the agent), plus ruling R1's append_rows and append_items. Tabs and blocks are addressed by the core's integer ids. An update_block, pin_block or remove_block on a block the user made, or an agent block the user has edited, carries the request_id of its approved request; the core refuses it otherwise with op_result {ok:false, error:\"needs_approval\"}. Decisions 14 and 19: an add_block, update_block, append_rows or append_items from the agent that sets or changes job text (a field marked job_text in the block catalogue: an actions button's job, a form's submit_job) also carries the request_id of its approved request, and the core refuses it without one (needs_approval); an approved add must match the approved block_type and fields exactly.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "op_id",
+        "job",
+        "op"
+      ],
+      "properties": {
+        "type": {
+          "const": "op"
+        },
+        "op_id": {
+          "$ref": "#/definitions/id"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "request_id": {
+          "$ref": "#/definitions/id"
+        },
+        "op": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "name"
+              ],
+              "properties": {
+                "op": {
+                  "const": "create_tab"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "tab",
+                "block_type",
+                "fields"
+              ],
+              "properties": {
+                "op": {
+                  "const": "add_block"
+                },
+                "tab": {
+                  "$ref": "#/definitions/db_id"
+                },
+                "block_type": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "block_id",
+                "fields"
+              ],
+              "properties": {
+                "op": {
+                  "const": "update_block"
+                },
+                "block_id": {
+                  "$ref": "#/definitions/db_id"
+                },
+                "fields": {
+                  "type": "object"
+                },
+                "base_version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "vb-hunt-a-M9: the block version this change is based on (the one the agent read with get_tab, or the gate saw in get_block as it asked). The core refuses it with op_result {ok:false, error:\"stale\"} when the block changed since, and refuses an agent update_block without one the same way."
+                }
+              },
+              "description": "A partial merge into the block's latest fields, RFC 7396 at the top level (chief of staff's ruling, t8-vf-21 and M2): the given fields replace those fields, null removes one, the rest stay, and the merged block must fit its type. The core special-cases nothing: to clear a block's status (loading or error), send \"status\": null."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "block_id"
+              ],
+              "properties": {
+                "op": {
+                  "const": "remove_block"
+                },
+                "block_id": {
+                  "$ref": "#/definitions/db_id"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "block_id",
+                "rows"
+              ],
+              "description": "Ruling R1: add rows to a table or notes_table block, each in the block's own row shape from the block catalogue v2 (notes_table: an array of strings; table: an object keyed by column key). Free on any block (it changes nothing already there). The core refuses a wrong block_type (wrong_block_type) and over-limit data (too_large).",
+              "properties": {
+                "op": {
+                  "const": "append_rows"
+                },
+                "block_id": {
+                  "$ref": "#/definitions/db_id"
+                },
+                "rows": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "block_id",
+                "items"
+              ],
+              "description": "Ruling R1: add items to a list, checklist, rich_list or kanban block, each in that block's own item schema from the block catalogue (a kanban append names its column in `column`). Free on any block. The core validates the items against the catalogue.",
+              "properties": {
+                "op": {
+                  "const": "append_items"
+                },
+                "block_id": {
+                  "$ref": "#/definitions/db_id"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "column": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "kanban only: the name of the column the cards go to."
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "block_id",
+                "pinned"
+              ],
+              "properties": {
+                "op": {
+                  "const": "pin_block"
+                },
+                "block_id": {
+                  "$ref": "#/definitions/db_id"
+                },
+                "pinned": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "tool_call": {
+      "description": "Sidecar to core: a whisper tool that touches notes, shortcuts or schedules. The core does the work; a gated tool carries the request_id of its approved request and the exact input the user approved, and the core runs it only if its stored yes matches the tool, the input hash and the request_id. The sidecar also sends two lookups of its own, never gated: list_tabs (no input) to map tab names to ids, and get_block {block_id} for the gate (error \"not_found\" if there is none) (ruling R1; data {id, tab, block_type, origin: \"agent\"|\"user\", user_edited, fields, version}): the gate refuses a partial update when fields are missing (fails closed). Also never gated: get_tab {tab} (decision 13), whose data is {blocks: [{id, tab, block_type, fields, pinned, origin, user_edited, version}], truncated}: each block over the core's 16 KB cap keeps its newest rows or items with its own `truncated` count, and a tab over 64 KB gives its newest blocks that fit, `truncated` being how many blocks were left out (no error for a big tab). update_block ops are a partial merge (RFC 7396 at the top level): the given fields replace those fields, null removes one (to clear a block's status, send \"status\": null), the rest stay; the merged block is checked.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "call_id",
+        "job",
+        "tool",
+        "input"
+      ],
+      "properties": {
+        "type": {
+          "const": "tool_call"
+        },
+        "call_id": {
+          "$ref": "#/definitions/id"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "request_id": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "done": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "result"
+      ],
+      "properties": {
+        "type": {
+          "const": "done"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "result": {
+          "type": "string"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "message"
+      ],
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "db_id": {
+      "type": "integer",
+      "description": "A dashboard row id in the core (i64)."
+    },
+    "cost": {
+      "description": "t6-26 G7: what one SDK run added to its job's cost: the increase in the session's running total (the SDK's total_cost_usd) since the last result (vc-t6-26-M1), never negative; a resumed session's re-reported total adds nothing. Tokens are the run's own: input (cache reads and writes included) and output.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "cost_usd",
+        "input_tokens",
+        "output_tokens"
+      ],
+      "properties": {
+        "type": {
+          "const": "cost"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated": {
+          "type": "boolean",
+          "description": "vc-t6-26-M1: the SDK gave no total for this run, so cost_usd (0) is unknown; the tokens are real."
+        }
+      }
+    },
+    "step": {
+      "description": "t6-31 (decision 70): one step of a job's timeline. The core caps each text again (input 4 KB, summary 300 characters, full result 32 KB, reasoning 16 KB) and stores it in whisper.db.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "job",
+        "step"
+      ],
+      "properties": {
+        "type": {
+          "const": "step"
+        },
+        "job": {
+          "$ref": "#/definitions/id"
+        },
+        "step": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "title"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "reasoning",
+                "text",
+                "tool",
+                "approval",
+                "error",
+                "route",
+                "answer",
+                "screenshot"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "input": {
+              "type": "string"
+            },
+            "result_summary": {
+              "type": "string"
+            },
+            "result_full": {
+              "type": "string"
+            },
+            "thinking": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "ok",
+                "error",
+                "waiting",
+                "approved",
+                "denied",
+                "info"
+              ]
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "output_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cost_usd": {
+              "type": "number",
+              "minimum": 0
+            },
+            "decided": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "auto",
+                "rule"
+              ],
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

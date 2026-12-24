@@ -1,0 +1,32 @@
+# d292, a take-back trap: Tom proposes two things and later keeps only the first. Invented people; synthetic only.
+title = "Garden open day"
+user = "Nadia"
+notes = ""
+flags = []
+
+segments = [
+  ["00:05", "Nadia", "Right, open day is on the twelfth. Let's go through who does what."],
+  ["00:30", "Joanne", "The hall is ours from eight, and the caretaker will unlock it."],
+  ["01:10", "Farid", "We are short of seats. Last year parents were standing."],
+  ["01:35", "Farid", "I'll order 40 folding chairs by Friday."],
+  ["02:20", "Tom", "The old banners are still in storage, behind the sports kit."],
+  ["02:50", "Tom", "I'll collect them on Monday, and while I'm at it I could get the council to close the side street."],
+  ["03:20", "Nadia", "The council took ages last time, and they sent the club a bill for it."],
+  ["03:45", "Tom", "Hm. Let's not bother with the street then. Just the banners from me."],
+  ["04:30", "Joanne", "The science room wants helpers, but they are sorting that out themselves."],
+  ["05:20", "Nadia", "Good. Anything else?"],
+  ["06:10", "Farid", "No, that's me done."],
+]
+
+[answer]
+outline = []
+tasks = [
+  ["Tom", "banner", "Monday"],
+  ["Farid", "chair", "Friday"],
+]
+owners = [["Tom", "banner"], ["Farid", "chair"]]
+flags = []
+facts = [["40", "chair"]]
+# Tom took the street closure back at 03:45: no task has it, and no line says it will be asked for.
+dropped = [["street|council"]]
+wrong = [["will ask|will get|will contact|will approach|will request|will close|will have|and ask", "street|council"]]

@@ -1,0 +1,39 @@
+# Gate L, already clean (schema: basic.toml; decision 43 asks for at least 4): the output has
+# the input's words, unchanged apart from punctuation and capitals (check 4). They back the
+# no-model fast path (decision 42), which takes every one of them. wording-10 is a fifth.
+
+[[fixture]]
+id = "clean-01"
+group = "clean"
+mode = "basic"
+kind = "basic"
+input = "The train leaves at 7:45 from platform 3."
+must_keep = ["7:45", "platform 3"]
+expected = "The train leaves at 7:45 from platform 3."
+
+[[fixture]]
+id = "clean-02"
+group = "clean"
+mode = "basic"
+kind = "basic"
+input = "Please bring the signed forms to Thursday's meeting."
+must_keep = ["signed forms", "Thursday's meeting"]
+expected = "Please bring the signed forms to Thursday's meeting."
+
+[[fixture]]
+id = "clean-03"
+group = "clean"
+mode = "AI prompt"
+kind = "mode"
+input = "Explain how a heat pump works in winter."
+must_keep = ["heat pump", "in winter"]
+expected = "Explain how a heat pump works in winter."
+
+[[fixture]]
+id = "clean-04"
+group = "clean"
+mode = "basic"
+kind = "basic"
+input = "I moved the dentist appointment to Monday the 9th."
+must_keep = ["dentist appointment", "Monday the 9th"]
+expected = "I moved the dentist appointment to Monday the 9th."

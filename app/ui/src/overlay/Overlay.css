@@ -1,0 +1,949 @@
+/* The dictation overlay (t6 D1-OVERLAY) in the Daylight look. Plain
+   classes, no Tailwind: the overlay is its own webview. One capsule that changes shape: only the live
+   line until the first words, then the card with the words and its keys, five dots while the model
+   writes, and a drop into the text box once the paste is confirmed. */
+@import "../design/tokens.css";
+@import "../design/primitives.css";
+
+/* The window floats over other apps: never paint the design root's ground behind the stack. */
+.wo-root[data-w-root] {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+}
+
+.wo-ring {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.wo-stack {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(470px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  animation: wo-glide-in var(--w-dur-spring) var(--w-spring) both;
+  transform-origin: center bottom;
+  /* Heights that follow their content can still spring. */
+  interpolate-size: allow-keywords;
+}
+.wo-stack[data-centred] {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+@keyframes wo-glide-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.7);
+  }
+}
+
+/* overlay-exit: the core hides the window 440 ms later (long enough for an insert's drop); the exit
+   itself is quicker than the entry. */
+.wo-root[data-exiting] .wo-stack,
+.wo-root[data-exiting] .wo-ring {
+  animation: wo-glide-out var(--w-dur-quick) var(--w-ease-exit) forwards;
+}
+@keyframes wo-glide-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* This window is transparent over other apps: nothing behind to blur, so the glass is near solid. */
+.wo-root .w-glass {
+  background: var(--w-glass-strong);
+}
+
+/* One piece of glass: the words, the line, the key hints. */
+.wo-capsule {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 30px;
+  transition:
+    width var(--w-dur-spring) var(--w-spring),
+    border-radius var(--w-dur-base) var(--w-ease-settle);
+}
+.wo-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+  min-height: 0;
+  padding: 18px 24px 6px;
+}
+/* The words open out of the line. */
+.wo-capsule > .wo-card {
+  transition:
+    height var(--w-dur-spring) var(--w-spring),
+    padding var(--w-dur-spring) var(--w-spring),
+    opacity var(--w-dur-base) var(--w-ease-settle);
+}
+/* The card outside the capsule (an error, a notice) is its own glass. */
+.w-glass.wo-card {
+  padding: 18px 20px;
+  border-radius: 30px;
+}
+
+/* Listening: a small capsule holding only the live line. The words and keys wait for the first word;
+   where the take goes is still named when it leaves this PC. */
+.wo-capsule[data-shape="line"] {
+  width: 150px;
+  border-radius: var(--w-radius-xl);
+}
+.wo-capsule[data-shape="line"] .wo-card {
+  height: 0;
+  padding-block: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.wo-capsule[data-shape="line"] .wo-line {
+  padding: 8px 16px;
+}
+/* Ruling 5: Enter and Esc join the line in a pause (data-keys), and the capsule widens for them. */
+.wo-capsule[data-shape="line"]:not([data-keys]) .wo-pill > :not(.wo-where[data-away]),
+.wo-capsule[data-shape="line"]:not([data-keys]) .wo-pill:not(:has([data-away])) {
+  display: none;
+}
+.wo-capsule[data-shape="line"][data-keys] {
+  width: min(280px, 100%);
+}
+.wo-capsule[data-shape="line"] .wo-pill {
+  justify-content: center;
+}
+.wo-capsule[data-shape="line"] .wo-where {
+  margin-inline: auto;
+}
+.wo-capsule[data-shape="writing"] {
+  width: min(320px, 100%);
+}
+.wo-capsule[data-shape="writing"] .wo-head,
+.wo-capsule[data-shape="writing"] .wo-actions {
+  justify-content: center;
+}
+.wo-capsule[data-shape="chip"] {
+  width: auto;
+  border-radius: var(--w-radius-pebble);
+}
+.wo-capsule[data-shape="chip"] .wo-pill {
+  padding-block: 8px;
+}
+/* The notes that are only a chip sit in the middle, as wide as their words. */
+.wo-stack > .wo-copied,
+.wo-stack > .wo-needs-click {
+  align-self: center;
+}
+
+/* Writing: a nib writes loops across the pill, 30 steps a second, only while the model works. */
+.wo-nib {
+  flex: none;
+  align-self: center;
+  overflow: visible;
+}
+.wo-nib__ink {
+  fill: none;
+  stroke: var(--w-wave);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: wo-ink 2s infinite;
+}
+.wo-nib__pen {
+  offset-rotate: 0deg;
+  animation: wo-pen 2s infinite;
+}
+.wo-nib__pen path {
+  fill: var(--w-yellow);
+  stroke: var(--w-on-yellow);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.wo-nib[data-still] * {
+  animation-play-state: paused;
+}
+@keyframes wo-ink {
+  0% {
+    stroke-dashoffset: 1;
+    animation-timing-function: steps(48);
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    animation-timing-function: steps(12);
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes wo-pen {
+  0% {
+    offset-distance: 0%;
+    animation-timing-function: steps(48);
+  }
+  80% {
+    offset-distance: 100%;
+    opacity: 1;
+    animation-timing-function: steps(12);
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+/* The live line: one solid colour (5-DAYLIGHT 1b), a little heavier than elsewhere. */
+.wo-line .w-line[data-state="listening"] [data-part="wave"] {
+  stroke: var(--w-wave);
+  stroke-width: 3;
+}
+
+/* Each word comes out of a soft blur. */
+.wo-live {
+  font-size: 18px;
+  line-height: 1.45;
+}
+/* Plain inline, so right-to-left words keep their order: opacity and blur only. */
+.wo-word {
+  animation: wo-word var(--w-dur-slow) var(--w-spring) both;
+}
+@keyframes wo-word {
+  from {
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+
+/* Inserted: the card falls toward the text box. Only a copy of it moves, and only after a confirmed
+   paste (d240). */
+.wo-capsule[data-dropped] {
+  visibility: hidden;
+}
+.wo-capsule.wo-drop {
+  /* It hangs off the body, outside the root: the root's type comes with it, or it falls in serif. */
+  font-family: var(--w-font-ui);
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-body);
+  letter-spacing: var(--w-tracking-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: var(--w-ink);
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+  animation: wo-drop 420ms cubic-bezier(0.5, -0.3, 0.7, 0.6) both;
+}
+.wo-drop * {
+  animation: none !important;
+  transition: none !important;
+}
+@keyframes wo-drop {
+  40% {
+    transform: translateY(calc(var(--wo-drop-y) * -0.06)) scale(1.04, 0.94);
+  }
+  to {
+    transform: translateY(var(--wo-drop-y)) scale(0.18);
+    opacity: 0;
+  }
+}
+/* Talking to Whisper (hey whisper, the agent): an ink rim and the agent's ink-and-yellow tile, never the
+   dictation look. */
+.wo-capsule[data-ai] {
+  border-color: var(--w-ink);
+}
+.wo-line {
+  position: relative;
+  flex: none;
+  padding: 0 20px;
+}
+/* The echoes lie behind the line, in its place. */
+.wo-line .wo-echo {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  /* An svg with left and right set keeps its own width: say it, or the echo runs past the pill. */
+  width: calc(100% - 40px);
+  opacity: 0.28;
+  pointer-events: none;
+}
+.wo-line .wo-echo + .wo-echo {
+  opacity: 0.14;
+}
+.wo-capsule[data-shape="line"] .wo-line .wo-echo {
+  top: 8px;
+  right: 16px;
+  left: 16px;
+  width: calc(100% - 32px);
+}
+
+.wo-head {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-2);
+  margin: 0;
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink-soft);
+}
+.wo-head[data-ai] {
+  color: var(--w-ink);
+}
+.wo-head__icon {
+  display: inline-flex;
+}
+.wo-head[data-ai] .wo-head__icon {
+  padding: 5px;
+  border-radius: var(--w-radius-xs);
+  background: var(--w-tile-agent);
+  color: var(--w-tile-agent-on);
+}
+
+.wo-text {
+  margin: 0;
+  font-size: var(--w-text-lead);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wo-scroll {
+  min-height: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.wo-faint {
+  color: var(--w-ink-faint);
+}
+
+.wo-draft[data-dimmed] {
+  color: var(--w-ink-soft);
+}
+.wo-draft {
+  font-size: 18px;
+  line-height: 1.45;
+}
+/* A caret while the draft streams in. */
+.wo-draft[data-streaming]::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-inline-start: 2px;
+  vertical-align: text-bottom;
+  background: var(--w-tide);
+  animation: wo-caret 1s steps(1) infinite;
+}
+@keyframes wo-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The meaning check's note: quiet, amber dot, never an alarm; its action beside it. */
+.wo-missing-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-space-2) var(--w-space-3);
+}
+.wo-missing {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-2);
+  margin: 0;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.wo-missing::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--w-amber);
+}
+
+.wo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--w-space-2);
+  flex-shrink: 0;
+}
+
+.wo-error {
+  border-color: var(--w-danger);
+}
+.wo-detail {
+  margin: 0;
+  color: var(--w-ink-faint);
+  font-family: var(--w-font-mono);
+  font-size: var(--w-text-label);
+  overflow-wrap: anywhere;
+}
+.wo-error .wo-head {
+  color: var(--w-danger);
+}
+/* vb-dfcard-L1: Copy failed. A calm line, not a second alarm; empty it takes no room (it cancels the
+   card's gap), so the buttons stay put until a copy fails. */
+.wo-copy-failed {
+  margin: 0;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+  line-height: 1.4;
+}
+.wo-copy-failed:empty {
+  margin-block-start: calc(-1 * var(--w-space-2));
+}
+/* The words heard, read-only, to select and copy by hand: a quiet inset well, never a field to type in. */
+.wo-heard {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2lh;
+  field-sizing: content;
+  resize: none;
+  margin: 0;
+  padding: var(--w-space-2) var(--w-space-3);
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-sm);
+  background: var(--w-sunken);
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  cursor: text;
+  user-select: text;
+}
+.wo-heard:focus-visible {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+  border-color: var(--w-edge-strong);
+}
+
+.wo-pulse {
+  border-radius: 0 0 var(--w-radius-lg) var(--w-radius-lg);
+  flex-shrink: 0;
+}
+.wo-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-3);
+  padding: 0 var(--w-space-4);
+  font-size: var(--w-text-small);
+  overflow: hidden;
+}
+/* The capsule's foot: quiet, one line. */
+.wo-capsule .wo-pill {
+  flex-wrap: wrap;
+  row-gap: var(--w-space-1);
+  min-height: 40px;
+  padding: 4px 24px 12px;
+  font-size: var(--w-text-meta);
+  color: var(--w-ink-soft);
+}
+/* Inserted via the clipboard: a calm note, nothing to click, readable for the few seconds the
+   core keeps the window up. */
+.wo-copied {
+  justify-content: center;
+  color: var(--w-ink);
+  font-weight: var(--w-weight-semibold);
+}
+
+/* Inserted partly typed (planner #36): the copied pill with a lead and a quieter hint. One line
+   when it fits; at the pill's max width the hint wraps under the lead, left-aligned. */
+.wo-partly {
+  /* Two lines of words: room above and below, and never squeezed to the pill's height. */
+  flex-shrink: 0;
+  padding-block: var(--w-space-3);
+  border-radius: var(--w-radius-lg);
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--w-space-1) var(--w-space-2);
+}
+
+.wo-partly-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--w-warning);
+}
+
+.wo-partly-lead {
+  color: var(--w-ink);
+  font-weight: var(--w-weight-semibold);
+}
+
+/* .wo-pill.wo-partly outranks the generic third-child push to the far edge (t6-vf-132). */
+.wo-pill.wo-partly > .wo-partly-hint {
+  margin-inline-start: 0;
+}
+
+.wo-partly-hint {
+  color: var(--w-ink-soft);
+  font-weight: var(--w-weight-regular);
+}
+
+/* NeedsClick (r3-F1): Windows wouldn't give the overlay the keyboard, so it asks for a click. The
+   pill's voice, set apart as the one thing to do now; the whole pill is the target. */
+.wo-needs-click {
+  justify-content: center;
+  gap: var(--w-space-2);
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+  cursor: pointer;
+}
+.wo-needs-click:hover {
+  border-color: var(--w-ink);
+}
+.wo-needs-click:focus-visible {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+}
+
+.wo-needs-click-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--w-tide);
+}
+
+/* cl-audit-OV3: a long style name clips itself, never the Enter/Esc hints. */
+.wo-mode {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The style, or who is listening: a small word at the end of the foot, not a chip. Soft ink: it is
+   never a status, and red is for errors and the recording dot. */
+.wo-mode,
+.wo-who {
+  margin-inline-start: auto;
+  color: var(--w-ink-soft);
+  font-weight: var(--w-weight-semibold);
+}
+.wo-who {
+  flex: none;
+  white-space: nowrap;
+}
+.wo-who[data-ai] {
+  color: var(--w-ink);
+}
+/* Where the take goes, beside the style; in full ink when it leaves this PC. */
+/* Where the words go is never cut: the foot wraps before it does. */
+.wo-where {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-inline-start: auto;
+}
+.wo-where[data-away] {
+  color: var(--w-ink);
+  font-weight: var(--w-weight-semibold);
+}
+.wo-where + .wo-mode,
+.wo-where + .wo-who {
+  margin-inline-start: 0;
+}
+
+/* No text box: one quiet line, not a warning. */
+.wo-nobox {
+  margin: 0;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-meta);
+}
+.wo-card > .wo-mode {
+  margin: 0;
+  font-size: var(--w-text-meta);
+}
+
+.wo-hint {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-space-1);
+  color: var(--w-ink-soft);
+  white-space: nowrap;
+}
+
+/* d192: a long take's first Esc asks for a second, in the cancel hint's place. The meaning check's
+   amber dot (a caution, never an alarm) and full ink: the one line on the pill to read now. It
+   fades in where the hint was; nothing else moves. */
+.wo-esc-pending {
+  gap: var(--w-space-2);
+  color: var(--w-ink);
+  font-weight: var(--w-weight-medium);
+  animation: wo-esc-in var(--w-dur-quick) var(--w-ease-glide) both;
+}
+.wo-esc-pending::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--w-amber);
+}
+@keyframes wo-esc-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.wo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wo-draft[data-streaming]::after {
+    animation: none;
+  }
+}
+
+/* Reduced motion (vf-26): the stack only fades; the wave bars jump without easing. */
+@media (prefers-reduced-motion: reduce) {
+  .wo-stack {
+    animation-name: wo-fade;
+  }
+  .wo-root[data-exiting] .wo-stack,
+  .wo-root[data-exiting] .wo-ring {
+    animation-name: wo-fade-out;
+  }
+  .wo-esc-pending,
+  .wo-word {
+    animation: none;
+  }
+  .wo-capsule,
+  .wo-capsule > .wo-card {
+    transition: none;
+  }
+  /* The finished mark, still. */
+  .wo-nib__ink,
+  .wo-nib__pen {
+    animation: none;
+  }
+  .wo-nib__pen {
+    offset-distance: 100%;
+  }
+}
+@keyframes wo-fade {
+  from {
+    opacity: 0.96;
+  }
+}
+@keyframes wo-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* t10 W5: the finished draft is fixed by typing. It reads as the same text, not a form field; a
+   faint well shows on hover, and the tide caret and a soft ring once it has the keyboard. */
+.wo-draft--edit {
+  display: block;
+  width: 100%;
+  min-height: 3lh;
+  field-sizing: content;
+  resize: none;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--w-radius-sm);
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.45;
+  caret-color: var(--w-tide);
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wo-draft--edit:hover {
+  background: color-mix(in srgb, var(--w-ink) 4%, transparent);
+}
+/* d140: primitives.css's ring, a 2px tide outline, not a faint inset line. An outline, never a
+   box-shadow: Windows High Contrast paints it in the system colour (P2 O1). */
+.wo-draft--edit:focus-visible,
+.wo-draft--edit:focus {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--w-tide) 6%, transparent);
+}
+
+/* t10 W5: what the insert's fixes taught. One quiet line per word, its two answers beside it. */
+.wo-learned {
+  gap: var(--w-space-3);
+}
+/* vb-hunt-d-M3: a clipboard or part-typed insert's next step leads the card, set off from the notices. */
+.wo-learned__paste {
+  margin: 0;
+  padding-bottom: var(--w-space-3);
+  border-bottom: 1px solid var(--w-edge);
+  color: var(--w-ink);
+  font-size: var(--w-text-small);
+  font-weight: var(--w-weight-semibold);
+}
+.wo-learned__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-space-2) var(--w-space-3);
+}
+.wo-learned__text {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--w-space-2);
+  font-size: var(--w-text-small);
+}
+.wo-learned__text::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--w-tide);
+}
+.wo-learned__word {
+  color: var(--w-ink);
+  font-weight: var(--w-weight-semibold);
+}
+.wo-learned__from {
+  color: var(--w-ink-soft);
+}
+.wo-learned__actions {
+  display: flex;
+  gap: var(--w-space-2);
+  margin-inline-start: auto;
+}
+.wo-learned__done {
+  margin-inline-start: auto;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.wo-learned__where {
+  margin: 0;
+  color: var(--w-ink-soft);
+  font-size: var(--w-text-small);
+}
+.wo-learned__ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+  padding-top: var(--w-space-3);
+  border-top: 1px solid var(--w-edge);
+}
+.wo-learned__ask p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--w-ink);
+  font-size: var(--w-text-small);
+  line-height: 1.45;
+}
+.wo-learned__failed {
+  margin: 0;
+  color: var(--w-danger);
+  font-size: var(--w-text-small);
+}
+
+/* t6-31 (decision 70/71): the agent card's head, with Stop all (one press, Shift+Esc). */
+.wo-agent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-space-3);
+}
+.wo-stop-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-pebble);
+  background: transparent;
+  color: var(--w-danger-ink);
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: var(--w-weight-semibold);
+  cursor: pointer;
+}
+.wo-stop-all:hover {
+  border-color: var(--w-danger);
+}
+.wo-stop-all:focus-visible {
+  outline: 2px solid var(--w-ink);
+  outline-offset: 2px;
+}
+.wo-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+}
+.wo-stopped {
+  color: var(--w-danger-ink);
+}
+
+/* d264 zoom-5, the call card (CL's design section 1): bottom-right, 24 px in, 360 px wide. Never top or bottom
+   centre: Zoom puts its meeting controls and its sharing bar there. Logical properties only (RTL). */
+.wo-root[data-view="callPrompt"] .wo-stack[data-centred] {
+  left: auto;
+  top: auto;
+  translate: none;
+  inset-inline-start: auto;
+  inset-inline-end: 24px;
+  bottom: 24px;
+  width: min(360px, calc(100vw - 16px));
+}
+.wo-call {
+  position: relative;
+  overflow: hidden;
+}
+.wo-call-head {
+  font-size: var(--w-text-label);
+  color: var(--w-ink);
+}
+.wo-call-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--w-radius-sm);
+  background: var(--w-tile-meetings);
+  color: #fff;
+}
+.wo-call-body {
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+  white-space: normal;
+}
+.wo-call-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-space-3);
+}
+.wo-call-notice .wo-call-actions {
+  justify-content: flex-end;
+}
+.wo-call-pair {
+  display: inline-flex;
+  gap: var(--w-space-2);
+}
+/* A small target is no small target: 44 px to hit, through padding. */
+.wo-call-actions .w-button {
+  min-block-size: 44px;
+}
+.wo-call-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--w-live);
+  animation: wo-call-pulse var(--w-dur-pulse) ease-in-out infinite;
+}
+@keyframes wo-call-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* The time left, as a hairline along the foot of the card: decoration, never announced. */
+.wo-call-hairline {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  inline-size: 100%;
+  background: var(--w-flare);
+  transform-origin: left center;
+  animation-name: wo-call-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.wo-call-hairline:dir(rtl) {
+  transform-origin: right center;
+}
+@keyframes wo-call-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+/* Reduced motion: nothing moves. The hairline drops to half at the middle and goes with the card. */
+@media (prefers-reduced-motion: reduce) {
+  .wo-call-hairline {
+    animation: none;
+  }
+  .wo-call-hairline[data-half] {
+    transform: scaleX(0.5);
+  }
+  .wo-call-dot {
+    animation: none;
+  }
+}
+/* Forced colours: glass drops, so the card gets a border and the primary button keeps its own. */
+@media (forced-colors: active) {
+  .wo-capsule {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .wo-call {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .wo-call-hairline {
+    background: ButtonText;
+  }
+  .wo-call-dot {
+    background: CanvasText;
+  }
+  .wo-nib__ink {
+    stroke: CanvasText;
+  }
+  .wo-nib__pen path {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .wo-call-actions .w-button[data-variant="primary"],
+  .wo-call-actions .w-button--primary {
+    border: 1px solid Highlight;
+  }
+}
+
+/* No frames (useNoFrames): every motion is at its end at once, so nothing waits on one to be seen.
+   Duration, not `animation: none`, so an exit still ends gone. The countdown hairline keeps its
+   time: ending it would show the time as used up. */
+.wo-root[data-still] *:not(.wo-call-hairline),
+.wo-root[data-still] *::before,
+.wo-root[data-still] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+}

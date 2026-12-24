@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "عام",
+    "advanced": "متقدم",
+    "debug": "تصحيح الأخطاء",
+    "about": "حول"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "الميكروفون",
+        "why": "ليتمكن Tellwright من سماعك. يُحوَّل الصوت إلى نص على هذا الكمبيوتر، ولا يرفعه Tellwright من تلقاء نفسه أبدًا."
+      },
+      "accessibility": {
+        "name": "إمكانية الوصول",
+        "why": "ليعمل اختصارك في كل التطبيقات، ويتمكن Tellwright من كتابة النص حيث يوجد المؤشر."
+      },
+      "errors": {
+        "checkFailed": "فشل التحقق من الأذونات. يرجير المحاولة مرة أخرى.",
+        "requestFailed": "فشل طلب الإذن. يرجى المحاولة مرة أخرى."
+      },
+      "titleMac": "إذنان فقط، وتصبح جاهزًا",
+      "titleWindows": "إذن واحد فقط، وتصبح جاهزًا",
+      "subtitleMac": "يسألك macOS قبل أن يتمكن أي تطبيق من الاستماع أو الكتابة.",
+      "subtitleWindows": "يسألك Windows قبل أن يتمكن أي تطبيق من الاستماع.",
+      "allow": "سماح",
+      "openSettings": "فتح الإعدادات",
+      "allowed": "تم السماح",
+      "waiting": "في الانتظار",
+      "turnOnMac": "فعّل Whisper في «إعدادات النظام»، ثم عد إلى هنا.",
+      "turnOnWindows": "فعّل الوصول إلى الميكروفون في «إعدادات Windows»، ثم عد إلى هنا.",
+      "hintBoth": "اسمح بالإذنين للمتابعة",
+      "hintMicrophone": "اسمح بالوصول إلى الميكروفون للمتابعة",
+      "welcomeBack": "أهلًا بعودتك. سنكمل من حيث توقفت.",
+      "relaunch": "الاختصار لا يستجيب بعد هذا؟ <relaunch>أعد تشغيل Tellwright</relaunch> وستعود إلى هنا مباشرة."
+    },
+    "shell": {
+      "back": "رجوع",
+      "continue": "متابعة",
+      "progress": "الخطوة {{step}} من {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "الصوت",
+      "microphone": {
+        "title": "الميكروفون",
+        "description": "اختر جهاز الميكروفون المفضل لديك",
+        "placeholder": "اختر الميكروفون...",
+        "loading": "جاري التحميل..."
+      },
+      "audioFeedback": {
+        "label": "تنبيهات صوتية",
+        "description": "تشغيل صوت عند بدء التسجيل وتوقفه"
+      },
+      "outputDevice": {
+        "title": "جهاز الإخراج",
+        "description": "اختر جهاز إخراج الصوت المفضل لتنبيهات الصوت",
+        "placeholder": "اختر جهاز الإخراج...",
+        "loading": "جاري التحميل..."
+      },
+      "volume": {
+        "title": "مستوى الصوت",
+        "description": "ضبط مستوى صوت تنبيهات الصوت"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "تجريبي"
+      },
+      "experimentalToggle": {
+        "label": "الميزات التجريبية",
+        "description": ".تمكين الميزات التجريبية التي لا تزال قيد التطوير"
+      },
+      "startHidden": {
+        "label": "بدء مخفي",
+        "description": ".التشغيل في صينية النظام دون فتح النافذة"
+      },
+      "autostart": {
+        "label": "التشغيل عند بدء التشغيل",
+        "description": ".بدء تشغيل Tellwright تلقائياً عند تسجيل الدخول إلى جهاز الكمبيوتر الخاص بك"
+      },
+      "showTrayIcon": {
+        "label": "إظهار أيقونة شريط النظام",
+        "description": ".عرض أيقونة Tellwright في شريط النظام"
+      },
+      "pasteMethod": {
+        "title": "طريقة اللصق",
+        "description": ".اختر كيفية إدراج النص. مباشر: يحاكي الكتابة عبر إدخال النظام. بلا: يتخطى اللصق، ويحدث السجل/الحافظة فقط",
+        "options": {
+          "clipboard": "الحافظة ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "الحافظة (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "الحافظة (Shift+Insert)",
+          "direct": "مباشر",
+          "none": "بلا",
+          "externalScript": "نص برمجي خارجي"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "أداة الكتابة",
+        "description": ".اختر أداة الكتابة في Linux لاستخدامها مع طريقة اللصق المباشر. سيكتشف \"تلقائي\" تلقائياً أفضل أداة متاحة لنظامك ويستخدمها",
+        "options": {
+          "auto": "تلقائي (موصى به)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "التعامل مع الحافظة",
+        "description": ".'عدم تعديل الحافظة' يحافظ على محتويات حافظتك الحالية بعد التفريغ. 'نسخ إلى الحافظة' يترك نتيجة التفريغ في حافظتك بعد اللصق",
+        "options": {
+          "dontModify": "عدم تعديل الحافظة",
+          "copyToClipboard": "نسخ إلى الحافظة"
+        }
+      },
+      "autoSubmit": {
+        "title": "إرسال تلقائي",
+        "description": "إرسال مجموعة المفاتيح المحددة تلقائياً بعد إدراج النص. Cmd+Enter ينطبق على macOS، بينما يستخدم Windows/Linux مفتاح Super+Enter.",
+        "options": {
+          "off": "إيقاف",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "كلمات مخصصة",
+        "description": "ساعد النماذج المدعومة على التعرّف على الأسماء والمصطلحات المتخصصة. يقتصر التصحيح التقريبي حاليًا على الكلمات التي تستخدم الأحرف A–Z والأرقام.",
+        "placeholder": "أضف كلمة",
+        "add": "إضافة",
+        "remove": "إزالة {{word}}",
+        "duplicate": "\"{{word}}\" موجود بالفعل"
+      }
+    },
+    "debug": {
+      "title": "تصحيح الأخطاء",
+      "logDirectory": {
+        "title": "مجلد السجلات",
+        "description": "الموقع الذي يتم فيه تخزين ملفات السجل"
+      },
+      "logLevel": {
+        "title": "مستوى السجل",
+        "description": "ضبط درجة تفصيل السجلات"
+      },
+      "liveLogs": {
+        "title": "السجلات المباشرة",
+        "description": "اعرض سجلات التطبيق في الوقت الفعلي لتشخيص المشكلات دون فتح ملف السجل. تُعرض فقط السجلات الصادرة أثناء فتح هذه اللوحة، وتراعي إعداد «مستوى السجل» أعلاه.",
+        "live": "مباشر",
+        "paused": "متوقف مؤقتًا",
+        "pause": "إيقاف مؤقت",
+        "resume": "استئناف",
+        "copied": "تم النسخ",
+        "lineCount": "{{count}} سطر",
+        "empty": "بانتظار السجلات… ستظهر الإدخالات هنا فور إصدار التطبيق لها."
+      },
+      "whatsNewPreview": {
+        "title": "معاينة الجديد",
+        "description": "افتح أحدث ملاحظات إصدار مضمنة دون وضع علامة عليها كمقروءة",
+        "button": "معاينة"
+      },
+      "soundTheme": {
+        "label": "سمة الصوت",
+        "description": "اختر سمة صوت لتنبيهات بدء وتوقف التسجيل"
+      },
+      "muteWhileRecording": {
+        "label": "كتم الصوت أثناء التسجيل",
+        "description": "كتم صوت النظام أثناء التسجيل"
+      },
+      "appendTrailingSpace": {
+        "label": "إضافة مسافة تابعة",
+        "description": "إضافة مسافة بعد التفريغ الملصق"
+      },
+      "keyboardImplementation": {
+        "title": "تنفيذ لوحة المفاتيح",
+        "description": ".اختر الواجهة الخلفية لاختصارات لوحة المفاتيح",
+        "bindingsReset": "كانت اختصارات لوحة المفاتيح غير متوافقة وتمت إعادة تعيينها إلى القيم الافتراضية"
+      },
+      "pasteDelay": {
+        "title": "تأخير اللصق (قبل)",
+        "description": "التأخير (بالمللي ثانية) بعد نسخ النص وقبل إرسال ضغطة مفتاح اللصق. قم بزيادته إذا لم يتم لصق أي شيء."
+      },
+      "pasteDelayAfter": {
+        "title": "تأخير اللصق (بعد)",
+        "description": "التأخير (بالمللي ثانية) بعد ضغطة مفتاح اللصق وقبل استعادة محتوى الحافظة السابق. قم بزيادته إذا تم لصق محتوى الحافظة القديم بدلاً من النص المُفرَّغ."
+      },
+      "reliablePaste": {
+        "title": "لصق موثوق (Beta)",
+        "description": "استعادة الحافظة فقط بعد أن يقرأ التطبيق المستهدف النص المُفرَّغ فعلياً، بدلاً من الاعتماد على تأخير ثابت. يهدف إلى إصلاح لصق محتوى الحافظة القديم عند وجود حمل على النظام. يتطلب طريقة لصق تعتمد على الحافظة؛ على macOS وWindows فقط."
+      },
+      "recordingBuffer": {
+        "title": "مخزن التسجيل الإضافي",
+        "description": "وقت إضافي (بالمللي ثانية) للاستمرار في التسجيل بعد تحرير المفتاح، لالتقاط الصوت المتبقي. 0 = لا مخزن إضافي."
+      },
+      "keyboardDiagnostic": {
+        "title": "تشخيص لوحة المفاتيح",
+        "description": "يتحقق مما إذا كانت أحداث لوحة المفاتيح تصل إلى Tellwright. يُسجَّل عدد الأحداث فقط — ولا تُسجَّل أبدًا المفاتيح التي تضغط عليها.",
+        "run": "تشغيل تشخيص لمدة 10 ثوانٍ",
+        "running": "جارٍ الاستماع… اضغط اختصارك عدة مرات (مثل Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "مُفعَّل",
+        "disabled": "مُعطَّل",
+        "holder": "يحتجزه {{name}} (pid {{pid}})",
+        "holderUnknown": "لا يوجد محتجِز ظاهر",
+        "keyDown": "ضغط مفتاح",
+        "keyUp": "تحرير مفتاح",
+        "flagsChanged": "مفاتيح التعديل",
+        "mouse": "الماوس",
+        "verdictBlocked": "يحجب Secure Input أحداث المفاتيح — لا يمكن للاختصارات التي تتضمن مفتاحًا عاديًا أن تعمل حتى تُحلّ المشكلة.",
+        "verdictSuspicious": "وصلت أحداث مفاتيح التعديل لكن لم يصل أي حدث مفتاح — هناك شيء يمنع المفاتيح رغم أن Secure Input يظهر معطلاً. يُرجى الإبلاغ عن ذلك على GitHub.",
+        "verdictOk": "أحداث المفاتيح تصل إلى Tellwright بشكل طبيعي.",
+        "verdictNoEvents": "لم يُسجَّل أي حدث — هل ضغطت أي مفاتيح أثناء الاختبار؟",
+        "failed": "فشل التشخيص: {{error}}"
+      }
+    },
+    "about": {
+      "title": "حول",
+      "version": {
+        "title": "الإصدار",
+        "description": "الإصدار الحالي من Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "إظهار الجديد",
+        "description": "إظهار ملاحظات الإصدار بعد تحديثات Tellwright"
+      },
+      "appDataDirectory": {
+        "title": "مجلد بيانات التطبيق",
+        "description": "الموقع الذي يخزن فيه Tellwright بياناته"
+      },
+      "sourceCode": {
+        "title": "كود المصدر",
+        "description": "عرض كود المصدر والمساهمة",
+        "button": "عرض على GitHub"
+      },
+      "supportDevelopment": {
+        "title": "دعم التطوير",
+        "description": "ساعدنا في مواصلة بناء Tellwright",
+        "button": "تبرع"
+      },
+      "acknowledgments": {
+        "title": "شكر وتقدير",
+        "ggml": {
+          "title": "ggml",
+          "description": "استنتاج عالي الأداء لنموذج التعرف التلقائي على الكلام Tellwright من OpenAI",
+          "details": ".يستخدم Tellwright برنامج ggml لمعالجة سريعة ومحلية لتحويل الكلام إلى نص. شكراً للعمل الرائع الذي قام به Georgi Gerganov والمساهمون"
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "الجديد في Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "موضع التشغيل",
+    "resetSetting": "إعادة تعيين {{setting}} إلى القيمة الافتراضية",
+    "loading": "جاري التحميل...",
+    "delete": "حذف",
+    "close": "إغلاق",
+    "open": "فتح",
+    "copy": "نسخ",
+    "clear": "مسح",
+    "noOptionsFound": "لم يتم العثور على خيارات"
+  },
+  "errors": {
+    "loadDirectory": "خطأ في تحميل المجلد: {{error}}",
+    "micPermissionDeniedTitle": "تم رفض الوصول إلى الميكروفون",
+    "micPermissionDenied": {
+      "generic": "تم رفض الوصول إلى الميكروفون من قبل نظام التشغيل. يرجى منح إذن الميكروفون في إعدادات النظام.",
+      "windows": "قم بتمكين الوصول إلى الميكروفون في الإعدادات ← الخصوصية والأمان ← الميكروفون (بما في ذلك وصول تطبيقات سطح المكتب).",
+      "macos": "امنح الوصول إلى الميكروفون في إعدادات النظام ← الخصوصية والأمان ← الميكروفون.",
+      "linux": "امنح الوصول إلى الميكروفون في إعدادات الصوت أو الخصوصية في نظامك."
+    },
+    "noInputDeviceTitle": "لم يتم العثور على ميكروفون",
+    "noInputDevice": "لم يتم اكتشاف أي جهاز إدخال صوتي. يرجى توصيل ميكروفون أو سماعة رأس والمحاولة مرة أخرى.",
+    "microphoneSilentTitle": "الميكروفون صامت",
+    "microphoneSilent": "لم يرسل الميكروفون سوى الصمت. تأكد من أنه غير مكتوم، أو اختر ميكروفونًا آخر من الإعدادات.",
+    "recordingFailedTitle": "فشل في بدء التسجيل",
+    "modelLoadFailed": "تعذر على Tellwright تحميل هذا النموذج. حاول مرة أخرى أو اختر نموذجًا آخر.",
+    "modelLoadFailedTitle": "فشل في تحميل النموذج",
+    "pasteFailedTitle": "فشل لصق النص",
+    "pasteFailed": "تعذر لصق النص في التطبيق النشط.",
+    "pasteBlockedElevatedTitle": "تعذر اللصق في تطبيقات المسؤول",
+    "pasteBlockedElevated": "التطبيق النشط يعمل بصلاحيات المسؤول، لذا لا يستطيع Tellwright اللصق فيه. يمكنك نسخ النص من السجل.",
+    "postProcessFailedTitle": "لُصق بدون معالجة لاحقة",
+    "postProcessFailed": "لم تكتمل المعالجة اللاحقة، لذا لُصق النص المنسوخ كما هو.",
+    "filePostProcessFailedTitle": "نُسخ بدون معالجة لاحقة",
+    "filePostProcessFailed": "لم تكتمل المعالجة اللاحقة، لذا حُفظ النص المنسوخ كما هو.",
+    "fileTranscriptionFailedTitle": "فشل التفريغ النصي للملف",
+    "transcriptionFailedTitle": "فشل التفريغ النصي"
+  },
+  "notices": {
+    "errorOne": "{{n}} خطأ",
+    "errorMany": "{{n}} أخطاء",
+    "warningOne": "{{n}} تحذير",
+    "warningMany": "{{n}} تحذيرات",
+    "errorsAndWarnings": "{{errors}}، {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "لغة التطبيق",
+    "description": "تغيير لغة واجهة Tellwright"
+  },
+  "theme": {
+    "title": "سمة التطبيق",
+    "description": "اختر ما إذا كان Tellwright يتبع مظهر النظام أو يبقى فاتحًا أو داكنًا",
+    "options": {
+      "system": "النظام",
+      "light": "فاتح",
+      "dark": "داكن"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "قد يحظر {{name}} اختصارًا واحدًا",
+    "blockedWithCulprit_other": "قد يحظر {{name}} {{count}} اختصارات",
+    "blockedNoCulprit_one": "يحظر macOS مؤقتًا اختصارًا واحدًا",
+    "blockedNoCulprit_other": "يحظر macOS مؤقتًا {{count}} اختصارات",
+    "recorderBlockedWithCulprit": "قد يمنع {{name}} تغيير الاختصارات",
+    "recorderBlockedNoCulprit": "يمنع macOS مؤقتًا تغيير الاختصارات",
+    "learnMore": "كيفية الإصلاح",
+    "dismiss": "تجاهل"
+  }
+}

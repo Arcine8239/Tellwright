@@ -1,0 +1,1216 @@
+/*
+ * Dashboard blocks, "Tellwright": yellow, ink and paper. Every block's look lives in this one file.
+ * Colour comes only from the design tokens (design/tokens.css); the few movements CSS can't start are in motion.tsx.
+ *
+ *   .wb--app   on the dashboard: a roomy card of paper. No outline, no shadow, no card inside it.
+ *   .wb--hud   pinned: a small near-solid sheet over any app, read at a glance.
+ *
+ * The rules of the skin: the figure that is the point is large and in the serif. Yellow is the highlighter: a fill
+ * with ink on it, and always with an ink edge or an ink word beside it, because yellow alone is too pale to read on
+ * paper. Ink is the pen: words, ticks, lines. A status is always words.
+ */
+
+/* Tailwind's own layer order, said here too: if this file ever loads before App.css, its layer would otherwise
+   come first and the reset would strip every block's padding and borders. */
+@layer theme, base, components, utilities;
+
+/* In the components layer, like the design primitives, so Tailwind utilities can still override a block (CR8). */
+@layer components {
+.wb, .wb *, .wb *::before, .wb *::after { box-sizing: border-box; }
+
+.wb {
+  --wb-card: var(--w-sunken);
+  /* What lies on the card: a control, a kanban card, the picked tab. */
+  --wb-raised: var(--w-pill);
+  --wb-ink: var(--w-ink);
+  --wb-ink-soft: var(--w-ink-soft);
+  --wb-ink-faint: var(--w-ink-faint);
+  --wb-edge: color-mix(in oklab, var(--w-ink) 9%, transparent);
+  --wb-edge-strong: var(--w-edge-strong);
+  --wb-track: color-mix(in oklab, var(--w-ink) 9%, transparent);
+  /* The pen: focus rings, carets, ticks. The main button has its own colours: ink by day, yellow by night. */
+  --wb-action: var(--w-ink);
+  --wb-main: var(--w-action);
+  --wb-main-hover: var(--w-action-hover);
+  --wb-on-main: var(--w-on-action);
+  --wb-danger-ink: var(--w-danger-ink);
+
+  /* The highlighter, and what is written on it. */
+  --wb-hue: var(--w-yellow);
+  --wb-on-hue: var(--w-on-yellow);
+
+  /* Data series, in order: ink, yellow, then the tiles' own colours, in the step that reads on paper. */
+  --wb-s1: var(--w-ink);
+  --wb-s2: var(--w-yellow);
+  --wb-s3: var(--w-meetings-ink);
+  /* Orange, leaned to yellow: its own ink step looks like the red of an error. */
+  --wb-s4: color-mix(in oklab, var(--w-dictation-ink) 80%, var(--w-yellow-deep));
+  --wb-s5: var(--w-teal-ink);
+  --wb-s6: var(--w-settings-ink);
+
+  --wb-pad-y: 24px;
+  --wb-pad: 26px;
+  --wb-gap: var(--w-space-4);
+  --wb-num-xl: var(--w-text-stat);
+  --wb-num-l: var(--w-text-display);
+  --wb-num-m: var(--w-text-display-s);
+  --wb-heading: var(--w-text-title-l);
+  --wb-base: var(--w-dur-base) var(--w-ease-settle);
+  --wb-move: var(--w-dur-spring) var(--w-spring);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-gap);
+  min-width: 0;
+  color: var(--wb-ink);
+  font-family: var(--w-font-ui);
+  font-size: var(--w-text-body);
+  line-height: var(--w-leading-body);
+  letter-spacing: var(--w-tracking-body);
+  text-align: start;
+  caret-color: var(--wb-action);
+  accent-color: var(--wb-action);
+}
+
+.wb--app {
+  padding: var(--wb-pad-y) var(--wb-pad);
+  background: var(--wb-card);
+  border-radius: var(--w-radius-lg);
+}
+
+.wb--hud {
+  --wb-card: transparent;
+  --wb-pad-y: 14px;
+  --wb-pad: 18px;
+  --wb-gap: var(--w-space-2);
+  --wb-num-xl: var(--w-text-hero);
+  --wb-num-l: var(--w-text-display-s);
+  --wb-num-m: var(--w-text-title-m);
+  --wb-heading: var(--w-text-title-s);
+  padding: var(--wb-pad-y) var(--wb-pad);
+  min-width: 200px;
+  max-width: 320px;
+  font-size: var(--w-text-meta);
+  /* A see-through window blurs nothing behind it, so the sheet is all but solid, with a bright top edge. */
+  background: var(--w-glass-strong);
+  border: 1px solid var(--w-glass-rim);
+  border-radius: var(--w-radius-lg);
+  box-shadow: inset 0 1px 0 var(--w-glass-highlight), var(--w-shadow-glass);
+}
+
+/* The body takes the height a stretched card has left, so bars and charts can sit on its floor. */
+.wb-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--wb-gap); min-width: 0; container: wb / inline-size; }
+.wb-body > * { min-width: 0; }
+.wb-foot { margin-top: auto; }
+
+/* ---------- Colour ---------- */
+/* An accent the agent gave tints the whole card, so blocks that belong together look it. The marks stay ink and yellow. */
+.wb-accent-foam { --wb-tint: var(--w-teal); }
+.wb-accent-aqua { --wb-tint: var(--w-aqua); }
+.wb-accent-cobalt { --wb-tint: var(--w-meetings); }
+.wb-accent-lilac { --wb-tint: var(--w-lilac); }
+.wb-accent-amber { --wb-tint: var(--w-yellow); }
+/* "Coral" is the old name of danger, so here it is pink: red is for errors only. */
+.wb-accent-coral { --wb-tint: var(--w-pink); }
+.wb--app[class*="wb-accent-"]:not(.wb-accent-neutral) {
+  --wb-card: color-mix(in oklab, var(--wb-tint) 13%, var(--w-sunken));
+  /* The tint takes some light, so what must read on it gives some back. */
+  --wb-edge-strong: color-mix(in oklab, var(--w-ink) 50%, var(--w-sunken));
+  --wb-ink-soft: color-mix(in oklab, var(--w-ink-soft) 80%, var(--w-ink));
+}
+
+/* Tones: a shape and words. Only danger also takes colour. */
+.wb-mark { flex: none; }
+.wb-toned { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+.wb .wb-tone-danger { color: var(--wb-danger-ink); }
+.wb .wb-rich .wb-tone-danger { color: inherit; }
+.wb .wb-rich .wb-tone-danger .wb-mark { color: var(--wb-danger-ink); }
+.wb .w-tile { font-size: var(--w-text-body); font-weight: var(--w-weight-semibold); line-height: 1; }
+.wb--hud .w-tile { width: 26px; height: 26px; }
+
+/* ---------- Browser surfaces ---------- */
+.wb ::selection { background: var(--w-selection); }
+/* Focus is an outline, never a box-shadow: state shadows can't hide it and High Contrast keeps it (CR8). */
+.wb :focus-visible {
+  outline: 2px solid var(--wb-action);
+  outline-offset: 2px;
+}
+.wb a { border-radius: var(--w-radius-xs); }
+.wb a, .wb .wb-link {
+  color: var(--wb-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--wb-edge-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color var(--wb-base);
+}
+.wb a:hover { text-decoration-color: currentColor; }
+.wb ::-webkit-scrollbar { width: 10px; height: 10px; }
+.wb ::-webkit-scrollbar-thumb { background: var(--wb-edge-strong); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+
+/* ---------- Type ---------- */
+/* Zero weight, so any rule below can give a margin back. */
+:where(.wb) :where(p, h2, h3, h4, ul, ol, dl, dd, figure, blockquote, pre) { margin: 0; }
+:where(.wb) :where(ul, ol) { padding: 0; list-style: none; }
+.wb p, .wb li, .wb dd { overflow-wrap: break-word; }
+/* A word never breaks unless it is wider than its place, so its length is what a row, a grid or a figure would grow
+   to. None of them may: a row takes its list's width, words and figures their card's. No weight, as above. */
+:where(.wb) :where(ul, ol, dl) > :where(li, div) { min-width: 0; }
+:where(.wb) :where(p, h2, h3, h4, dt, dd, .wb-stat-value) { min-width: 0; max-width: 100%; }
+.wb-head { display: flex; flex-direction: column; gap: 4px; }
+/* A block of words or things has a heading in the serif... */
+.wb-title { font-family: var(--w-font-display); font-size: var(--wb-heading); font-weight: var(--w-weight-medium); line-height: 1.2; letter-spacing: -0.02em; color: var(--wb-ink); text-wrap: balance; overflow-wrap: break-word; }
+/* ...and where a figure is the point, the words above it are quiet. */
+.wb.is-figure .wb-title, .wb-stat-label, .wb-timer-label {
+  font-family: var(--w-font-ui);
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  line-height: var(--w-leading-snug);
+  letter-spacing: var(--w-tracking-body);
+  color: var(--wb-ink-soft);
+  overflow-wrap: break-word;
+}
+.wb.is-figure { --wb-gap: var(--w-space-2); }
+.wb-subtitle, .wb-meta, .wb-more { color: var(--wb-ink-soft); font-size: var(--w-text-meta); font-weight: var(--w-weight-regular); }
+.wb--hud .wb-meta, .wb--hud .wb-more { font-size: var(--w-text-small); }
+.wb-label { color: var(--wb-ink-soft); font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); }
+.wb-strong { font-weight: var(--w-weight-semibold); }
+.wb-lead { font-family: var(--w-font-display); font-size: var(--wb-heading); font-weight: var(--w-weight-medium); line-height: 1.2; letter-spacing: -0.02em; }
+.wb-num { font-variant-numeric: proportional-nums; }
+/* A clock that ticks, a column and a log keep their digits in place. */
+.wb-num[role="timer"], .wb-countdown-units .wb-num, .wb-clock .wb-num, .wb-table .is-end, .wb-log { font-variant-numeric: tabular-nums; }
+.wb-clamp-1, .wb-clamp-2, .wb-clamp-3, .wb-clamp-4, .wb-clamp-6 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.wb-clamp-1 { -webkit-line-clamp: 1; }
+.wb-clamp-2 { -webkit-line-clamp: 2; }
+.wb-clamp-3 { -webkit-line-clamp: 3; }
+.wb-clamp-4 { -webkit-line-clamp: 4; }
+.wb-clamp-6 { -webkit-line-clamp: 6; }
+.wb-icon { flex: none; }
+
+/* The numerals: three steps, picked by the value's length (logic.ts numSize). */
+.wb-stat-value, .wb-bigtime {
+  font-family: var(--w-font-display);
+  font-size: var(--wb-num-xl);
+  font-weight: var(--w-title-weight);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--wb-ink);
+  overflow-wrap: break-word;
+}
+.wb-stat-value.is-l { font-size: var(--wb-num-l); }
+.wb-stat-value.is-m { font-size: var(--wb-num-m); letter-spacing: -0.02em; line-height: 1.2; }
+.wb-unit { font-size: max(var(--w-text-small), 0.5em); letter-spacing: -0.01em; color: var(--wb-ink-soft); }
+/* A number never breaks: it steps down to the width it has. --wb-len is its length in characters. */
+.wb-fit { container-type: inline-size; min-width: 0; }
+.wb-fit > .wb-stat-value { font-size: max(var(--w-text-lead), min(var(--wb-size), calc(100cqi / (var(--wb-len) * 0.56)))); }
+.wb-fit > .is-xl { --wb-size: var(--wb-num-xl); }
+.wb-fit > .is-l { --wb-size: var(--wb-num-l); }
+.wb-fit > .is-m { --wb-size: var(--wb-num-m); }
+
+/* A number on its way to the next (motion.tsx Roll): the plain text for a reader, the digits for the eye. */
+.wb-roll { display: inline-grid; white-space: pre; }
+.wb-roll-text, .wb-roll-cells { grid-area: 1 / 1; }
+.wb-roll-text { opacity: 0; }
+.wb-roll-cells { display: inline-flex; user-select: none; pointer-events: none; }
+.wb-roll-cells > span { position: relative; }
+.wb-roll-cells b { display: inline-block; font-weight: inherit; }
+.wb-roll-cells i { position: absolute; inset: 0; font-style: normal; text-align: center; opacity: 0; }
+.wb-roll { --wb-from: -0.55em; }
+.wb-roll[data-up] { --wb-from: 0.55em; }
+.wb-roll .is-new b { animation: wb-roll-in calc(var(--w-dur-spring) * 0.8) var(--w-spring) both; }
+.wb-roll .is-new i { animation: wb-roll-out var(--w-dur-base) var(--w-ease-exit) both; }
+@keyframes wb-roll-in { from { opacity: 0; transform: translateY(var(--wb-from)); } }
+@keyframes wb-roll-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(var(--wb-from) * -1)); } }
+
+/* Rows: the one list form. Hairlines between, none at the ends. */
+.wb-rowset { position: relative; }
+.wb-rows { display: grid; }
+.wb-rows > * { padding: 13px 0; }
+.wb-rows > * + * { border-top: 1px solid var(--wb-edge); }
+.wb-rows > :first-child { padding-top: 2px; }
+.wb-rows > :last-child { padding-bottom: 2px; }
+.wb--hud .wb-rows > * { padding-block: 7px; }
+
+/* ---------- The bar: how much ---------- */
+.wb-bar { position: relative; display: block; width: 100%; height: 10px; overflow: hidden; border-radius: var(--w-radius-pebble); background: var(--wb-track); }
+.wb-bar.is-thin, .wb--hud .wb-bar { height: 6px; }
+/* A highlighter stroke that ends in a pen mark: yellow is the amount, ink says exactly where it stops. The fill is as
+   long as the bar and slides in from the left, so filling moves nothing but itself. */
+.wb-bar > i { position: relative; display: block; width: 100%; height: 100%; background: var(--wb-hue); transform: translateX(calc(var(--wb-at) - 100%)); transition: transform var(--w-dur-spring) var(--w-ease-settle); }
+.wb-bar > i::after { content: ""; position: absolute; inset-block: 0; right: 0; width: 4px; background: var(--wb-ink); }
+/* Nothing yet, or all of it: there is no place to mark, and the rounded end would cut the mark. */
+.wb-bar:is(.is-empty, .is-full) > i::after { display: none; }
+/* A clock that runs: from one second to the next without a step. */
+.wb-bar.is-live > i { transition: transform 1s linear; }
+
+/* What a card has left under its number. A low card has a bar on its floor; one stretched tall by its neighbours has
+   room for the same amount as a round dial. Both are drawn, and the space itself picks one. */
+.wb-room { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-end; min-height: 10px; }
+.wb--app .wb-room { container: room / size; }
+.wb-dial { position: relative; display: none; width: var(--wb-dial); height: var(--wb-dial); margin: auto; }
+@container room (min-height: 124px) {
+  .wb-room:not(:has(.has-marks)) > :not(.wb-dial) { display: none; }
+  .wb-dial:not(.has-marks) { --wb-dial: min(100cqw, 100cqh - 14px, 230px); display: block; }
+}
+/* With limits it needs room around it for their numbers. */
+@container room (min-height: 158px) {
+  .wb-room:has(.has-marks) > :not(.wb-dial) { display: none; }
+  .wb-dial.has-marks { --wb-dial: min(100cqw - 72px, 100cqh - 54px, 200px); display: block; }
+}
+.wb-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wb-dial-face { fill: var(--wb-track); }
+.wb-dial-wedge { fill: none; stroke: var(--wb-hue); stroke-width: 50; }
+.wb-dial-hand { stroke: var(--wb-ink); stroke-width: 4; stroke-linecap: round; }
+.wb-dial-hub { fill: var(--wb-ink); }
+.wb-dial-notch { stroke: var(--wb-ink); stroke-width: 3; }
+.wb-dial > span { position: absolute; translate: -50% -50%; font-size: var(--w-text-small); line-height: 1; color: var(--wb-ink-soft); white-space: nowrap; }
+
+/* ---------- Markdown ---------- */
+.wb-md { font-size: var(--w-text-lead); line-height: 1.65; max-width: 68ch; overflow-wrap: break-word; }
+.wb--hud .wb-md { font-size: var(--w-text-meta); line-height: 1.5; }
+.wb-md > * + * { margin-top: 0.7em; }
+.wb-md h1, .wb-md h2, .wb-md h3 { font-family: var(--w-font-display); font-size: var(--w-text-title-m); font-weight: var(--w-weight-medium); letter-spacing: -0.015em; margin: 1.2em 0 0.3em; line-height: 1.25; }
+.wb-md h1:first-child, .wb-md h2:first-child, .wb-md h3:first-child { margin-top: 0; }
+.wb-md ul, .wb-md ol { padding-inline-start: 1.3em; }
+.wb-md ul { list-style: disc; }
+.wb-md ol { list-style: decimal; }
+.wb-md li + li { margin-top: 0.25em; }
+.wb-md li::marker { color: var(--wb-ink-soft); }
+.wb-md strong { font-weight: var(--w-weight-semibold); }
+.wb-md code { padding: 2px 6px; font-family: var(--w-font-mono); font-size: max(var(--w-text-small), 0.9em); background: var(--wb-track); border-radius: var(--w-radius-xs); }
+.wb-md blockquote { padding-inline-start: 16px; color: var(--wb-ink-soft); border-inline-start: 5px solid var(--wb-hue); }
+.wb-md hr { border: 0; border-top: 1px solid var(--wb-edge); }
+
+/* ---------- Controls ---------- */
+.wb-btn, .wb a.wb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: start;
+  min-height: 38px;
+  padding: 0 17px;
+  font: inherit;
+  font-size: var(--w-text-meta);
+  font-weight: var(--w-weight-semibold);
+  text-decoration: none;
+  color: var(--wb-ink);
+  background: var(--wb-raised);
+  border: 1px solid transparent;
+  border-radius: var(--w-radius-pebble);
+  box-shadow: var(--w-shadow-2);
+  cursor: pointer;
+  transition: background-color var(--wb-base), scale var(--wb-move), translate var(--wb-move);
+}
+.wb-btn:hover { translate: 0 -1px; scale: 1.02; }
+.wb-btn:active { translate: 0 0; scale: 0.96; }
+.wb-btn--primary { min-height: 44px; padding: 0 22px; font-size: var(--w-text-body); color: var(--wb-on-main); background: var(--wb-main); box-shadow: none; }
+.wb-btn--primary:hover { background: var(--wb-main-hover); }
+.wb-btn[aria-disabled="true"] { cursor: progress; opacity: 0.8; }
+.wb-iconbtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--wb-ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color var(--wb-base), color var(--wb-base), scale var(--wb-move);
+}
+.wb-iconbtn:hover:not(:disabled) { color: var(--wb-ink); background: var(--wb-track); }
+.wb-iconbtn:active:not(:disabled) { scale: 0.9; }
+.wb-iconbtn:disabled { color: var(--wb-edge-strong); cursor: default; }
+.wb-controls { display: flex; flex: none; gap: 8px; }
+.wb-controls .wb-iconbtn { width: 44px; height: 44px; color: var(--wb-ink); background: var(--wb-raised); box-shadow: var(--w-shadow-2); }
+.wb-controls .wb-iconbtn:hover { background: var(--wb-raised); scale: 1.06; }
+.wb-controls .wb-iconbtn:active:not(:disabled) { scale: 0.92; }
+/* A clock that stands still offers its start in ink; once it runs, the pause steps back. */
+.wb-controls .wb-iconbtn[aria-pressed="false"] { color: var(--wb-on-main); background: var(--wb-main); box-shadow: none; }
+.wb-controls .wb-iconbtn[aria-pressed="false"]:hover { color: var(--wb-on-main); background: var(--wb-main-hover); }
+.wb--hud .wb-controls .wb-iconbtn { width: 34px; height: 34px; }
+/* The sheet is as light as a control, so there a control is a shade of ink instead. */
+.wb--hud .wb-controls .wb-iconbtn:not([aria-pressed="false"]), .wb--hud .wb-btn:not(.wb-btn--primary), .wb.wb--hud a.wb-btn { background: var(--wb-track); box-shadow: none; }
+
+.wb-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 3px 13px; font-size: var(--w-text-meta); font-weight: var(--w-weight-medium); color: var(--wb-ink); background: var(--wb-raised); border: 1px solid transparent; border-radius: var(--w-radius-pebble); }
+.wb-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb--hud .wb-pill { min-height: 26px; padding-inline: 10px; font-size: var(--w-text-small); background: var(--wb-track); }
+.wb-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- States ---------- */
+.wb-state { align-items: flex-start; gap: 6px; }
+.wb-state-icon { color: var(--wb-ink-soft); }
+.wb-state-title { font-weight: var(--w-weight-semibold); }
+.wb-state-hint, .wb-state-details { color: var(--wb-ink-soft); font-size: var(--w-text-meta); max-width: 52ch; }
+.wb-state-details summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wb-state-details ul { margin-top: 8px; font-family: var(--w-font-mono); font-size: var(--w-text-small); }
+.wb-empty, .wb-loading, .wb-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; color: var(--wb-ink-soft); }
+.wb-empty { font-family: var(--w-font-display); font-size: var(--w-text-title-m); line-height: 1.3; letter-spacing: -0.01em; }
+.wb--hud .wb-empty { font-size: var(--w-text-lead); }
+.wb-loading .w-line { margin-top: auto; }
+.wb-error > p { display: flex; align-items: flex-start; gap: 9px; color: var(--wb-ink); }
+.wb-error > p > svg { flex: none; margin-top: 3px; }
+
+/* ---------- Text ---------- */
+.wb-type-heading.wb--app { background: transparent; padding: 34px 4px 4px; }
+.wb-heading-text { font-family: var(--w-font-display); font-size: var(--w-text-hero); font-weight: var(--w-title-weight); letter-spacing: var(--w-title-tracking); line-height: var(--w-leading-tight); text-wrap: balance; overflow-wrap: break-word; }
+.wb--hud .wb-heading-text { font-size: var(--w-text-title-m); }
+.wb-heading-caption { margin-top: 8px; color: var(--wb-ink-soft); font-size: var(--w-text-lede); max-width: 50ch; }
+
+/* A note is a sheet of coloured paper: the whole card takes its colour, and its first words lead in the serif.
+   Yellow is full strength, like the real thing. */
+.wb:has(.wb-note) { --wb-n: var(--w-yellow); }
+.wb:has(.wb-note-pink) { --wb-n: var(--w-pink); }
+.wb:has(.wb-note-green) { --wb-n: var(--w-teal); }
+.wb:has(.wb-note-blue) { --wb-n: var(--w-meetings-2); }
+.wb:has(.wb-note-purple) { --wb-n: var(--w-lilac); }
+.wb:has(.wb-note-grey) { --wb-n: var(--w-settings-2); }
+.wb--app:has(.wb-note) { background: color-mix(in oklab, var(--wb-n) 24%, var(--w-surface)); }
+.wb--app:has(.wb-note-yellow) { --wb-ink: var(--w-on-yellow); --wb-ink-soft: var(--w-on-yellow); --wb-action: var(--w-on-yellow); background: var(--w-yellow); }
+.wb-note .wb-md > p:first-child { font-family: var(--w-font-display); font-size: 22px; line-height: 1.4; letter-spacing: -0.01em; }
+/* A few words on a note are written large. */
+.wb--app .wb-note.is-short .wb-md > p:first-child { font-size: var(--w-text-display-s); line-height: 1.32; letter-spacing: -0.02em; }
+.wb--hud .wb-note { padding-inline-start: 13px; border-inline-start: 4px solid var(--wb-n); border-radius: 2px; }
+.wb--hud .wb-note .wb-md > p:first-child { font-size: var(--w-text-lead); }
+
+.wb-quote { flex: 1 1 auto; display: flex; flex-direction: column; gap: 18px; }
+.wb-quote blockquote { font-family: var(--w-font-display); font-size: var(--w-text-display-s); font-weight: var(--w-title-weight); line-height: 1.28; letter-spacing: -0.02em; max-width: 34ch; text-wrap: pretty; overflow-wrap: break-word; }
+.wb--hud .wb-quote blockquote { font-size: var(--w-text-title-s); }
+.wb-quote blockquote::before { content: "“"; color: var(--wb-ink-faint); }
+.wb-quote blockquote::after { content: "”"; color: var(--wb-ink-faint); }
+.wb--app .wb-quote blockquote { text-indent: -0.42em; padding-inline-start: 0.42em; }
+.wb-quote figcaption { margin-top: auto; color: var(--wb-ink-soft); }
+.wb-quote cite { font-style: normal; }
+
+.wb-callout { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.wb-callout-icon { display: grid; place-items: center; width: 40px; height: 40px; color: var(--wb-on-hue); background: var(--wb-hue); border-radius: 50%; }
+.wb-callout .wb-md { font-size: var(--w-text-lede); line-height: 1.55; align-self: center; }
+.wb--hud .wb-callout { gap: 12px; }
+.wb--hud .wb-callout-icon { width: 30px; height: 30px; }
+.wb--hud .wb-callout .wb-md { font-size: var(--w-text-meta); }
+.wb-callout-danger .wb-callout-icon { background: var(--wb-raised); }
+.wb-callout-danger .wb-callout-icon, .wb:has(.wb-callout-danger) .wb-title { color: var(--wb-danger-ink); }
+
+/* Code and logs lie straight on the card: no box in the box. */
+.wb-code { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+.wb-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; color: var(--wb-ink-soft); font-size: var(--w-text-meta); overflow-wrap: break-word; }
+.wb-code-bar > .wb-iconbtn { margin-inline: auto -8px; }
+.wb-code pre { overflow: auto; font-family: var(--w-font-mono); font-size: var(--w-text-meta); line-height: 1.7; letter-spacing: 0; tab-size: 2; }
+.wb-code pre.wb-clamp-6 { overflow: hidden; padding-inline-end: 36px; font-size: var(--w-text-small); }
+.wb-code > .wb-iconbtn { position: absolute; top: -6px; right: -8px; }
+
+.wb-type-divider.wb--app { padding: 20px 4px 0; background: transparent; }
+.wb-divider { display: flex; align-items: center; gap: 18px; font-family: var(--w-font-display); font-size: var(--wb-heading); font-weight: var(--w-weight-medium); letter-spacing: -0.02em; }
+.wb-divider::after { content: ""; flex: 1; height: 1px; background: var(--w-edge); }
+
+/* ---------- Lists ---------- */
+.wb-list { display: grid; gap: 11px; font-size: var(--w-text-lead); }
+.wb--hud .wb-list { gap: 6px; font-size: var(--w-text-meta); }
+.wb-list li { position: relative; padding-inline-start: 22px; }
+ul.wb-list li::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; background: var(--wb-ink); }
+ol.wb-list { counter-reset: wb; }
+ol.wb-list li { counter-increment: wb; padding-inline-start: 34px; }
+ol.wb-list li::before { content: counter(wb); position: absolute; inset-inline-start: 0; top: -0.08em; font-family: var(--w-font-display); font-size: 1.25em; line-height: 1.3; color: var(--wb-ink); }
+
+.wb-checklist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.wb-tally { display: grid; gap: 8px; }
+.wb-tally > p { transform-origin: 0 50%; }
+.wb-checklist li, .wb-reminders li { display: flex; align-items: center; gap: 12px; }
+.wb-checklist li + li, .wb-reminders li + li { border-top: 1px solid var(--wb-edge); }
+.wb-checklist label, .wb-reminders label { position: relative; display: flex; align-items: flex-start; gap: 13px; flex: 1; min-width: 0; padding: 12px 0; cursor: pointer; }
+.wb--hud .wb-checklist label, .wb--hud .wb-reminders label { padding: 7px 0; }
+.wb-checklist label:has(:disabled), .wb-reminders label:has(:disabled) { cursor: default; }
+.wb-checklist label input, .wb-reminders label input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* The box, and a tick written through it and past its edge; the line through the words follows. */
+.wb-check { position: relative; display: inline-block; flex: none; width: 22px; height: 22px; color: var(--wb-ink); border: 2px solid var(--wb-ink); border-radius: 8px; transition: scale var(--wb-move); }
+.wb label:hover input:not(:disabled) + .wb-check { scale: 1.1; }
+.wb label:active input:not(:disabled) + .wb-check { scale: 0.86; }
+.wb-check > .w-inktick { position: absolute; left: -7px; top: -7px; stroke: var(--wb-ink); }
+/* Ticked before it was first drawn: the ink is already dry. */
+.wb-check.is-dry > .w-inktick { animation: none; }
+input:focus-visible + .wb-check { outline: 2px solid var(--wb-action); outline-offset: 3px; }
+.wb-check-text { min-width: 0; overflow-wrap: break-word; transition: color var(--wb-base); }
+.wb-strike { background: linear-gradient(currentColor, currentColor) 0 55% / 0 1.5px no-repeat; transition: background-size calc(var(--w-dur-base) * 1.5) var(--w-ease-settle); }
+input:checked ~ .wb-check-text { color: var(--wb-ink-soft); }
+input:checked ~ .wb-check-text .wb-strike { background-size: 100% 1.5px; transition-delay: 300ms; }
+.wb-addrow { display: flex; align-items: center; gap: 13px; color: var(--wb-ink-soft); }
+.wb-addrow-mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; background: var(--wb-track); border-radius: 8px; transition: background-color var(--wb-base), color var(--wb-base), rotate var(--wb-move); }
+.wb-addrow:focus-within .wb-addrow-mark { color: var(--wb-on-hue); background: var(--wb-hue); rotate: 90deg; }
+.wb-addrow input { flex: 1 1 0; width: 0; min-width: 0; padding: 9px 12px; margin-inline-start: -12px; font: inherit; color: var(--wb-ink); background: transparent; border: 0; border-radius: var(--w-radius-sm); }
+.wb-addrow input::placeholder { color: var(--wb-ink-soft); }
+
+/* The board: the one block whose things are objects you move, so each is a card of its own. */
+.wb-kanban { display: grid; gap: 18px; overflow-x: auto; flex: 1 1 auto; margin: 0 calc(var(--wb-pad) * -1) -20px; padding: 2px var(--wb-pad) 28px; }
+.wb-kanban-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 120px; }
+.wb-kanban-col ul { display: grid; gap: 10px; }
+.wb-kanban-col h4 { display: flex; align-items: baseline; gap: 8px; font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); color: var(--wb-ink-soft); overflow-wrap: break-word; }
+.wb-kanban-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 14px 14px 14px 16px; background: var(--wb-raised); border: 1px solid transparent; border-radius: 14px; box-shadow: var(--w-shadow-2); }
+.wb-kanban-title { font-weight: var(--w-weight-semibold); overflow-wrap: break-word; }
+.wb-kanban-card > * { grid-column: 1 / -1; }
+.wb-kanban-card > .wb-kanban-title { grid-column: 1; }
+.wb-kanban-move { display: flex; margin: -6px -8px -6px 0; }
+.wb-kanban-move .wb-iconbtn { width: 30px; height: 30px; }
+.wb-kanban-card > .wb-kanban-move { grid-area: 1 / 2; align-self: start; }
+.wb-kanban-card .wb-tags { align-items: center; }
+.wb-kanban-card .wb-pill { min-height: 26px; padding-inline: 10px; font-size: var(--w-text-small); background: var(--wb-track); }
+.wb-kanban-hud { display: grid; gap: 6px; }
+.wb-kanban-hud li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.wb-kanban-hud strong { font-family: var(--w-font-display); font-size: var(--w-text-title-m); font-weight: var(--w-title-weight); line-height: 1.2; }
+
+.wb-kv > div { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; justify-content: space-between; }
+.wb-kv dt { flex: 1 1 100px; min-width: auto; max-width: 100%; color: var(--wb-ink-soft); overflow-wrap: break-word; }
+.wb-kv dd { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 100%; font-weight: var(--w-weight-semibold); overflow-wrap: break-word; }
+.wb-kv dd > span { min-width: 0; }
+.wb-kv dd .wb-iconbtn { margin: -8px -8px -8px 0; }
+
+.wb-rich li, .wb-bookmarks li, .wb-status li, .wb-ranked li { display: flex; align-items: center; gap: 16px; }
+.wb--hud .wb-rich li, .wb--hud .wb-bookmarks li, .wb--hud .wb-status li, .wb--hud .wb-ranked li { gap: 10px; }
+.wb-rich-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.wb-rich-main a:not(.wb-btn) { justify-self: start; max-width: 100%; text-decoration-color: transparent; }
+.wb-rich-main a:not(.wb-btn):hover { text-decoration-color: currentColor; }
+.wb-rich-title, .wb-bookmarks .wb-rich-main a, .wb-ranked .wb-rich-main > :first-child { font-weight: var(--w-weight-semibold); }
+.wb-rich li > .wb-meta { flex: none; max-width: 45%; text-align: end; }
+/* A label and its value: side by side while both fit, the value under the label when they don't. */
+.wb-pair { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+/* Its longest word is the least a label takes, so a word never breaks unless it alone is wider than the card. */
+.wb-pair > .wb-rich-main { flex: 1 1 120px; min-width: auto; max-width: 100%; }
+.wb-pair > .wb-rich-main, .wb-pair > .wb-rich-main :is(p, a) { overflow-wrap: break-word; }
+.wb-pair > :last-child:not(.wb-rich-main) { flex: 0 1 auto; max-width: 100%; }
+
+.wb-rank { flex: none; width: 26px; font-family: var(--w-font-display); font-size: var(--w-text-title-l); line-height: 1; }
+.wb--hud .wb-rank { width: 18px; font-size: var(--w-text-title-s); }
+.wb-ranked .wb-bar { margin-top: 5px; }
+
+/* A thread: one line down the side with a stop for each step. */
+.wb-steps, .wb-timeline, .wb-feed { display: grid; }
+.wb-steps li, .wb-timeline li, .wb-feed li { position: relative; display: grid; column-gap: 16px; align-items: start; padding-bottom: 22px; }
+.wb-steps li:last-child, .wb-timeline li:last-child, .wb-feed li:last-child { padding-bottom: 0; }
+.wb-stop { --wb-stop: 28px; display: grid; place-items: center; width: var(--wb-stop); height: var(--wb-stop); margin-top: calc((1.5em - var(--wb-stop)) / 2); font-size: var(--w-text-body); color: var(--wb-ink-soft); border: 2px solid var(--wb-edge-strong); border-radius: 50%; }
+.wb-stop > * { grid-area: 1 / 1; }
+.wb-stop b { font-size: var(--w-text-small); font-weight: var(--w-weight-semibold); line-height: 1; }
+.wb-stop svg { opacity: 0; scale: 0.4; transition: opacity var(--wb-base), scale var(--wb-move); }
+.is-done > .wb-stop { color: var(--wb-on-hue); background: var(--wb-hue); border-color: var(--wb-ink); }
+.is-done > .wb-stop b { opacity: 0; }
+.is-done > .wb-stop svg { opacity: 1; scale: 1; }
+.is-current > .wb-stop { color: var(--wb-ink); border-color: var(--wb-ink); }
+.wb-steps li:not(:last-child)::before, .wb-timeline li:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 13px; top: 32px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--wb-track); }
+.wb-steps li.is-done::before, .wb-timeline li.is-done::before { background: var(--wb-ink); }
+.wb-steps li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.wb-steps .is-done > div > p:first-child { color: var(--wb-ink-soft); }
+.wb-steps .is-current > div > p:first-child { font-weight: var(--w-weight-semibold); }
+.wb-steps .wb-btn { margin: -8px 0; }
+@container wb (max-width: 380px) {
+  .wb-steps .wb-btn { grid-column: 2; justify-self: start; margin: 12px 0 2px; }
+}
+.wb-steps-hud { display: grid; gap: 7px; }
+
+/* Four quarters on two crossing lines, with each line's name at its end. */
+.wb-matrix { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; }
+.wb-matrix-grid { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.wb-quad { display: grid; align-content: start; gap: 10px; min-height: 132px; padding: 0 22px 22px 0; }
+.wb-quad:nth-child(even) { padding-inline: 22px 0; border-inline-start: 1px solid var(--wb-edge); }
+.wb-quad:nth-child(n + 3) { padding-block: 22px 0; border-top: 1px solid var(--wb-edge); }
+.wb-quad h4 { display: flex; align-items: center; gap: 7px; font-family: var(--w-font-display); font-size: var(--w-text-title-m); font-weight: var(--w-weight-medium); line-height: 1.25; letter-spacing: -0.015em; overflow-wrap: break-word; }
+.wb-quad h4 .wb-meta { margin-inline-start: auto; font-family: var(--w-font-ui); letter-spacing: 0; }
+.wb-quad.wb-tone-danger { color: inherit; }
+.wb-quad.wb-tone-danger .wb-mark { color: var(--wb-danger-ink); }
+.wb-quad ul { display: grid; gap: 6px; color: var(--wb-ink-soft); }
+.wb--app .wb-matrix:has(.wb-axis-y) { padding-inline-start: 32px; }
+.wb-axis-x { padding-top: 12px; text-align: center; }
+.wb-axis-y { position: absolute; inset-inline-start: 0; inset-block: 0; writing-mode: vertical-rl; rotate: 180deg; text-align: center; }
+.wb--hud .wb-quad { min-height: 0; gap: 4px; padding: 0 10px 10px 0; font-size: var(--w-text-small); }
+.wb--hud .wb-quad h4 { font-size: var(--w-text-body); }
+.wb--hud .wb-quad:nth-child(even) { padding-inline: 10px 0; }
+.wb--hud .wb-quad:nth-child(n + 3) { padding-block: 10px 0; }
+
+/* ---------- Tables ---------- */
+.wb-table-box { margin-inline: calc(var(--wb-pad) * -1); }
+.wb-table-box > :not(.wb-table-wrap) { margin-inline: var(--wb-pad); }
+.wb-table-wrap { overflow-x: auto; padding-inline: var(--wb-pad); scroll-padding-inline: 64px; }
+/* It fades towards the side that has more; TableBox sets how much, down to nothing at the end. */
+.wb-table-wrap.is-scrolling { mask-image: linear-gradient(to right, transparent, var(--wb-ink) var(--wb-fade-left, 0px), var(--wb-ink) calc(100% - var(--wb-fade-right, 0px)), transparent); }
+/* The fade would take the focus ring's sides with it, so the ring is drawn on the box around. */
+.wb-table-wrap:focus-visible { outline-color: transparent; }
+.wb-table-box:has(> .wb-table-wrap:focus-visible) { outline: 2px solid var(--wb-ink); outline-offset: -2px; border-radius: var(--w-radius-sm); }
+/* A column has one edge for its heading and its cells. It goes by the table's direction, so it is named left or right: a
+   cell's "start" would follow the direction of its own words. */
+.wb-table { --wb-start: left; --wb-end: right; width: 100%; border-collapse: collapse; }
+.wb-table:dir(rtl) { --wb-start: right; --wb-end: left; }
+.wb-table :is(th, td) { text-align: var(--wb-start); }
+.wb-table th { padding-block: 0 10px; padding-inline: 0 22px; vertical-align: bottom; font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); color: var(--wb-ink-soft); }
+.wb-table th.is-brief { white-space: nowrap; }
+.wb-table th:last-child, .wb-table td:last-child { padding-inline-end: 0; }
+.wb-table th button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; margin: -6px 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--w-radius-xs); cursor: pointer; transition: color var(--wb-base); }
+.wb-table th button:hover, .wb-table th[aria-sort="ascending"], .wb-table th[aria-sort="descending"] { color: var(--wb-ink); }
+.wb-table td { padding-block: 14px; padding-inline: 0 22px; border-top: 1px solid var(--wb-edge); vertical-align: baseline; overflow-wrap: break-word; }
+/* Who gives way when it gets narrow (logic.ts, columnFits): the long column first, then a middling one; a date, a time
+   or an amount never. */
+.wb-table td:is(.is-tight, .is-whole) { white-space: nowrap; }
+.wb-table td.is-mid { width: calc(var(--wb-col) + 22px); }
+.wb-table td.is-long { min-width: 150px; }
+.wb-table tbody tr:last-child td { padding-bottom: 2px; }
+.wb-table td:first-child { font-weight: var(--w-weight-semibold); }
+/* The words sit on the row's line; their sign is centred beside them. */
+.wb-table .wb-toned { align-items: baseline; }
+.wb-table .wb-toned > .wb-mark { align-self: center; }
+.wb--hud .wb-table th { padding-block: 0 6px; padding-inline: 0 12px; font-size: var(--w-text-small); }
+.wb--hud .wb-table td { padding-block: 7px; padding-inline: 0 12px; }
+.wb--hud .wb-table td.is-long { min-width: 96px; }
+/* A pinned window has no room to give a middling column first. */
+.wb--hud .wb-table td.is-mid { width: min(var(--wb-col) + 12px, 40cqw); }
+.wb--hud .wb-table :is(th, td):last-child { padding-inline-end: 0; }
+/* Only a single string wider than the whole card may break; anything else scrolls sideways in the card. */
+.wb-table td { max-width: calc(100cqw - 28px); }
+.wb-table :is(th, td).is-end { text-align: var(--wb-end); }
+.wb-table .is-end button { flex-direction: row-reverse; }
+.wb-table svg[role="img"] { display: inline-block; vertical-align: -3px; }
+.wb-cell-progress { display: inline-flex; align-items: center; gap: 12px; min-width: 130px; width: 100%; max-width: 220px; }
+.wb-cell-progress em { flex: none; font-style: normal; white-space: nowrap; color: var(--wb-ink-soft); }
+.wb--app .wb-notes-table td { min-width: 96px; }
+.wb--app .wb-notes-table td.is-long { min-width: 150px; }
+.wb-table td:has(> .wb-cell) { padding-block: 3px; padding-inline: 0 14px; }
+.wb-table td:last-child:has(> .wb-cell) { padding-inline-end: 0; }
+/* The field's own padding hangs out at the column's edge. Said here, as the field itself turns with its words. */
+.wb-cell { display: grid; margin-inline-start: -10px; }
+.wb-cell > * { grid-area: 1 / 1; min-width: 0; }
+.wb-cell-size { visibility: hidden; padding: 8px 10px; }
+.wb-notes-table textarea { text-align: inherit; display: block; field-sizing: content; resize: none; width: 0; min-width: 100%; min-height: 42px; line-height: 1.5; padding: 8px 10px; font: inherit; color: var(--wb-ink); background: transparent; border: 0; border-radius: var(--w-radius-sm); transition: background-color var(--wb-base); }
+/* A cell that stays on one line takes its width from the field itself, so its words always fit it; a longer text typed
+   there grows it only so far, then wraps. */
+.wb-table td:is(.is-tight, .is-whole) textarea { width: max-content; max-width: min(24em, 100cqw - 28px); }
+.wb-notes-table textarea:hover { background: var(--wb-track); }
+.wb-notes-table textarea:focus-visible { outline-offset: -2px; background: var(--wb-raised); }
+.wb-table-box > .wb-btn { margin-block: 14px 0; }
+
+/* ---------- Time ---------- */
+.wb-timer, .wb-countdown { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; }
+.wb-timer-row, .wb-counter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wb-bigtime { min-width: 0; transform-origin: 0 50%; }
+/* The bar stays with its number: in a tall card it doesn't sink to the floor. */
+.wb--app .wb-pomo-rounds { margin-top: 12px; }
+.wb--app .wb-timer-row { padding-bottom: 12px; }
+.wb-pomo-rounds { display: flex; gap: 6px; }
+.wb-pomo-rounds .wb-bar { flex: 1; min-width: 0; }
+.wb-laps { display: grid; padding-top: 6px; }
+.wb-laps li { display: flex; justify-content: space-between; padding: 9px 0; color: var(--wb-ink-soft); }
+.wb-laps li + li { border-top: 1px solid var(--wb-edge); }
+/* Time's up: the whole card turns yellow with ink on it, so it reads from across the room without moving. Over the
+   pinned window's own unlayered rule, too. */
+.wb:has(.wb-timer.is-finished) {
+  --wb-ink: var(--w-on-yellow);
+  --wb-ink-soft: var(--w-on-yellow);
+  --wb-edge-strong: var(--w-on-yellow);
+  --wb-track: color-mix(in oklab, var(--w-on-yellow) 14%, transparent);
+  --wb-hue: var(--w-on-yellow);
+  --wb-action: var(--w-on-yellow);
+  --wb-main: var(--w-on-yellow);
+  --wb-main-hover: var(--w-on-yellow);
+  --wb-on-main: var(--w-yellow);
+  --wb-raised: var(--w-yellow-light);
+  background: radial-gradient(circle at calc(100% + 10px) -30px, var(--w-yellow-light) 130px, transparent 131px), var(--w-yellow) !important;
+}
+
+.wb-countdown-units { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; color: var(--wb-ink-soft); }
+.wb-countdown-units > div { display: flex; align-items: baseline; gap: 6px; }
+.wb-countdown-units strong { font-weight: var(--w-weight-semibold); color: var(--wb-ink); }
+.wb-countdown-units > div:first-child { flex-basis: 100%; gap: 9px; font-family: var(--w-font-display); font-size: var(--w-text-title-l); letter-spacing: -0.02em; }
+.wb-countdown-units > div:first-child strong { font-size: var(--wb-num-xl); font-weight: var(--w-title-weight); letter-spacing: -0.03em; line-height: 1.1; }
+
+.wb-reminders { display: grid; gap: 8px; }
+.wb-reminders li > .wb-meta { flex: none; }
+.wb-reminders li.is-due .wb-check-text { font-weight: var(--w-weight-semibold); }
+.wb-reminders > .wb-label { padding-top: 10px; }
+
+.wb-clock { flex: 1 1 auto; display: grid; align-content: space-between; gap: 18px; }
+.wb--hud .wb-clock { gap: 10px; }
+.wb-clock li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 12px; }
+.wb-clock li > span:first-child { color: var(--wb-ink-soft); font-weight: var(--w-weight-semibold); overflow-wrap: break-word; }
+.wb-clock strong { font-family: var(--w-font-display); font-size: var(--w-text-hero); font-weight: var(--w-title-weight); letter-spacing: -0.025em; line-height: 1.1; }
+.wb--hud .wb-clock strong { font-size: var(--w-text-title-m); }
+/* The day there, midnight to midnight: one yellow light that rises to noon and fades to night, and a mark at now. */
+.wb-day { position: relative; grid-column: 1 / -1; height: 8px; margin-inline: 8px; border-radius: var(--w-radius-pebble); background: linear-gradient(90deg, var(--wb-track) 12%, var(--w-yellow) 45% 55%, var(--wb-track) 88%); }
+.wb-day > i { position: absolute; top: 50%; left: var(--wb-at); width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: var(--w-yellow); border: 3px solid var(--wb-ink); }
+
+.wb-cal { display: grid; gap: 14px; }
+.wb-cal-month { font-family: var(--w-font-display); font-size: var(--w-text-display-s); font-weight: var(--w-title-weight); line-height: 1.2; letter-spacing: -0.02em; }
+.wb-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wb-cal-wd { padding-inline-start: 8px; font-size: var(--w-text-small); font-weight: var(--w-weight-semibold); color: var(--wb-ink-soft); }
+.wb-cal-day { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; min-height: 76px; overflow: hidden; }
+.wb-cal-day > .wb-num { display: grid; place-items: center; min-width: 28px; height: 28px; font-size: var(--w-text-meta); font-weight: var(--w-weight-medium); border-radius: 50%; }
+.wb-cal-day.is-out > .wb-num { color: var(--wb-ink-faint); font-weight: var(--w-weight-regular); }
+.wb-cal-day.is-today > .wb-num { color: var(--wb-on-hue); font-weight: var(--w-weight-bold); background: var(--wb-hue); }
+.wb-cal-ev { display: flex; align-items: baseline; gap: 4px; width: 100%; min-width: 0; padding: 3px 7px; font-size: var(--w-text-small); line-height: 17px; background: var(--wb-raised); border-radius: 7px; }
+.wb-cal-ev > .wb-mark { align-self: center; }
+.wb-cal-ev > span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
+.wb-cal-list { display: none; }
+@container wb (max-width: 560px) {
+  .wb-cal-day { justify-items: center; min-height: 42px; }
+  .wb-cal-wd { padding: 0; text-align: center; }
+  .wb-cal-ev { width: 6px; height: 6px; padding: 0; background: var(--wb-ink); border-radius: 50%; }
+  .wb-cal-ev + .wb-cal-ev { display: none; }
+  .wb-cal-ev > :is(span, svg) { display: none; }
+  .wb-cal-day > .wb-meta { display: none; }
+  .wb-cal-list { display: grid; }
+  .wb-cal-list li { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; }
+  .wb-cal-list li + li { border-top: 1px solid var(--wb-edge); }
+  .wb-cal-list .wb-meta { min-width: 20px; }
+  .wb-cal-list .wb-mark { align-self: center; }
+}
+
+.wb-agenda { display: grid; gap: 22px; }
+.wb-agenda section { display: grid; gap: 4px; }
+.wb-agenda li { position: relative; display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 14px; padding: 12px 0; align-items: baseline; }
+.wb-agenda li + li { border-top: 1px solid var(--wb-edge); }
+.wb-agenda li p:first-child { font-weight: var(--w-weight-semibold); }
+.wb-agenda li.is-past p, .wb-agenda li.is-past .wb-agenda-time { color: var(--wb-ink-soft); font-weight: var(--w-weight-regular); }
+.wb-agenda-time { color: var(--wb-ink-soft); font-size: var(--w-text-meta); }
+/* What is on now is marked with the highlighter, its corners uneven as a hand leaves them. */
+.wb-agenda li.is-now { --wb-ink: var(--wb-on-hue); --wb-ink-soft: var(--wb-on-hue); color: var(--wb-on-hue); }
+.wb-agenda li.is-now::before { content: ""; position: absolute; inset: 1px -14px; background: var(--wb-hue); border-radius: 15px 21px 14px 19px / 19px 14px 21px 13px; }
+.wb-agenda li.is-now > * { position: relative; }
+.wb-agenda li.is-now .wb-agenda-time { color: var(--wb-ink); font-weight: var(--w-weight-semibold); }
+.wb--hud .wb-agenda { gap: 10px; }
+.wb--hud .wb-agenda li { padding: 6px 0; }
+.wb--hud .wb-agenda li.is-now::before { inset-inline: -10px; }
+.wb-agenda-hud { display: grid; gap: 8px; }
+.wb-agenda-hud li { display: grid; gap: 1px; }
+
+.wb-timeline .wb-stop { --wb-stop: 20px; }
+.wb-timeline li:not(:last-child)::before { inset-inline-start: 9px; top: 25px; bottom: 3px; }
+.wb-timeline li { grid-template-columns: 20px 84px minmax(0, 1fr); row-gap: 2px; }
+.wb-timeline li > .wb-num { line-height: calc(1.5 * var(--w-text-body)); }
+.wb-timeline li > .wb-meta:last-child:not(.wb-num) { grid-column: 3; }
+.wb-timeline .is-done p { color: var(--wb-ink-soft); }
+.wb-timeline .is-current p:not(.wb-meta) { font-weight: var(--w-weight-semibold); }
+.wb--hud .wb-timeline li { grid-template-columns: 20px minmax(0, 1fr); padding-bottom: 12px; }
+.wb--hud .wb-timeline li > p { grid-column: 2; }
+
+/* Habits: a run of days as beads. A day done is full, a day missed is an empty place. */
+.wb-habits { display: grid; gap: 22px; }
+.wb--hud .wb-habits { gap: 12px; }
+.wb-habit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.wb-habit-head > span:first-child { min-width: 0; font-weight: var(--w-weight-semibold); overflow-wrap: break-word; }
+.wb-habit-head .wb-meta { flex: none; }
+.wb-habit-days { display: flex; align-items: center; gap: clamp(2px, 1cqi, 6px); }
+.wb-dot { flex: 1 1 0; min-width: 3px; max-width: 22px; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--wb-track); }
+.wb-dot.is-on { background: var(--wb-hue); box-shadow: inset 0 0 0 1.5px var(--wb-ink); }
+.wb-dot.is-today { box-shadow: 0 0 0 2px var(--wb-ink-soft); }
+button.wb-dot { position: relative; flex: 0 0 32px; max-width: none; display: grid; place-items: center; margin-inline-start: 6px; color: var(--wb-on-hue); background: transparent; border: 2px solid var(--wb-ink); box-shadow: none; cursor: pointer; transition: scale var(--wb-move); }
+/* Over the plain dot's fill and ring: here the fill springs in and the border is the ring. */
+button.wb-dot:is(.is-on, .is-today) { background: transparent; box-shadow: none; }
+button.wb-dot::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--wb-hue); border: 2px solid var(--wb-ink); scale: 0; transition: scale var(--wb-move); }
+button.wb-dot svg { position: relative; }
+button.wb-dot svg path { stroke-dasharray: 24; stroke-dashoffset: -24; transition: stroke-dashoffset var(--wb-base); }
+button.wb-dot:hover { scale: 1.1; }
+button.wb-dot:active { scale: 0.86; }
+button.wb-dot.is-on::before { scale: 1; }
+button.wb-dot.is-on svg path { stroke-dashoffset: 0; }
+
+/* ---------- Numbers ---------- */
+.wb-stat { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wb-delta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--w-text-meta); font-weight: var(--w-weight-medium); color: var(--wb-ink-soft); }
+.wb-delta.is-worse { color: var(--wb-ink); font-weight: var(--w-weight-semibold); }
+.wb-stat > .wb-spark { margin-top: auto; }
+/* Figures side by side; space keeps them apart. Label, number and change line up across the row. */
+.wb-statrow { flex: 1 1 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 26px; }
+.wb-statrow .wb-stat { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
+.wb--hud .wb-statrow { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 12px; --wb-num-xl: var(--w-text-title-l); }
+
+/* ---------- Charts ---------- */
+/* One series has nothing to be told apart from: an ink line over a wash of the highlighter. */
+.wb-series-one { --wb-sc: var(--wb-ink); }
+.wb-series-s1 { --wb-sc: var(--wb-s1); }
+.wb-series-s2 { --wb-sc: var(--wb-s2); }
+.wb-series-s3 { --wb-sc: var(--wb-s3); }
+.wb-series-s4 { --wb-sc: var(--wb-s4); }
+.wb-series-s5 { --wb-sc: var(--wb-s5); }
+.wb-series-s6 { --wb-sc: var(--wb-s6); }
+.wb-series-rest { --wb-sc: var(--wb-edge-strong); }
+.wb-line { fill: none; stroke: var(--wb-sc, var(--wb-ink)); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* Yellow is never a bare line on paper: it is thicker, and drawn over an ink one. */
+.wb-series-s2 .wb-line { stroke-width: 4; }
+.wb-line-under { fill: none; stroke: var(--wb-ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+/* A second sign beside the colour, for the pair some eyes see alike. */
+.wb-chart .wb-series-s5 .wb-line { stroke-dasharray: 8 7; }
+.wb-fade-top { stop-color: var(--wb-hue); stop-opacity: 0.95; }
+.wb-fade-floor { stop-color: var(--wb-hue); stop-opacity: 0.12; }
+.wb-grid { stroke: var(--wb-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wb-grid.is-zero { stroke: var(--wb-edge-strong); }
+.wb-end { position: absolute; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--wb-sc, var(--wb-hue)); border: 3px solid var(--wb-ink); pointer-events: none; }
+.wb-series-one .wb-end, .wb-end.wb-series-one { background: var(--wb-hue); }
+.wb--hud .wb-end { width: 10px; height: 10px; border-width: 2px; }
+
+.wb-spark { position: relative; height: 56px; margin: 10px 8px 6px 0; }
+.wb-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wb--app .wb-stat > .wb-spark { flex: 1 1 56px; max-height: 150px; }
+.wb-spark svg { position: absolute; inset: 0; }
+.wb--hud .wb-spark { height: 28px; margin-block: 4px; }
+
+.wb-chart { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; }
+/* No figure above it: the top line of the scale keeps clear of the title. */
+.wb--app .wb-chart:not(:has(.wb-readout)) { padding-top: 12px; }
+.wb-readout { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+/* Beside its date the number takes only its own width. */
+.wb-readout .wb-fit { container-type: normal; }
+.wb-readout .wb-stat-value { font-size: var(--wb-num-xl); }
+.wb-plot { display: flex; gap: 12px; flex: 1 1 auto; min-height: 168px; }
+.wb--hud .wb-plot { min-height: 52px; }
+.wb-ticks { display: flex; flex-direction: column; justify-content: space-between; color: var(--wb-ink-soft); font-size: var(--w-text-small); text-align: end; }
+.wb-ticks span { height: 0; display: flex; align-items: center; justify-content: flex-end; }
+.wb-plot-area { position: relative; flex: 1 1 auto; min-width: 0; margin-inline-end: 8px; }
+.wb-plot-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* A label at the end of each line, when the card is wide enough; the legend above steps aside for it. */
+.wb-line-labels { display: none; position: relative; flex: none; width: 148px; font-size: var(--w-text-meta); line-height: 20px; }
+.wb-line-labels > span { position: absolute; inset-inline: 0; display: flex; align-items: center; gap: 8px; translate: 0 -50%; white-space: nowrap; }
+.wb-line-labels i, .wb-legend i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--wb-sc); }
+.wb-line-labels .wb-series-s2 i, .wb-legend .wb-series-s2 i { box-shadow: inset 0 0 0 1.5px var(--wb-ink); }
+.wb-line-labels > span > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wb-line-labels .wb-strong { margin-inline-start: auto; }
+@container wb (min-width: 460px) {
+  .wb--app .wb-line-labels { display: block; }
+  .wb--app .wb-chart:has(.wb-line-labels) > .wb-legend { display: none; }
+}
+.wb-cross-x { position: absolute; top: -4px; padding: 0 5px; translate: -50% -100%; font-size: var(--w-text-small); color: var(--wb-ink); white-space: nowrap; pointer-events: none; }
+.wb-cross { position: absolute; inset-block: 0; width: 1px; background: var(--wb-edge-strong); pointer-events: none; }
+.wb-chart-axis { display: flex; justify-content: space-between; gap: 12px; }
+.wb-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--w-text-meta); }
+.wb-legend li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+
+.wb-hbars { display: grid; gap: 14px; }
+.wb--hud .wb-hbars { gap: 7px; }
+.wb-hbars li { display: grid; grid-template-columns: minmax(64px, 28%) minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.wb-hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wb-ink-soft); }
+.wb-hbars li > .wb-num { font-weight: var(--w-weight-semibold); }
+/* Highlighter strokes from one line, the zero line wherever it falls, each ending in a pen mark. */
+.wb-hbar-track { position: relative; height: 18px; }
+.wb--hud .wb-hbar-track { height: 10px; }
+.wb-hbar-track > span { display: block; height: 100%; min-width: 3px; background: var(--wb-hue); border-inline-end: 4px solid var(--wb-ink); transform-origin: 0 50%; }
+.wb-hbar-track[data-signed]::after { content: ""; position: absolute; inset-block: -3px; left: var(--wb-zero); width: 1px; background: var(--wb-edge-strong); }
+.is-below .wb-hbar-track > span { border-inline-end: 0; border-inline-start: 4px solid var(--wb-ink); transform-origin: 100% 50%; }
+.wb-vbars { flex: 1 1 auto; display: grid; gap: 10px; min-height: 212px; }
+.wb-vbar { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-width: 0; text-align: center; }
+/* The figure stands on its bar, or hangs under one below zero. */
+.wb-vbar-value { position: absolute; inset-inline: -6px; bottom: calc(var(--wb-top) + 5px); line-height: 20px; white-space: nowrap; font-size: var(--w-text-small); font-weight: var(--w-weight-semibold); }
+.is-below .wb-vbar-value { bottom: auto; top: calc(100% - var(--wb-top) + 5px); }
+.wb-vbars:has(.is-below) .wb-vbar-track { margin-bottom: 24px; }
+.wb-vbar-track { position: relative; display: flex; align-items: flex-end; justify-content: center; margin-top: 28px; }
+.wb-vbar-track > span:first-child { position: relative; display: block; width: 74%; max-width: 46px; min-height: 3px; background: var(--wb-hue); border-top: 4px solid var(--wb-ink); transform-origin: 50% 100%; }
+.wb-vbar-track[data-signed]::after { content: ""; position: absolute; inset-inline: -5px; bottom: var(--wb-zero); height: 1px; background: var(--wb-edge-strong); }
+.is-below .wb-vbar-track > span:first-child { border-top: 0; border-bottom: 4px solid var(--wb-ink); transform-origin: 50% 0; }
+.wb-vbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--w-text-small); color: var(--wb-ink-soft); }
+/* When one bar is today, it alone is highlighted. */
+.has-now > :not(.is-now) > .wb-hbar-track > span, .has-now > :not(.is-now) > .wb-vbar-track > span:first-child { background: var(--wb-track); }
+.is-now > .wb-hbar-label, .is-now > .wb-vbar-label { color: var(--wb-ink); font-weight: var(--w-weight-bold); }
+
+.wb-donut { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 20px 30px; }
+.wb-donut-ring { position: relative; flex: none; width: 168px; height: 168px; }
+.wb--hud .wb-donut-ring { width: 88px; height: 88px; }
+.wb-donut-ring svg { display: block; width: 100%; height: 100%; }
+.wb-donut-track { fill: none; stroke: var(--wb-track); stroke-width: 15; }
+.wb-donut-arc { fill: none; stroke: var(--wb-sc); stroke-width: 15; transition: opacity var(--wb-base); }
+.wb-donut-arc.is-dim, .wb-legend--col li.is-dim i { opacity: 0.25; }
+.wb-donut-center { position: absolute; inset: 20%; display: grid; place-content: center; text-align: center; font-family: var(--w-font-display); font-size: var(--w-text-display-s); font-weight: var(--w-title-weight); line-height: 1.1; letter-spacing: -0.025em; pointer-events: none; }
+.wb--hud .wb-donut-center { font-size: var(--w-text-lead); }
+.wb-legend--col { flex: 1 1 170px; min-width: 0; display: grid; gap: 0; }
+.wb-legend--col li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto minmax(5ch, auto); gap: 11px; padding: 9px 0; }
+.wb-legend--col li + li { border-top: 1px solid var(--wb-edge); }
+.wb-legend--col li > :last-child { text-align: end; font-weight: var(--w-weight-semibold); }
+
+.wb-progress { display: grid; gap: 22px; }
+/* In a tall card the goals spread out, up to a point. */
+.wb--app .wb-progress { flex: 1 1 auto; display: flex; flex-direction: column; }
+.wb--app .wb-progress > li:not(:last-child) { flex: 1 1 auto; }
+.wb--app .wb-progress::after { content: ""; flex: 2 1 0; margin-top: -22px; }
+.wb--hud .wb-progress { gap: 11px; }
+.wb-progress-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.wb-progress-head > :first-child { flex: 1; min-width: 0; font-weight: var(--w-weight-semibold); overflow-wrap: break-word; }
+.wb-progress-head .wb-mark { align-self: center; color: var(--wb-ink); }
+
+.wb-gauge { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; }
+.wb-gauge .wb-toned { font-weight: var(--w-weight-semibold); }
+.wb--app .wb-scale { min-height: 56px; }
+.wb--app .wb-scale .wb-bar { flex: none; height: 14px; }
+/* The limits stand under the bar, not in it, so they never run into the mark that says how much. */
+.wb-scale-notches { position: relative; flex: none; height: 6px; margin-top: 3px; }
+.wb-scale-notches i { position: absolute; inset-block: 0; width: 2px; margin-inline-start: -1px; background: var(--wb-ink); }
+.wb-scale-marks { position: relative; flex: none; height: 20px; margin-top: 2px; font-size: var(--w-text-small); color: var(--wb-ink-soft); }
+.wb-scale-marks span { position: absolute; translate: -50% 0; white-space: nowrap; }
+.wb-scale-marks .is-start { translate: 0 0; }
+.wb-scale-marks .is-end { translate: -100% 0; }
+
+.wb-heatmap { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
+/* From pale highlighter to solid ink. Newest at the right; in a narrow card the oldest weeks run off the left edge, not the newest. */
+.wb-heat { display: grid; grid-template-rows: 20px repeat(7, auto); grid-auto-columns: minmax(14px, 1fr); max-width: 760px; gap: 4px; justify-content: end; overflow: hidden; padding: 3px; margin: -3px; }
+.wb-heat-month { grid-row: 1; width: 0; font-size: var(--w-text-small); line-height: 16px; color: var(--wb-ink-soft); white-space: nowrap; }
+/* Paper, three yellows, ink: five plain colours with no mixes between them. */
+.wb-heat-cell { display: block; width: 100%; min-width: 0; aspect-ratio: 1; border-radius: 28%; background: var(--w-surface); box-shadow: inset 0 0 0 1px var(--wb-edge); }
+.wb-heat-cell.l1 { background: var(--w-yellow-light); }
+.wb-heat-cell.l2 { background: var(--w-yellow); }
+.wb-heat-cell.l3 { background: var(--w-yellow-deep); }
+.wb-heat-cell.l4 { background: var(--w-ink); }
+.wb-heat-cell:is(.l1, .l2, .l3, .l4) { box-shadow: none; }
+.wb-heat-cell:is(.l0, .l1, .l2, .l3, .l4):is(.is-now, [data-date]:hover) { box-shadow: 0 0 0 2px var(--wb-ink); }
+.wb-heat-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: auto; }
+.wb-heat-scale { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.wb-heat-scale .wb-heat-cell { width: 13px; height: 13px; }
+
+/* ---------- Status ---------- */
+.wb-status-mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; }
+.wb-status-mark i { width: 10px; height: 10px; border: 2px solid var(--wb-edge-strong); border-radius: 50%; }
+/* Running now: the only mark that keeps moving, because the thing it stands for does. */
+.is-busy .wb-status-mark i { background: var(--w-live); border-color: transparent; animation: wb-pulse 1.4s ease-in-out infinite; }
+@keyframes wb-pulse { 50% { transform: scale(0.6); opacity: 0.65; } }
+.wb-status li p:first-child { font-weight: var(--w-weight-semibold); }
+.wb-status-words { color: var(--wb-ink-soft); font-size: var(--w-text-meta); overflow-wrap: break-word; }
+.wb-status li:is(.is-warn, .is-error) .wb-status-words { color: var(--wb-ink); font-weight: var(--w-weight-semibold); }
+.wb-status li.is-error .wb-status-words { color: var(--wb-danger-ink); }
+
+.wb-feed li { grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; }
+.wb--hud .wb-feed li { grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 10px; padding-bottom: 12px; }
+.wb-feed-icon { display: grid; place-items: center; min-height: 30px; }
+.wb-feed-icon i { width: 9px; height: 9px; border-radius: 50%; background: var(--wb-ink); }
+.wb-feed strong { font-weight: var(--w-weight-semibold); }
+.wb-feed time { white-space: nowrap; }
+
+.wb-log { flex: 1 1 auto; max-height: 320px; overflow: auto; font-family: var(--w-font-mono); font-size: var(--w-text-small); line-height: 1.85; letter-spacing: 0; white-space: pre; }
+.wb-log.is-wrap { white-space: pre-wrap; overflow-wrap: break-word; }
+.wb--hud .wb-log { max-height: none; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.6; }
+.wb--hud .wb-log-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.wb-log-line .wb-meta { font-size: inherit; }
+.wb-log-line.is-warn { font-weight: var(--w-weight-semibold); }
+.wb-log-line.is-error { color: var(--wb-danger-ink); font-weight: var(--w-weight-semibold); }
+.wb-log-line.is-debug { color: var(--wb-ink-soft); }
+
+/* ---------- Media ---------- */
+.wb .wb-linkcard { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: var(--wb-ink); text-decoration: none; }
+.wb-linkcard .w-tile { margin-bottom: 7px; }
+.wb a:hover .w-tile { scale: 1.12; rotate: -5deg; }
+.wb-linkcard-title { font-family: var(--w-font-display); font-size: var(--wb-heading); font-weight: var(--w-weight-medium); letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color var(--wb-base); overflow-wrap: break-word; }
+.wb-linkcard:hover .wb-linkcard-title { text-decoration-color: currentColor; }
+.wb-linkcard-text { color: var(--wb-ink-soft); }
+.wb-linkcard-site { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 6px; font-size: var(--w-text-meta); color: var(--wb-ink-soft); overflow-wrap: break-word; }
+.wb--hud .wb-linkcard .w-tile { display: none; }
+
+/* Pictures run to the card's edges, and its corners cut them. */
+.wb--app:has(.wb-image), .wb--app:has(.wb-gallery) { overflow: hidden; }
+.wb-image { flex: 1 1 auto; display: flex; flex-direction: column; margin: 0 calc(var(--wb-pad) * -1) calc(var(--wb-pad-y) * -1); }
+.wb-body:first-child .wb-image, .wb-body:first-child .wb-gallery { margin-top: calc(var(--wb-pad-y) * -1); }
+.wb-image > a, .wb-image > span { display: block; }
+.wb-image img { display: block; width: 100%; min-height: 96px; max-height: 420px; background: var(--wb-track); }
+.wb-image img.is-hud { max-height: 160px; }
+.wb-image figcaption { padding: 14px var(--wb-pad) 18px; }
+.wb-fit-cover { object-fit: cover; }
+.wb-fit-contain { object-fit: contain; }
+.wb-img-broken, .wb-img-load { display: grid; place-content: center; justify-items: center; gap: 10px; width: 100%; min-height: 104px; padding: 14px; color: var(--wb-ink-soft); background: var(--wb-track); }
+.wb-img-broken > svg, .wb-img-load > svg { box-sizing: content-box; padding: 9px; color: var(--wb-on-hue); background: var(--wb-hue); border-radius: 50%; }
+.wb-img-load { font: inherit; font-size: var(--w-text-meta); text-align: center; overflow-wrap: break-word; border: 0; cursor: pointer; transition: color var(--wb-base), background-color var(--wb-base); }
+.wb-img-load:hover { color: var(--wb-ink); background: color-mix(in oklab, var(--w-ink) 14%, transparent); }
+.wb-img-load span { text-decoration: underline; text-decoration-color: var(--wb-edge-strong); text-underline-offset: 3px; }
+.wb-img-load:focus-visible { outline-offset: -4px; }
+.wb-img-load:disabled { cursor: progress; }
+.wb-image .wb-img-load, .wb-image .wb-img-broken { flex: 1 1 auto; min-height: 200px; }
+.wb--hud .wb-image .wb-img-load, .wb--hud .wb-image .wb-img-broken { min-height: 96px; }
+.wb .wb-img-load--line { display: flex; align-items: center; justify-content: flex-start; min-height: 0; padding: 12px 0 0; background: none; text-align: start; }
+.wb-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 3px; margin: 0 calc(var(--wb-pad) * -1) calc(var(--wb-pad-y) * -1); }
+.wb--hud .wb-gallery { grid-template-columns: repeat(2, 1fr); }
+.wb--hud .wb-gallery .wb-img-load { gap: 6px; aspect-ratio: auto; min-height: 112px; font-size: var(--w-text-small); }
+.wb-gallery li { display: grid; align-content: start; }
+.wb-gallery img, .wb-gallery .wb-img-broken, .wb-gallery .wb-img-load { width: 100%; min-height: 0; aspect-ratio: 4 / 3; object-fit: cover; }
+.wb--app .wb-gallery li > :first-child { max-height: 260px; }
+.wb-gallery .wb-meta { padding: 10px 12px 16px var(--wb-pad); }
+
+.wb-embed { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; align-items: center; width: 100%; padding: 0; font: inherit; color: inherit; text-align: start; background: none; border: 0; border-radius: var(--w-radius-md); cursor: pointer; }
+.wb-embed-thumb { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--w-radius-md); transition: scale var(--wb-move); }
+.wb-embed-thumb--blank { display: grid; place-items: center; color: var(--wb-on-hue); background: var(--wb-hue); }
+.wb-embed:hover .wb-embed-thumb { scale: 1.04; }
+.wb-embed:active .wb-embed-thumb { scale: 0.97; }
+.wb-embed-text { display: grid; gap: 5px; min-width: 0; }
+.wb-embed-open { font-weight: var(--w-weight-semibold); text-decoration: underline; text-decoration-color: var(--wb-edge-strong); text-underline-offset: 3px; }
+.wb-embed:hover .wb-embed-open { text-decoration-color: currentColor; }
+.wb--hud .wb-embed { grid-template-columns: 60px minmax(0, 1fr); gap: 13px; }
+
+.wb-file { display: flex; align-items: center; gap: 16px; }
+.wb--app .wb-file .w-tile, .wb--app .wb-location .w-tile { width: 42px; height: 42px; border-radius: 13px; }
+.wb--app .wb-file .w-tile svg, .wb--app .wb-location .w-tile svg { width: 22px; height: 22px; }
+
+.wb-contact { display: grid; gap: 14px; }
+.wb-contact-head { display: flex; align-items: center; gap: 16px; }
+.wb-contact-head > div { min-width: 0; }
+.wb-avatar { flex: none; display: inline-grid; place-items: center; width: 56px; height: 56px; font-size: var(--w-text-title-m); font-weight: var(--w-weight-semibold); color: var(--wb-on-hue); background: var(--wb-hue); border: 1px solid transparent; border-radius: 50%; }
+.wb--hud .wb-avatar { width: 38px; height: 38px; font-size: var(--w-text-meta); }
+.wb-contact-ways li { display: flex; align-items: center; gap: 13px; padding: 8px 0; color: var(--wb-ink-soft); }
+.wb-contact-ways li + li { border-top: 1px solid var(--wb-edge); }
+.wb-contact-ways li > svg { flex: none; }
+.wb-contact-ways li > span { flex: 1; min-width: 0; color: var(--wb-ink); }
+.wb-contact-ways .wb-iconbtn { margin-inline-end: -8px; }
+
+.wb-location { display: flex; gap: 16px; }
+.wb-location .wb-rich-main { gap: 4px; }
+.wb-location .wb-btn { justify-self: start; margin-top: 12px; }
+
+/* Headlines: the first one leads, as on a front page. */
+.wb-headlines { display: grid; }
+.wb-headlines li { display: grid; gap: 4px; padding: 14px 0; }
+.wb--hud .wb-headlines li { padding: 8px 0; }
+.wb-headlines li + li { border-top: 1px solid var(--wb-edge); }
+.wb-headlines li:first-child { padding-top: 0; }
+.wb-headlines li:last-child { padding-bottom: 0; }
+.wb .wb-headline { justify-self: start; font-weight: var(--w-weight-semibold); line-height: 1.35; text-decoration-color: transparent; }
+.wb a.wb-headline:hover { text-decoration-color: currentColor; }
+.wb--app .wb-headlines li:first-child .wb-headline { font-family: var(--w-font-display); font-size: var(--w-text-display-s); font-weight: var(--w-title-weight); letter-spacing: -0.02em; line-height: 1.18; text-wrap: balance; }
+
+.wb-weather { flex: 1 1 auto; display: flex; flex-direction: column; gap: 20px; }
+.wb-weather-now { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wb-weather-now > div { display: grid; gap: 4px; min-width: 0; }
+.wb-weather-words { color: var(--wb-ink-soft); font-size: var(--w-text-lede); }
+.wb--hud .wb-weather-words { font-size: var(--w-text-meta); }
+.wb-weather-icon { flex: none; color: var(--wb-ink); }
+.wb-weather-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 14px 18px; }
+.wb-weather-facts dt { color: var(--wb-ink-soft); font-size: var(--w-text-small); }
+.wb-weather-facts dd { font-size: var(--w-text-lead); font-weight: var(--w-weight-semibold); }
+.wb-forecast { display: grid; gap: 11px; }
+.wb-forecast li { display: grid; grid-template-columns: minmax(36px, auto) 18px 32px minmax(24px, 1fr) 32px; gap: 10px; align-items: center; }
+.wb-forecast li > :last-child { text-align: end; font-weight: var(--w-weight-semibold); }
+.wb-forecast .wb-meta { text-align: end; font-size: inherit; }
+.wb-range { position: relative; height: 6px; background: var(--wb-track); border-radius: 3px; }
+.wb-range i { position: absolute; inset-block: 0; border-radius: inherit; background: var(--wb-ink); }
+/* The weather is a window. A fair day is the yellow banner with the sun as its lighter circle; a grey one is ink with a
+   cloud's worth of lighter ink. Flat, both of them. */
+.wb.wb--app:has(.wb-weather) {
+  --wb-sky: var(--w-tile-agent);
+  --wb-light: color-mix(in oklab, var(--w-knob) 12%, var(--w-tile-agent));
+  --wb-ink: var(--w-knob);
+  --wb-ink-soft: color-mix(in oklab, var(--w-knob) 78%, var(--w-tile-agent));
+  --wb-edge: color-mix(in oklab, var(--wb-ink) 22%, transparent);
+  --wb-edge-strong: var(--wb-ink);
+  --wb-track: color-mix(in oklab, var(--wb-ink) 20%, transparent);
+  --wb-action: var(--wb-ink);
+  background: radial-gradient(circle at calc(100% - 44px) 40px, var(--wb-light) 92px, transparent 93px), var(--wb-sky);
+}
+.wb.wb--app:has(.wb-weather:is(.is-clear, .is-partly_cloudy)) { --wb-sky: var(--w-yellow); --wb-light: var(--w-yellow-light); --wb-ink: var(--w-on-yellow); --wb-ink-soft: var(--w-on-yellow); }
+
+.wb-info { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.wb-info .wb-stat-label { display: flex; align-items: center; gap: 11px; }
+.wb-info .wb-stat-label > span { min-width: 0; }
+.wb a.wb-stat-value { text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* ---------- Inputs ---------- */
+.wb-form { display: grid; gap: 18px; }
+.wb-field { display: grid; gap: 7px; }
+.wb-field label { font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); }
+.wb-field input:not([type="checkbox"]), .wb-field textarea, .wb-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  font: inherit;
+  color: var(--wb-ink);
+  background: var(--w-surface);
+  border: 1px solid var(--wb-edge-strong);
+  border-radius: var(--w-radius-md);
+  transition: border-color var(--wb-base);
+}
+.wb-field textarea { resize: vertical; line-height: 1.5; }
+.wb-field input:hover:not(:disabled), .wb-field textarea:hover:not(:disabled), .wb-field select:hover:not(:disabled) { border-color: var(--wb-ink); }
+.wb-field input:focus-visible, .wb-field textarea:focus-visible, .wb-field select:focus-visible { outline-offset: -1px; border-color: var(--wb-ink); }
+.wb-field ::placeholder { color: var(--wb-ink-faint); }
+.wb-field.is-checkbox { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.wb-field.is-checkbox label { order: 2; font-size: var(--w-text-body); font-weight: var(--w-weight-regular); }
+.wb-field.is-checkbox .wb-field-error { grid-column: 1 / -1; order: 3; }
+.wb-field select { appearance: none; padding-inline-end: 42px; text-overflow: ellipsis; }
+.wb-select { position: relative; display: block; }
+.wb-select > svg { position: absolute; top: 50%; inset-inline-end: 14px; translate: 0 -50%; color: var(--wb-ink); pointer-events: none; }
+/* The same pen tick as the lists. The real checkbox lies over it, unseen, and takes the clicks and the keys. */
+.wb-form-check { position: relative; display: inline-grid; }
+.wb-form-check input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wb-form-check input:disabled { cursor: default; }
+.wb-field.is-invalid input, .wb-field.is-invalid textarea, .wb-field.is-invalid select, .wb-field.is-invalid .wb-check { border-color: var(--w-danger); }
+/* An invalid field keeps its red border, so focus needs its own ring. */
+.wb-field.is-invalid input:focus-visible, .wb-field.is-invalid textarea:focus-visible, .wb-field.is-invalid select:focus-visible { outline: 2px solid var(--wb-action); outline-offset: 2px; }
+.wb-field-error { color: var(--wb-danger-ink); font-size: var(--w-text-meta); font-weight: var(--w-weight-medium); }
+.wb-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wb-form-job { font-size: var(--w-text-meta); color: var(--wb-ink-soft); overflow-wrap: break-word; }
+.wb-form-job-text { unicode-bidi: isolate; white-space: pre-wrap; }
+
+.wb-toggles li { display: flex; align-items: center; gap: 16px; }
+.wb-toggles p:first-child { font-weight: var(--w-weight-semibold); }
+.wb-switch { position: relative; flex: none; width: 46px; height: 28px; padding: 0; background: var(--w-switch-off); border: 0; border-radius: var(--w-radius-pebble); cursor: pointer; transition: background-color var(--wb-base); }
+.wb-switch > span { position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; background: var(--w-knob); border-radius: var(--w-radius-pebble); box-shadow: var(--w-shadow-2); transform-origin: 0 50%; transition: translate var(--wb-move), scale var(--wb-base), background-color var(--wb-base); }
+.wb-switch[aria-checked="true"] { background: var(--w-switch-on); }
+.wb-switch[aria-checked="true"] > span { translate: 18px 0; background: var(--w-knob-on); }
+.wb-switch:active:not(:disabled) > span { scale: 1.25 1; } /* 24px to 30px */
+.wb-switch[aria-checked="true"]:active:not(:disabled) > span { translate: 12px 0; }
+.wb-switch:disabled { cursor: default; opacity: 0.6; }
+
+.wb-slider { flex: 1 1 auto; display: flex; flex-direction: column; }
+.wb-slider .wb-progress-head { flex-direction: column; gap: 6px; }
+.wb-slider .wb-progress-head > :first-child { flex: none; font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); line-height: var(--w-leading-snug); color: var(--wb-ink-soft); }
+.wb-slider-value { font-family: var(--w-font-display); font-size: var(--wb-num-xl); font-weight: var(--w-title-weight); letter-spacing: -0.03em; line-height: 1.1; }
+.wb-slider input { appearance: none; width: 100%; height: 32px; margin: 12px 0 0; background: transparent; border-radius: var(--w-radius-pebble); cursor: pointer; }
+.wb-slider input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--wb-hue) var(--wb-fill), var(--wb-track) var(--wb-fill)); }
+.wb-slider input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -9px; background: var(--wb-ink); border: 0; border-radius: 50%; box-shadow: var(--w-shadow-2); transition: scale var(--wb-move); }
+.wb-slider input:hover:not(:disabled)::-webkit-slider-thumb { scale: 1.08; }
+.wb-slider input:active:not(:disabled)::-webkit-slider-thumb { scale: 1.18; }
+.wb-slider input:disabled { cursor: default; }
+.wb-slider-ends { display: flex; justify-content: space-between; }
+
+.wb-counter { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; }
+.wb-counter-row > p { transform-origin: 0 50%; }
+.wb-counter-row .wb-unit { display: inline-block; white-space: pre; }
+.wb-count-line { display: flex; gap: 5px; padding-top: 14px; }
+.wb-count-line .wb-bar { flex: 1; min-width: 0; }
+
+.wb-rating { display: grid; gap: 8px; }
+.wb-stars { display: flex; gap: 2px; margin-inline-start: -6px; }
+.wb-stars button { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; padding: 0; color: var(--wb-edge-strong); background: none; border: 0; border-radius: var(--w-radius-sm); cursor: pointer; transition: color var(--wb-base); }
+.wb-stars svg { fill: transparent; scale: 0.88; transition: scale var(--wb-move), fill var(--wb-base); }
+.wb-stars button.is-on { color: var(--wb-ink); }
+.wb-stars button.is-on svg { fill: var(--wb-hue); scale: 1; }
+.wb-stars button:hover:not(:disabled) svg { scale: 1.16; }
+.wb-stars button:active:not(:disabled) svg { scale: 0.8; }
+.wb-stars button:disabled { cursor: default; }
+.wb--hud .wb-stars button { min-width: 30px; min-height: 30px; }
+
+/* Actions are rows the width of the card, each with the exact words it will send. */
+.wb-actions { display: grid; margin-inline: calc(var(--wb-pad) * -1); }
+.wb-action { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; width: 100%; padding: 13px var(--wb-pad); font: inherit; text-align: start; color: var(--wb-ink); background: transparent; border: 0; cursor: pointer; transition: background-color var(--wb-base); }
+.wb-action + .wb-action::before { content: ""; position: absolute; top: 0; inset-inline: calc(var(--wb-pad) + 46px) var(--wb-pad); height: 1px; background: var(--wb-edge); }
+.wb-action:hover { background: var(--wb-edge); }
+.wb-action:focus-visible { outline-offset: -3px; }
+.wb-action > .w-tile { grid-row: 1 / span 2; }
+.wb-action-label { display: flex; align-items: center; gap: 9px; font-weight: var(--w-weight-semibold); }
+.wb-action-go { flex: none; margin-inline-start: auto; color: var(--wb-ink-soft); transition: translate var(--wb-move); }
+.wb-action:hover .wb-action-go { color: var(--wb-ink); translate: 3px -3px; }
+.wb-action-job { grid-column: 2; font-size: var(--w-text-meta); color: var(--wb-ink-soft); unicode-bidi: isolate; overflow-wrap: break-word; }
+.wb--hud .wb-action { padding-block: 8px; column-gap: 12px; }
+.wb--hud .wb-action-job { font-size: var(--w-text-small); }
+.wb--app .wb-actions:last-child { margin-bottom: -11px; }
+/* Over `.wb-kv dd`'s flex, or a key-value row never clamps (t9-vf-02). */
+.wb-kv dd.wb-clamp-1 { display: -webkit-box; }
+
+.wb-tabs { display: grid; gap: 18px; justify-items: start; }
+.wb-tabs > [role="tabpanel"] { min-width: 0; max-width: 100%; }
+/* Every tab shows: more than fit take a second line. */
+.wb-tablist { isolation: isolate; display: flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 3px; background: var(--wb-track); border-radius: 13px; }
+.wb-tablist button { position: relative; flex: none; max-width: 100%; padding: 7px 17px; font: inherit; font-size: var(--w-text-meta); font-weight: var(--w-weight-semibold); color: var(--wb-ink-soft); white-space: nowrap; background: none; border: 0; border-radius: 10px; cursor: pointer; transition: color var(--wb-base); }
+.wb-tablist button:hover { color: var(--wb-ink); }
+.wb-tablist button[aria-selected="true"] { color: var(--wb-on-hue); }
+/* The picked tab is highlighted by hand; the ink edge is what marks it for eyes that see little yellow. */
+.wb-tab-pill { position: absolute; inset: 0; background: var(--wb-hue); border: 1.5px solid var(--wb-ink); border-radius: 9px 13px 8px 12px / 12px 9px 13px 8px; transform-origin: 0 50%; }
+/* Over the marker, also while it slides past from another tab. */
+.wb-tablist button > span { position: relative; z-index: 1; display: block; overflow: hidden; text-overflow: ellipsis; }
+.wb--hud .wb-tablist button { padding-inline: 11px; }
+.wb-tablist button:focus-visible { outline-offset: -2px; }
+
+.wb-accordion { display: grid; }
+.wb-accordion details + details { border-top: 1px solid var(--wb-edge); }
+.wb-accordion summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; font-size: var(--w-text-lead); font-weight: var(--w-weight-semibold); border-radius: var(--w-radius-xs); cursor: pointer; list-style: none; overflow-wrap: break-word; }
+.wb-accordion details:first-child summary { padding-top: 2px; }
+.wb-accordion summary::-webkit-details-marker { display: none; }
+.wb-chevron { flex: none; color: var(--wb-ink-soft); transition: rotate var(--wb-move); }
+.wb-accordion details[open] .wb-chevron { rotate: 180deg; }
+.wb-accordion .wb-md { padding-bottom: 16px; color: var(--wb-ink-soft); }
+
+/* ---------- The first look ---------- */
+/* A block draws itself in once (motion.tsx useEntrance puts data-enter on, and takes it off again): figures and the
+   first rows rise, bars and lines grow. Without it, everything below is simply at its end. */
+.wb[data-enter] :is(.wb-stat-value, .wb-bigtime, .wb-countdown-units, .wb-weather-icon) { animation: wb-rise var(--w-dur-spring) var(--w-spring) both; }
+.wb[data-enter] .wb-rowset > :nth-child(-n + 8) { animation: wb-rise var(--w-dur-spring) calc(var(--wb-turn, 0) * var(--w-stagger)) var(--w-spring) both; }
+.wb-rowset > :nth-child(2) { --wb-turn: 1; }
+.wb-rowset > :nth-child(3) { --wb-turn: 2; }
+.wb-rowset > :nth-child(4) { --wb-turn: 3; }
+.wb-rowset > :nth-child(5) { --wb-turn: 4; }
+.wb-rowset > :nth-child(6) { --wb-turn: 5; }
+.wb-rowset > :nth-child(7) { --wb-turn: 6; }
+.wb-rowset > :nth-child(8) { --wb-turn: 7; }
+.wb[data-enter] .wb-bar > i { animation: wb-fill calc(var(--w-dur-spring) * 1.4) var(--w-ease-settle) both; }
+.wb[data-enter] .wb-hbar-track > span { animation: wb-grow-x var(--w-dur-spring) calc(var(--i, 0) * var(--w-stagger)) var(--w-spring) both; }
+.wb[data-enter] .wb-vbar-track > span:first-child { animation: wb-grow-y var(--w-dur-spring) calc(var(--i, 0) * var(--w-stagger)) var(--w-spring) both; }
+.wb[data-enter] .wb-vbar-value { animation: wb-show var(--w-dur-base) calc(var(--i, 0) * var(--w-stagger) + var(--w-dur-base)) var(--w-ease-settle) both; }
+.wb[data-enter] .wb-draw { animation: wb-draw calc(var(--w-dur-spring) * 1.6) var(--w-ease-settle) both; }
+.wb[data-enter] .wb-end { animation: wb-show var(--w-dur-base) var(--w-dur-spring) var(--w-ease-settle) both; }
+.wb[data-enter] .wb-donut-arc { stroke-dasharray: 1 1; animation: wb-trace calc(var(--w-dur-spring) * 1.4) var(--w-ease-settle) both; }
+@keyframes wb-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes wb-show { from { opacity: 0; } }
+@keyframes wb-fill { from { transform: translateX(-100%); } }
+@keyframes wb-grow-x { from { transform: scaleX(0); } }
+@keyframes wb-grow-y { from { transform: scaleY(0); } }
+@keyframes wb-trace { from { stroke-dashoffset: 1; } }
+/* Past its box at the end, so the round ends of the line are never cut. */
+@keyframes wb-draw { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+
+/* Less motion: every end state at once, and nothing that repeats. */
+@media (prefers-reduced-motion: reduce) {
+  .wb *, .wb *::before, .wb *::after { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }
+  .wb-btn:hover, .wb-btn:active, .wb-iconbtn:hover, .wb-iconbtn:active, .wb-embed:hover .wb-embed-thumb, .wb a:hover .w-tile, .wb-action:hover .wb-action-go { translate: 0 0; scale: 1; rotate: 0deg; }
+}
+
+/* Windows High Contrast repaints every background and drops every shadow, so a mark drawn as one says its colour
+   here. The switch copies the design switch's rules (.w-switch), with the knob as the <span> (vc-hunt-M25). */
+@media (forced-colors: active) {
+  .wb--app { border: 1px solid CanvasText; }
+  .wb-switch { border: 1px solid ButtonText; }
+  .wb-switch > span { background: ButtonText; }
+  .wb-switch[aria-checked="true"] { background: Highlight; }
+  .wb-switch[aria-checked="true"] > span { background: HighlightText; }
+  .wb-btn, .wb-iconbtn, .wb-pill, .wb-kanban-card, .wb-avatar, .wb-tablist { border: 1px solid ButtonText; }
+  .wb-series-one, .wb-series-s1 { --wb-sc: CanvasText; }
+  /* Few system colours differ in every contrast theme, so the later ones are lighter steps of the first two. */
+  .wb-series-s2 { --wb-sc: Highlight; }
+  .wb-series-s3 { --wb-sc: color-mix(in srgb, CanvasText 55%, Canvas); }
+  .wb-series-s4 { --wb-sc: color-mix(in srgb, Highlight 50%, Canvas); }
+  .wb-series-s5 { --wb-sc: LinkText; }
+  .wb-series-s6, .wb-series-rest { --wb-sc: color-mix(in srgb, CanvasText 30%, Canvas); }
+  /* A second sign beside the colour: each line after the first has its own dashes. */
+  .wb-series-s2 .wb-line { stroke-dasharray: 8 6; }
+  .wb-series-s3 .wb-line { stroke-dasharray: 2 6; }
+  .wb-series-s4 .wb-line { stroke-dasharray: 12 6 2 6; }
+  .wb-chart .wb-series-s5 .wb-line { stroke-dasharray: 5 5; }
+  .wb-bar, .wb-bar > i, .wb-scale-notches i, .wb-day, .wb-day > i, .wb-hbar-track > span, .wb-vbar-track > span:first-child, .wb-end, .wb-legend i, .wb-line-labels i, .wb-range i, .wb-stop, .wb-dot, .wb-heat-cell, .wb-status-mark i, .wb-feed-icon i,
+  .wb-cross, .wb-cal-ev, .wb-cal-day.is-today > .wb-num, .wb-agenda li.is-now::before, .wb-list li::before, .wb-check, button.wb-dot::before, .wb-tab-pill, .wb-slider input { forced-color-adjust: none; }
+  .wb-bar, .wb-day { background: Canvas; border: 1px solid CanvasText; }
+  .wb-bar > i, .wb-bar > i::after, .wb-day > i, .wb-hbar-track > span, .wb-vbar-track > span:first-child, .has-now > :not(.is-now) > .wb-hbar-track > span, .has-now > :not(.is-now) > .wb-vbar-track > span:first-child, .wb-range i, .wb-dot.is-on, .wb-feed-icon i, .wb-cross, ul.wb-list li::before { background: CanvasText; }
+  .wb-scale-notches i { background: CanvasText; }
+  .wb-dial-face { fill: Canvas; stroke: CanvasText; }
+  .wb-dial-wedge { stroke: Highlight; }
+  .wb-dial-hand, .wb-dial-notch { stroke: CanvasText; }
+  .wb-dial-hub { fill: CanvasText; }
+  .wb-day > i { box-shadow: 0 0 0 2px Canvas; }
+  .wb-check > .w-inktick { stroke: CanvasText; }
+  .wb-stop, .wb-check, .wb-status-mark i { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  .is-done > .wb-stop { color: HighlightText; background: Highlight; border-color: Highlight; }
+  button.wb-dot::before { background: Highlight; }
+  /* The strike is a background, so here the words carry a real one. */
+  input:checked ~ .wb-check-text { text-decoration: line-through; }
+  .wb-end, .wb-legend i, .wb-line-labels i { background: var(--wb-sc, CanvasText); }
+  .is-now > .wb-hbar-track > span, .is-now > .wb-vbar-track > span:first-child, .is-busy .wb-status-mark i { background: Highlight; }
+  .wb-cal-ev { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
+  .wb-cal-day.is-today > .wb-num { color: HighlightText; background: Highlight; }
+  .wb-agenda li.is-now::before { background: Canvas; border: 0 solid Highlight; border-inline-start-width: 4px; }
+  .wb-dot { background: Canvas; border: 1px solid GrayText; }
+  button.wb-dot { color: HighlightText; border: 2px solid ButtonText; }
+  .wb-dot.is-today, .wb-heat-cell.is-now { outline: 2px solid Highlight; }
+  .wb-heat-cell { background: Canvas; border: 1px solid GrayText; }
+  .wb-heat-cell.l1 { background: color-mix(in srgb, CanvasText 30%, Canvas); }
+  .wb-heat-cell.l2 { background: color-mix(in srgb, CanvasText 55%, Canvas); }
+  .wb-heat-cell.l3 { background: color-mix(in srgb, CanvasText 78%, Canvas); }
+  .wb-heat-cell.l4 { background: CanvasText; }
+  .wb-line { stroke: var(--wb-sc, CanvasText); }
+  .wb-line-under { stroke: Canvas; }
+  .wb-donut-arc { stroke: var(--wb-sc); }
+  .wb-grid { stroke: GrayText; }
+  .wb-tab-pill { background: Canvas; border: 2px solid Highlight; box-shadow: none; }
+  .wb-slider input::-webkit-slider-runnable-track { background: GrayText; }
+  .wb-slider input::-webkit-slider-thumb { background: Highlight; border-color: Canvas; }
+  .wb:has(.wb-timer.is-finished) { border: 3px solid Highlight; }
+}
+}
+
+/* Outside the layer: App.css lets every paragraph wrap, unlayered, and a number must not. */
+.wb .wb-fit > .wb-stat-value { text-wrap: nowrap; }
+/* Outside it too, over the shared line's own stylesheet: the loading line is ink. */
+.wb .wb-loading .w-line [data-part="wave"] { stroke: var(--wb-ink); }

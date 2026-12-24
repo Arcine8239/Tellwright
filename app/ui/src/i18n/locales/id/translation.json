@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "Umum",
+    "advanced": "Lanjutan",
+    "debug": "Debug",
+    "about": "Tentang"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Mikrofon",
+        "why": "Agar Tellwright dapat mendengar Anda. Audio diubah menjadi teks di komputer ini, dan Tellwright tidak pernah mengunggahnya sendiri."
+      },
+      "accessibility": {
+        "name": "Aksesibilitas",
+        "why": "Agar pintasan Anda berfungsi di semua aplikasi, dan Tellwright dapat mengetik teks di tempat kursor Anda berada."
+      },
+      "errors": {
+        "checkFailed": "Gagal memeriksa izin. Silakan coba lagi.",
+        "requestFailed": "Gagal meminta izin. Silakan coba lagi."
+      },
+      "titleMac": "Dua izin, lalu selesai",
+      "titleWindows": "Satu izin, lalu selesai",
+      "subtitleMac": "macOS meminta persetujuan sebelum aplikasi apa pun dapat mendengar atau mengetik.",
+      "subtitleWindows": "Windows meminta persetujuan sebelum aplikasi apa pun dapat mendengar.",
+      "allow": "Izinkan",
+      "openSettings": "Buka pengaturan",
+      "allowed": "Diizinkan",
+      "waiting": "Menunggu",
+      "turnOnMac": "Aktifkan Whisper di Pengaturan Sistem, lalu kembali ke sini.",
+      "turnOnWindows": "Aktifkan akses mikrofon di Setelan Windows, lalu kembali ke sini.",
+      "hintBoth": "Izinkan keduanya untuk melanjutkan",
+      "hintMicrophone": "Izinkan mikrofon untuk melanjutkan",
+      "welcomeBack": "Selamat datang kembali. Kita lanjutkan dari tadi.",
+      "relaunch": "Pintasan tidak merespons setelah ini? <relaunch>Luncurkan ulang Tellwright</relaunch> dan Anda akan kembali tepat ke sini."
+    },
+    "shell": {
+      "back": "Kembali",
+      "continue": "Lanjutkan",
+      "progress": "Langkah {{step}} dari {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "Suara",
+      "microphone": {
+        "title": "Mikrofon",
+        "description": "Pilih perangkat mikrofon yang Anda inginkan",
+        "placeholder": "Pilih mikrofon...",
+        "loading": "Memuat..."
+      },
+      "audioFeedback": {
+        "label": "Umpan Balik Audio",
+        "description": "Putar suara saat perekaman dimulai dan dihentikan"
+      },
+      "outputDevice": {
+        "title": "Perangkat Keluaran",
+        "description": "Pilih perangkat keluaran audio yang Anda inginkan untuk suara umpan balik",
+        "placeholder": "Pilih perangkat keluaran...",
+        "loading": "Memuat..."
+      },
+      "volume": {
+        "title": "Volume",
+        "description": "Sesuaikan volume suara umpan balik audio"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Eksperimental"
+      },
+      "experimentalToggle": {
+        "label": "Fitur Eksperimental",
+        "description": "Aktifkan fitur eksperimental yang masih dalam pengembangan."
+      },
+      "startHidden": {
+        "label": "Mulai dalam Keadaan Tersembunyi",
+        "description": "Jalankan ke baki sistem tanpa membuka jendela."
+      },
+      "autostart": {
+        "label": "Jalankan saat Komputer Dinyalakan",
+        "description": "Mulai Tellwright secara otomatis saat Anda masuk ke komputer."
+      },
+      "showTrayIcon": {
+        "label": "Tampilkan Ikon Baki Sistem",
+        "description": "Tampilkan ikon Tellwright di baki sistem."
+      },
+      "pasteMethod": {
+        "title": "Metode Tempel",
+        "description": "Pilih cara teks dimasukkan. Langsung: mensimulasikan pengetikan melalui masukan sistem. Tidak Ada: melewati proses tempel dan hanya memperbarui riwayat/papan klip.",
+        "options": {
+          "clipboard": "Papan klip ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Papan klip (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Papan klip (Shift+Insert)",
+          "direct": "Langsung",
+          "none": "Tidak Ada",
+          "externalScript": "Skrip Eksternal"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "Alat Pengetikan",
+        "description": "Pilih alat pengetikan Linux yang digunakan untuk metode tempel Langsung. Otomatis akan mendeteksi dan menggunakan alat terbaik yang tersedia untuk sistem Anda.",
+        "options": {
+          "auto": "Otomatis (Direkomendasikan)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Penanganan Papan Klip",
+        "description": "Jangan Ubah Papan Klip akan mempertahankan isi papan klip saat ini setelah transkripsi. Salin ke Papan Klip akan membiarkan hasil transkripsi tetap berada di papan klip setelah ditempel.",
+        "options": {
+          "dontModify": "Jangan Ubah Papan Klip",
+          "copyToClipboard": "Salin ke Papan Klip"
+        }
+      },
+      "autoSubmit": {
+        "title": "Kirim Otomatis",
+        "description": "Kirim kombinasi tombol yang dipilih secara otomatis setelah teks dimasukkan. Cmd+Enter berlaku di macOS, sedangkan Windows/Linux menggunakan Super+Enter.",
+        "options": {
+          "off": "Nonaktif",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Kata Khusus",
+        "description": "Bantu model yang didukung mengenali nama dan istilah khusus. Koreksi fuzzy saat ini terbatas pada kata yang menggunakan huruf A–Z dan angka.",
+        "placeholder": "Tambahkan kata",
+        "add": "Tambah",
+        "remove": "Hapus {{word}}",
+        "duplicate": "\"{{word}}\" sudah ada"
+      }
+    },
+    "debug": {
+      "title": "Debug",
+      "logDirectory": {
+        "title": "Direktori Log",
+        "description": "Lokasi penyimpanan file log"
+      },
+      "logLevel": {
+        "title": "Tingkat Log",
+        "description": "Atur tingkat detail pencatatan log"
+      },
+      "liveLogs": {
+        "title": "Log Waktu Nyata",
+        "description": "Tampilkan log aplikasi secara waktu nyata untuk mendiagnosis masalah tanpa membuka file log. Hanya log yang dihasilkan saat panel ini terbuka yang ditampilkan; mengikuti pengaturan Tingkat Log di atas.",
+        "live": "Waktu Nyata",
+        "paused": "Dijeda",
+        "pause": "Jeda",
+        "resume": "Lanjutkan",
+        "copied": "Disalin",
+        "lineCount": "{{count}} baris",
+        "empty": "Menunggu log… Entri akan muncul di sini saat aplikasi menghasilkannya."
+      },
+      "whatsNewPreview": {
+        "title": "Pratinjau Yang Baru",
+        "description": "Buka catatan rilis terbaru yang disertakan tanpa menandainya sebagai telah dilihat",
+        "button": "Pratinjau"
+      },
+      "soundTheme": {
+        "label": "Tema Suara",
+        "description": "Pilih tema suara untuk umpan balik saat perekaman dimulai dan dihentikan"
+      },
+      "muteWhileRecording": {
+        "label": "Bisukan Saat Merekam",
+        "description": "Bisukan audio sistem selama perekaman"
+      },
+      "appendTrailingSpace": {
+        "label": "Tambahkan Spasi di Akhir",
+        "description": "Tambahkan spasi setelah transkripsi ditempel"
+      },
+      "keyboardImplementation": {
+        "title": "Implementasi Keyboard",
+        "description": "Pilih backend pintasan keyboard.",
+        "bindingsReset": "Pintasan keyboard tidak kompatibel dan telah dikembalikan ke nilai awal"
+      },
+      "pasteDelay": {
+        "title": "Jeda Tempel (Sebelum)",
+        "description": "Jeda (dalam milidetik) setelah menyalin teks sebelum mengirim perintah tempel. Tingkatkan jika tidak ada yang ditempel."
+      },
+      "pasteDelayAfter": {
+        "title": "Jeda Tempel (Sesudah)",
+        "description": "Jeda (dalam milidetik) setelah perintah tempel dikirim sebelum mengembalikan isi papan klip sebelumnya. Tingkatkan jika isi papan klip lama yang ditempel alih-alih transkripsi."
+      },
+      "reliablePaste": {
+        "title": "Tempel Lebih Andal (Beta)",
+        "description": "Kembalikan papan klip hanya setelah aplikasi target benar-benar membaca transkripsi, bukan setelah jeda tetap. Ditujukan untuk memperbaiki kasus isi papan klip lama yang tertempel saat sistem sedang terbebani. Memerlukan metode tempel papan klip; hanya macOS dan Windows."
+      },
+      "recordingBuffer": {
+        "title": "Buffer Perekaman Tambahan",
+        "description": "Waktu tambahan (dalam milidetik) untuk terus merekam setelah Anda melepas tombol agar audio di bagian akhir tetap tertangkap. 0 = tanpa buffer tambahan."
+      },
+      "keyboardDiagnostic": {
+        "title": "Diagnostik Keyboard",
+        "description": "Memeriksa apakah peristiwa keyboard mencapai Tellwright. Hanya jumlah peristiwa yang dicatat — bukan tombol yang Anda tekan.",
+        "run": "Jalankan diagnostik 10 dtk",
+        "running": "Mendengarkan… tekan pintasan Anda beberapa kali (mis. Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "aktif",
+        "disabled": "nonaktif",
+        "holder": "ditahan oleh {{name}} (pid {{pid}})",
+        "holderUnknown": "tidak ada aplikasi penahan yang terdeteksi",
+        "keyDown": "Tombol ditekan",
+        "keyUp": "Tombol dilepas",
+        "flagsChanged": "Tombol pengubah",
+        "mouse": "Mouse",
+        "verdictBlocked": "Secure Input memblokir peristiwa tombol — pintasan keyboard tidak dapat berfungsi sampai masalah ini diselesaikan.",
+        "verdictSuspicious": "Peristiwa tombol pengubah diterima, tetapi tidak ada peristiwa tombol — sesuatu memblokir input tombol meskipun Secure Input dilaporkan nonaktif. Harap laporkan ini di GitHub.",
+        "verdictOk": "Peristiwa tombol mencapai Tellwright secara normal.",
+        "verdictNoEvents": "Tidak ada peristiwa yang tertangkap — apakah Anda menekan tombol selama pengujian?",
+        "failed": "Diagnostik gagal: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Tentang",
+      "version": {
+        "title": "Versi",
+        "description": "Versi Tellwright saat ini"
+      },
+      "whatsNewUpdates": {
+        "label": "Tampilkan Yang Baru",
+        "description": "Tampilkan catatan rilis setelah Tellwright diperbarui"
+      },
+      "appDataDirectory": {
+        "title": "Direktori Data Aplikasi",
+        "description": "Lokasi Tellwright menyimpan datanya"
+      },
+      "sourceCode": {
+        "title": "Kode Sumber",
+        "description": "Lihat kode sumber dan berkontribusi",
+        "button": "Lihat di GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Dukung Pengembangan",
+        "description": "Bantu kami terus mengembangkan Tellwright",
+        "button": "Donasi"
+      },
+      "acknowledgments": {
+        "title": "Ucapan Terima Kasih",
+        "ggml": {
+          "title": "ggml",
+          "description": "Pustaka tensor berkinerja tinggi untuk inferensi pembelajaran mesin di perangkat",
+          "details": "Fitur ucapan-ke-teks lokal Tellwright dibangun menggunakan transcribe.cpp dan ggml. Terima kasih kepada Georgi Gerganov dan para kontributor atas karya luar biasa mereka."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Baru di Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "Posisi pemutaran",
+    "resetSetting": "Atur ulang {{setting}} ke nilai bawaan",
+    "loading": "Memuat...",
+    "delete": "Hapus",
+    "close": "Tutup",
+    "open": "Buka",
+    "copy": "Salin",
+    "clear": "Bersihkan",
+    "noOptionsFound": "Tidak ada opsi yang ditemukan"
+  },
+  "errors": {
+    "loadDirectory": "Kesalahan saat memuat direktori: {{error}}",
+    "micPermissionDeniedTitle": "Akses Mikrofon Ditolak",
+    "micPermissionDenied": {
+      "generic": "Akses mikrofon ditolak oleh sistem operasi. Berikan izin mikrofon di pengaturan sistem Anda.",
+      "windows": "Aktifkan akses mikrofon di Settings → Privacy & security → Microphone (termasuk akses aplikasi desktop).",
+      "macos": "Berikan akses mikrofon di System Settings → Privacy & Security → Microphone.",
+      "linux": "Berikan akses mikrofon di pengaturan suara atau privasi sistem Anda."
+    },
+    "noInputDeviceTitle": "Mikrofon Tidak Ditemukan",
+    "noInputDevice": "Tidak ada perangkat masukan audio yang terdeteksi. Hubungkan mikrofon atau headset lalu coba lagi.",
+    "microphoneSilentTitle": "Mikrofon Senyap",
+    "microphoneSilent": "Mikrofon Anda hanya mengirim keheningan. Pastikan mikrofon tidak dibisukan, atau pilih mikrofon lain di Pengaturan.",
+    "recordingFailedTitle": "Gagal Memulai Perekaman",
+    "modelLoadFailed": "Tellwright tidak dapat memuat model ini. Coba lagi atau pilih model lain.",
+    "modelLoadFailedTitle": "Gagal Memuat Model",
+    "pasteFailedTitle": "Gagal Menempelkan Teks",
+    "pasteFailed": "Teks tidak dapat ditempelkan ke aplikasi aktif.",
+    "pasteBlockedElevatedTitle": "Gagal Tempel ke Aplikasi Admin",
+    "pasteBlockedElevated": "Aplikasi aktif berjalan sebagai administrator, jadi Tellwright tidak dapat menempel ke dalamnya. Anda dapat menyalin transkrip dari Riwayat.",
+    "postProcessFailedTitle": "Ditempel Tanpa Pascaproses",
+    "postProcessFailed": "Pascaproses tidak selesai, jadi transkrip ditempelkan apa adanya.",
+    "filePostProcessFailedTitle": "Ditranskripsi Tanpa Pascaproses",
+    "filePostProcessFailed": "Pascaproses tidak selesai, jadi transkrip disimpan apa adanya.",
+    "fileTranscriptionFailedTitle": "Transkripsi File Gagal",
+    "transcriptionFailedTitle": "Transkripsi Gagal"
+  },
+  "notices": {
+    "errorOne": "{{n}} kesalahan",
+    "errorMany": "{{n}} kesalahan",
+    "warningOne": "{{n}} peringatan",
+    "warningMany": "{{n}} peringatan",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Bahasa Aplikasi",
+    "description": "Ubah bahasa antarmuka Tellwright"
+  },
+  "theme": {
+    "title": "Tema Aplikasi",
+    "description": "Pilih apakah Tellwright mengikuti tema sistem atau selalu menggunakan tema terang atau gelap",
+    "options": {
+      "system": "Sistem",
+      "light": "Terang",
+      "dark": "Gelap"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} mungkin memblokir 1 pintasan",
+    "blockedWithCulprit_other": "{{name}} mungkin memblokir {{count}} pintasan",
+    "blockedNoCulprit_one": "macOS untuk sementara memblokir 1 pintasan",
+    "blockedNoCulprit_other": "macOS untuk sementara memblokir {{count}} pintasan",
+    "recorderBlockedWithCulprit": "{{name}} mungkin memblokir perubahan pintasan",
+    "recorderBlockedNoCulprit": "macOS untuk sementara memblokir perubahan pintasan",
+    "learnMore": "Cara memperbaiki",
+    "dismiss": "Tutup"
+  }
+}

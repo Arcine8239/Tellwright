@@ -1,0 +1,6 @@
+[env]
+# sherpa-onnx-sys downloads its libraries at build time, unchecked, when this is unset. This value is not a folder, so a
+# build fails closed instead. Set the real environment variable (it wins over this one) to the hash-checked copy that
+# app/ai/scripts/fetch-models.ps1 downloads:
+#   <models folder>\sherpa-onnx-lib-v2.0.3\sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib\lib
+SHERPA_ONNX_LIB_DIR = "UNSET-set-SHERPA_ONNX_LIB_DIR-to-the-models-folder-lib"

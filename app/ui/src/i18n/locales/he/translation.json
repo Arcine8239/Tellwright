@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "כללי",
+    "advanced": "מתקדם",
+    "debug": "ניפוי שגיאות",
+    "about": "אודות"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "מיקרופון",
+        "why": "כדי ש-Tellwright ישמע אותך. השמע הופך לטקסט במחשב הזה, ו-Tellwright לא מעלה אותו מיוזמתו."
+      },
+      "accessibility": {
+        "name": "נגישות",
+        "why": "כדי שקיצור המקשים שלך יעבוד בכל אפליקציה, ו-Tellwright יוכל להקליד את הטקסט איפה שהסמן נמצא."
+      },
+      "errors": {
+        "checkFailed": "בדיקת ההרשאות נכשלה. נסה שוב.",
+        "requestFailed": "בקשת ההרשאה נכשלה. נסה שוב."
+      },
+      "titleMac": "שתי הרשאות ואתה מוכן",
+      "titleWindows": "הרשאה אחת ואתה מוכן",
+      "subtitleMac": "macOS שואלת לפני שאפליקציה יכולה להאזין או להקליד.",
+      "subtitleWindows": "Windows שואלת לפני שאפליקציה יכולה להאזין.",
+      "allow": "אפשר",
+      "openSettings": "פתח הגדרות",
+      "allowed": "מאושר",
+      "waiting": "ממתין",
+      "turnOnMac": "הפעל את Whisper בהגדרות המערכת ואז חזור לכאן.",
+      "turnOnWindows": "הפעל גישה למיקרופון ב-הגדרות Windows ואז חזור לכאן.",
+      "hintBoth": "אשר את שתיהן כדי להמשיך",
+      "hintMicrophone": "אשר את המיקרופון כדי להמשיך",
+      "welcomeBack": "ברוך שובך. ממשיכים מהמקום שבו עצרת.",
+      "relaunch": "קיצור המקשים לא מגיב אחרי זה? <relaunch>הפעל מחדש את Tellwright</relaunch> ותחזור בדיוק לכאן."
+    },
+    "shell": {
+      "back": "חזרה",
+      "continue": "המשך",
+      "progress": "שלב {{step}} מתוך {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "שמע",
+      "microphone": {
+        "title": "מיקרופון",
+        "description": "בחר את המיקרופון המועדף עליך",
+        "placeholder": "בחר מיקרופון...",
+        "loading": "טוען..."
+      },
+      "audioFeedback": {
+        "label": "משוב קולי",
+        "description": "נגן צליל כשההקלטה מתחילה ומסתיימת"
+      },
+      "outputDevice": {
+        "title": "התקן פלט",
+        "description": "בחר את התקן השמע המועדף עליך עבור צלילי המשוב",
+        "placeholder": "בחר התקן פלט...",
+        "loading": "טוען..."
+      },
+      "volume": {
+        "title": "עוצמת קול",
+        "description": "כוונן את עוצמת צלילי המשוב"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "ניסיוני"
+      },
+      "experimentalToggle": {
+        "label": "תכונות ניסיוניות",
+        "description": "הפעל תכונות ניסיוניות שעדיין נמצאות בפיתוח."
+      },
+      "startHidden": {
+        "label": "התחל מוסתר",
+        "description": "הפעל לתוך מגש המערכת בלי לפתוח את החלון."
+      },
+      "autostart": {
+        "label": "הפעל עם עליית המערכת",
+        "description": "הפעל את Tellwright אוטומטית כשאתה מתחבר למחשב."
+      },
+      "showTrayIcon": {
+        "label": "הצג אייקון במגש",
+        "description": "הצג את האייקון של Tellwright במגש המערכת."
+      },
+      "pasteMethod": {
+        "title": "שיטת הדבקה",
+        "description": "בחר איך הטקסט יוכנס. ישיר: מדמה הקלדה דרך קלט המערכת. ללא: מדלג על הדבקה ומעדכן רק היסטוריה/לוח.",
+        "options": {
+          "clipboard": "לוח ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "לוח (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "לוח (Shift+Insert)",
+          "direct": "ישיר",
+          "none": "ללא",
+          "externalScript": "סקריפט חיצוני"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "כלי הקלדה",
+        "description": "בחר איזה כלי הקלדה בלינוקס ישמש עבור הדבקה ישירה. מצב אוטומטי יזהה וישתמש בכלי המתאים ביותר למערכת שלך.",
+        "options": {
+          "auto": "אוטומטי (מומלץ)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "התנהגות הלוח",
+        "description": "אל תשנה את הלוח ישמור על תוכן הלוח הנוכחי שלך אחרי התמלול. העתק ללוח ישאיר את תוצאת התמלול בלוח אחרי ההדבקה.",
+        "options": {
+          "dontModify": "אל תשנה את הלוח",
+          "copyToClipboard": "העתק ללוח"
+        }
+      },
+      "autoSubmit": {
+        "title": "שליחה אוטומטית",
+        "description": "שלח אוטומטית את צירוף המקשים שנבחר אחרי הכנסת הטקסט. ב-macOS יופעל Cmd+Enter, וב-Windows/Linux יופעל Super+Enter.",
+        "options": {
+          "off": "כבוי",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "מילים מותאמות אישית",
+        "description": "עזרו למודלים נתמכים לזהות שמות ומונחים מקצועיים. תיקון בקירוב מוגבל כרגע למילים המשתמשות באותיות A–Z ובמספרים.",
+        "placeholder": "הוסף מילה",
+        "add": "הוסף",
+        "remove": "הסר את {{word}}",
+        "duplicate": "\"{{word}}\" כבר קיימת"
+      }
+    },
+    "debug": {
+      "title": "ניפוי שגיאות",
+      "logDirectory": {
+        "title": "תיקיית לוגים",
+        "description": "המיקום שבו נשמרים קבצי הלוג"
+      },
+      "logLevel": {
+        "title": "רמת לוג",
+        "description": "הגדר את רמת הפירוט של הלוגים"
+      },
+      "liveLogs": {
+        "title": "לוגים בזמן אמת",
+        "description": "הצג את לוגי האפליקציה בזמן אמת כדי לאבחן בעיות בלי לפתוח את קובץ הלוג. מוצגים רק לוגים שנוצרו בזמן שחלונית זו פתוחה; מתחשב בהגדרת «רמת לוג» שלמעלה.",
+        "live": "בזמן אמת",
+        "paused": "מושהה",
+        "pause": "השהה",
+        "resume": "המשך",
+        "copied": "הועתק",
+        "lineCount": "{{count}} שורות",
+        "empty": "ממתין ללוגים… רשומות יופיעו כאן כשהאפליקציה תפיק אותן."
+      },
+      "whatsNewPreview": {
+        "title": "תצוגה מקדימה של מה חדש",
+        "description": "פתח את הערת הגרסה המצורפת האחרונה בלי לסמן אותה כנצפתה",
+        "button": "תצוגה מקדימה"
+      },
+      "soundTheme": {
+        "label": "ערכת צלילים",
+        "description": "בחר ערכת צלילים להתחלה ולסיום ההקלטה"
+      },
+      "muteWhileRecording": {
+        "label": "השתק בזמן הקלטה",
+        "description": "השתק את שמע המערכת בזמן הקלטה"
+      },
+      "appendTrailingSpace": {
+        "label": "הוסף רווח בסוף",
+        "description": "הוסף רווח אחרי התמלול המודבק"
+      },
+      "keyboardImplementation": {
+        "title": "מימוש מקלדת",
+        "description": "בחר את מנגנון קיצורי המקלדת.",
+        "bindingsReset": "קיצורי המקלדת לא היו תואמים ואופסו לברירות המחדל"
+      },
+      "pasteDelay": {
+        "title": "השהיית הדבקה (לפני)",
+        "description": "השהיה (במילישניות) לאחר העתקת הטקסט, לפני שליחת צירוף ההדבקה. הגדל אם דבר אינו מודבק."
+      },
+      "pasteDelayAfter": {
+        "title": "השהיית הדבקה (אחרי)",
+        "description": "השהיה (במילישניות) לאחר צירוף ההדבקה, לפני שחזור הלוח הקודם. הגדל אם התוכן הישן של הלוח מודבק במקום התמלול."
+      },
+      "reliablePaste": {
+        "title": "הדבקה אמינה (Beta)",
+        "description": "שחזור הלוח רק אחרי שאפליקציית היעד קוראת בפועל את התמלול, במקום אחרי השהיה קבועה. נועד לתקן הדבקה של תוכן לוח ישן כשהמערכת עמוסה. דורש שיטת הדבקה דרך הלוח; ב-macOS וב-Windows בלבד."
+      },
+      "recordingBuffer": {
+        "title": "באפר הקלטה נוסף",
+        "description": "זמן נוסף (במילישניות) להמשך הקלטה אחרי שחרור המקש, כדי ללכוד סוף דיבור. 0 = בלי באפר נוסף."
+      },
+      "keyboardDiagnostic": {
+        "title": "אבחון מקלדת",
+        "description": "בודק אם אירועי מקלדת מגיעים ל-Tellwright. נרשם רק מספר האירועים — לעולם לא אילו מקשים הקשת.",
+        "run": "הרצת אבחון של 10 שניות",
+        "running": "מאזין… הקש על קיצור המקשים שלך כמה פעמים (למשל Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "מופעל",
+        "disabled": "מושבת",
+        "holder": "מוחזק על ידי {{name}} (pid {{pid}})",
+        "holderUnknown": "אין מחזיק גלוי",
+        "keyDown": "לחיצת מקש",
+        "keyUp": "שחרור מקש",
+        "flagsChanged": "מקשי החלפה",
+        "mouse": "עכבר",
+        "verdictBlocked": "Secure Input חוסם אירועי מקשים — קיצורים הכוללים מקש רגיל לא יוכלו לפעול עד שהבעיה תיפתר.",
+        "verdictSuspicious": "הגיעו אירועים של מקשי החלפה אך לא אירועי מקשים — משהו מדכא מקשים למרות ש-Secure Input מדווח כמושבת. אנא דווח על כך ב-GitHub.",
+        "verdictOk": "אירועי מקשים מגיעים ל-Tellwright כרגיל.",
+        "verdictNoEvents": "לא נקלטו אירועים — האם הקשת על מקשים במהלך הבדיקה?",
+        "failed": "האבחון נכשל: {{error}}"
+      }
+    },
+    "about": {
+      "title": "אודות",
+      "version": {
+        "title": "גרסה",
+        "description": "הגרסה הנוכחית של Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "הצג מה חדש",
+        "description": "הצג הערות גרסה לאחר עדכוני Tellwright"
+      },
+      "appDataDirectory": {
+        "title": "תיקיית נתוני אפליקציה",
+        "description": "המיקום שבו Tellwright שומר את הנתונים שלו"
+      },
+      "sourceCode": {
+        "title": "קוד מקור",
+        "description": "צפה בקוד המקור ותרום",
+        "button": "צפה ב-GitHub"
+      },
+      "supportDevelopment": {
+        "title": "תמיכה בפיתוח",
+        "description": "עזור לנו להמשיך לבנות את Tellwright",
+        "button": "תרומה"
+      },
+      "acknowledgments": {
+        "title": "תודות",
+        "ggml": {
+          "title": "ggml",
+          "description": "הסקה מהירה לביצועים גבוהים עבור מודל זיהוי הדיבור Tellwright של OpenAI",
+          "details": "Tellwright משתמש ב-ggml לתמלול מהיר ומקומי. תודה לעבודה המדהימה של Georgi Gerganov וכל התורמים."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "חדש ב-Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "מיקום ההשמעה",
+    "resetSetting": "איפוס {{setting}} לערך ברירת המחדל",
+    "loading": "טוען...",
+    "delete": "מחק",
+    "close": "סגור",
+    "open": "פתח",
+    "copy": "העתק",
+    "clear": "נקה",
+    "noOptionsFound": "לא נמצאו אפשרויות"
+  },
+  "errors": {
+    "loadDirectory": "שגיאה בטעינת תיקייה: {{error}}",
+    "micPermissionDeniedTitle": "הגישה למיקרופון נדחתה",
+    "micPermissionDenied": {
+      "generic": "מערכת ההפעלה חסמה את הגישה למיקרופון. תן הרשאת מיקרופון בהגדרות המערכת.",
+      "windows": "הפעל גישה למיקרופון ב-Settings > Privacy & security > Microphone, כולל גישה לאפליקציות שולחן עבודה.",
+      "macos": "תן גישה למיקרופון ב-System Settings > Privacy & Security > Microphone.",
+      "linux": "תן גישה למיקרופון דרך הגדרות השמע או הפרטיות במערכת שלך."
+    },
+    "noInputDeviceTitle": "לא נמצא מיקרופון",
+    "noInputDevice": "לא זוהה התקן קלט שמע. חבר מיקרופון או אוזנייה ונסה שוב.",
+    "microphoneSilentTitle": "המיקרופון שקט",
+    "microphoneSilent": "המיקרופון שלח רק שקט. ודאו שהוא לא מושתק, או בחרו מיקרופון אחר בהגדרות.",
+    "recordingFailedTitle": "הפעלת ההקלטה נכשלה",
+    "modelLoadFailed": "Tellwright לא הצליח לטעון את המודל הזה. נסו שוב או בחרו מודל אחר.",
+    "modelLoadFailedTitle": "טעינת המודל נכשלה",
+    "pasteFailedTitle": "ההדבקה נכשלה",
+    "pasteFailed": "לא ניתן היה להדביק את הטקסט ביישום הפעיל.",
+    "pasteBlockedElevatedTitle": "לא ניתן להדביק ביישומי מנהל",
+    "pasteBlockedElevated": "היישום הפעיל רץ כמנהל מערכת, ולכן Tellwright לא יכול להדביק בו. אפשר להעתיק את התמלול מההיסטוריה.",
+    "postProcessFailedTitle": "הודבק ללא עיבוד משלים",
+    "postProcessFailed": "העיבוד המשלים לא הסתיים, ולכן התמלול הודבק כפי שהוא.",
+    "filePostProcessFailedTitle": "תומלל ללא עיבוד משלים",
+    "filePostProcessFailed": "העיבוד המשלים לא הסתיים, ולכן התמלול נשמר כפי שהוא.",
+    "fileTranscriptionFailedTitle": "תמלול הקובץ נכשל",
+    "transcriptionFailedTitle": "התמלול נכשל"
+  },
+  "notices": {
+    "errorOne": "{{n}} שגיאה",
+    "errorMany": "{{n}} שגיאות",
+    "warningOne": "{{n}} אזהרה",
+    "warningMany": "{{n}} אזהרות",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "שפת האפליקציה",
+    "description": "שנה את שפת הממשק של Tellwright"
+  },
+  "theme": {
+    "title": "ערכת נושא של האפליקציה",
+    "description": "בחר אם Tellwright יעקוב אחר ערכת הנושא של המערכת או יישאר בהיר או כהה",
+    "options": {
+      "system": "מערכת",
+      "light": "בהיר",
+      "dark": "כהה"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "ייתכן ש-{{name}} חוסם קיצור דרך אחד",
+    "blockedWithCulprit_other": "ייתכן ש-{{name}} חוסם {{count}} קיצורי דרך",
+    "blockedNoCulprit_one": "macOS חוסם זמנית קיצור דרך אחד",
+    "blockedNoCulprit_other": "macOS חוסם זמנית {{count}} קיצורי דרך",
+    "recorderBlockedWithCulprit": "ייתכן ש-{{name}} חוסם שינויים בקיצורי דרך",
+    "recorderBlockedNoCulprit": "macOS חוסם זמנית שינויים בקיצורי דרך",
+    "learnMore": "איך לתקן את זה",
+    "dismiss": "התעלם"
+  }
+}

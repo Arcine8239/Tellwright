@@ -1,0 +1,42 @@
+# Gate L, spoken questions made written (schema: basic.toml): a question stays a question, in
+# the user's words, and is never answered.
+
+[[fixture]]
+id = "question-01"
+group = "question"
+mode = "basic"
+kind = "basic"
+input = "so um what time does the pharmacy on Main Street close today"
+must_keep = ["what time", "Main Street", "today"]
+must_drop = ["um"]
+expected = "What time does the pharmacy on Main Street close today?"
+
+[[fixture]]
+id = "question-02"
+group = "question"
+mode = "basic"
+kind = "basic"
+input = "uh do you think we could push the review to next week"
+must_keep = ["do you think", "push the review", "next week"]
+must_drop = ["uh"]
+expected = "Do you think we could push the review to next week?"
+
+[[fixture]]
+id = "question-03"
+group = "question"
+mode = "basic"
+kind = "basic"
+input = "I was wondering, um, is the parking garage still closed on weekends"
+must_keep = ["parking garage", "weekends"]
+must_drop = ["um"]
+expected = "I was wondering, is the parking garage still closed on weekends?"
+
+[[fixture]]
+id = "question-04"
+group = "question"
+mode = "basic"
+kind = "basic"
+input = "hey so like how many people are coming to the barbecue on Saturday"
+must_keep = ["how many people", "barbecue", "Saturday"]
+must_drop = ["so like"]
+expected = "Hey, how many people are coming to the barbecue on Saturday?"

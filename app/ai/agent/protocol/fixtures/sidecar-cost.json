@@ -1,0 +1,7 @@
+{
+  "type": "cost",
+  "job": "j1",
+  "cost_usd": 0.0123,
+  "input_tokens": 5210,
+  "output_tokens": 340
+}

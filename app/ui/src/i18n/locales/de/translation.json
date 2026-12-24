@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "Allgemein",
+    "advanced": "Erweitert",
+    "debug": "Debug",
+    "about": "Info"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Mikrofon",
+        "why": "Damit Tellwright dich hören kann. Audio wird auf diesem Computer in Text umgewandelt, und Tellwright lädt es nie von sich aus hoch."
+      },
+      "accessibility": {
+        "name": "Bedienungshilfen",
+        "why": "Damit dein Tastenkürzel in jeder App funktioniert und Tellwright den Text dort eintippen kann, wo dein Cursor steht."
+      },
+      "errors": {
+        "checkFailed": "Berechtigungsprüfung fehlgeschlagen. Bitte erneut versuchen.",
+        "requestFailed": "Berechtigungsanfrage fehlgeschlagen. Bitte erneut versuchen."
+      },
+      "titleMac": "Zwei Berechtigungen, dann bist du startklar",
+      "titleWindows": "Eine Berechtigung, dann bist du startklar",
+      "subtitleMac": "macOS fragt nach, bevor eine App zuhören oder tippen darf.",
+      "subtitleWindows": "Windows fragt nach, bevor eine App zuhören darf.",
+      "allow": "Erlauben",
+      "openSettings": "Einstellungen öffnen",
+      "allowed": "Erlaubt",
+      "waiting": "Warten",
+      "turnOnMac": "Aktiviere Whisper in den Systemeinstellungen und komm dann hierher zurück.",
+      "turnOnWindows": "Aktiviere den Mikrofonzugriff in den Windows-Einstellungen und komm dann hierher zurück.",
+      "hintBoth": "Erlaube beides, um fortzufahren",
+      "hintMicrophone": "Erlaube das Mikrofon, um fortzufahren",
+      "welcomeBack": "Willkommen zurück. Es geht dort weiter, wo du aufgehört hast.",
+      "relaunch": "Tastenkürzel reagiert danach nicht? <relaunch>Tellwright neu starten</relaunch> und du landest direkt wieder hier."
+    },
+    "shell": {
+      "back": "Zurück",
+      "continue": "Weiter",
+      "progress": "Schritt {{step}} von {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "Ton",
+      "microphone": {
+        "title": "Mikrofon",
+        "description": "Bevorzugtes Mikrofon auswählen",
+        "placeholder": "Mikrofon auswählen...",
+        "loading": "Wird geladen..."
+      },
+      "audioFeedback": {
+        "label": "Audio-Feedback",
+        "description": "Ton bei Start und Ende der Aufnahme abspielen"
+      },
+      "outputDevice": {
+        "title": "Ausgabegerät",
+        "description": "Bevorzugtes Audioausgabegerät für Feedback-Töne auswählen",
+        "placeholder": "Ausgabegerät auswählen...",
+        "loading": "Wird geladen..."
+      },
+      "volume": {
+        "title": "Lautstärke",
+        "description": "Lautstärke der Audio-Feedback-Töne anpassen"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Experimentell"
+      },
+      "experimentalToggle": {
+        "label": "Experimentelle Funktionen",
+        "description": "Experimentelle Funktionen aktivieren, die sich noch in Entwicklung befinden."
+      },
+      "startHidden": {
+        "label": "Versteckt starten",
+        "description": "In den Systembereich starten, ohne das Fenster zu öffnen."
+      },
+      "autostart": {
+        "label": "Beim Start ausführen",
+        "description": "Tellwright automatisch beim Anmelden starten."
+      },
+      "showTrayIcon": {
+        "label": "Taskleistensymbol anzeigen",
+        "description": "Das Whisper-Symbol in der Taskleiste anzeigen."
+      },
+      "pasteMethod": {
+        "title": "Einfügemethode",
+        "description": "Wähle, wie Text eingefügt wird. Direkt: simuliert Tippen über Systemeingabe. Keine: überspringt Einfügen, aktualisiert nur Verlauf/Zwischenablage.",
+        "options": {
+          "clipboard": "Zwischenablage ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Zwischenablage (Strg+Umschalt+V)",
+          "clipboardShiftInsert": "Zwischenablage (Umschalt+Einfg)",
+          "direct": "Direkt",
+          "none": "Keine",
+          "externalScript": "Externes Skript"
+        },
+        "externalScriptPlaceholder": "/pfad/zu/ihrem/skript.sh"
+      },
+      "typingTool": {
+        "title": "Eingabetool",
+        "description": "Wähle, welches Linux-Eingabetool für die Direkt-Einfügen-Methode verwendet werden soll. Auto erkennt und verwendet automatisch das beste verfügbare Tool für dein System.",
+        "options": {
+          "auto": "Auto (Empfohlen)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Zwischenablage-Verhalten",
+        "description": "Zwischenablage nicht ändern bewahrt den aktuellen Inhalt nach der Transkription. In Zwischenablage kopieren hinterlässt das Transkriptionsergebnis in der Zwischenablage.",
+        "options": {
+          "dontModify": "Zwischenablage nicht ändern",
+          "copyToClipboard": "In Zwischenablage kopieren"
+        }
+      },
+      "autoSubmit": {
+        "title": "Automatisch absenden",
+        "description": "Sendet nach dem Einfügen von Text automatisch die ausgewählte Tastenkombination. Cmd+Enter gilt für macOS, während Windows/Linux Super+Enter verwenden.",
+        "options": {
+          "off": "Aus",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Benutzerdefinierte Wörter",
+        "description": "Hilf unterstützten Modellen, Namen und Fachbegriffe zu erkennen. Die unscharfe Korrektur ist derzeit auf Wörter mit den Buchstaben A–Z und Zahlen beschränkt.",
+        "placeholder": "Wort hinzufügen",
+        "add": "Hinzufügen",
+        "remove": "{{word}} entfernen",
+        "duplicate": "\"{{word}}\" existiert bereits"
+      }
+    },
+    "debug": {
+      "title": "Debug",
+      "logDirectory": {
+        "title": "Log-Verzeichnis",
+        "description": "Speicherort der Log-Dateien"
+      },
+      "logLevel": {
+        "title": "Log-Level",
+        "description": "Ausführlichkeit der Protokollierung festlegen"
+      },
+      "liveLogs": {
+        "title": "Live-Logs",
+        "description": "Anwendungs-Logs in Echtzeit anzeigen, um Probleme zu diagnostizieren, ohne die Log-Datei zu öffnen. Es werden nur Logs angezeigt, die ausgegeben werden, während dieses Feld geöffnet ist; berücksichtigt die obige Log-Level-Einstellung.",
+        "live": "Live",
+        "paused": "Pausiert",
+        "pause": "Pausieren",
+        "resume": "Fortsetzen",
+        "copied": "Kopiert",
+        "lineCount": "{{count}} Zeilen",
+        "empty": "Warte auf Logs … Einträge erscheinen hier, sobald die App sie ausgibt."
+      },
+      "whatsNewPreview": {
+        "title": "Vorschau der Neuerungen",
+        "description": "Die neuesten gebündelten Versionshinweise öffnen, ohne sie als gesehen zu markieren",
+        "button": "Vorschau"
+      },
+      "soundTheme": {
+        "label": "Sound-Thema",
+        "description": "Sound-Thema für Aufnahme-Start und -Stop-Feedback auswählen"
+      },
+      "muteWhileRecording": {
+        "label": "Während Aufnahme stummschalten",
+        "description": "Systemaudio während der Aufnahme stummschalten"
+      },
+      "appendTrailingSpace": {
+        "label": "Leerzeichen anhängen",
+        "description": "Leerzeichen nach eingefügter Transkription hinzufügen"
+      },
+      "keyboardImplementation": {
+        "title": "Tastatur-Implementierung",
+        "description": "Wähle das Backend für Tastaturkürzel.",
+        "bindingsReset": "Tastaturkürzel waren inkompatibel und wurden auf die Standardwerte zurückgesetzt"
+      },
+      "pasteDelay": {
+        "title": "Einfügeverzögerung (vorher)",
+        "description": "Verzögerung (in Millisekunden) nach dem Kopieren des Textes, bevor der Einfüge-Tastendruck gesendet wird. Erhöhe den Wert, wenn nichts eingefügt wird."
+      },
+      "pasteDelayAfter": {
+        "title": "Einfügeverzögerung (nachher)",
+        "description": "Verzögerung (in Millisekunden) nach dem Einfüge-Tastendruck, bevor deine vorherige Zwischenablage wiederhergestellt wird. Erhöhe den Wert, wenn der alte Inhalt der Zwischenablage statt der Transkription eingefügt wird."
+      },
+      "reliablePaste": {
+        "title": "Zuverlässiges Einfügen (Beta)",
+        "description": "Die Zwischenablage erst wiederherstellen, wenn die Ziel-App die Transkription tatsächlich gelesen hat, statt nach einer festen Verzögerung. Soll verhindern, dass bei Systemlast der alte Inhalt der Zwischenablage eingefügt wird. Erfordert eine Einfügemethode über die Zwischenablage; nur macOS und Windows."
+      },
+      "recordingBuffer": {
+        "title": "Zusätzlicher Aufnahmepuffer",
+        "description": "Zusätzliche Zeit (in Millisekunden), um nach dem Loslassen der Taste weiter aufzunehmen, um nachlaufendes Audio zu erfassen. 0 = kein zusätzlicher Puffer."
+      },
+      "keyboardDiagnostic": {
+        "title": "Tastatur-Diagnose",
+        "description": "Prüft, ob Tastaturereignisse Tellwright erreichen. Es wird nur die Anzahl der Ereignisse erfasst — niemals, welche Tasten du drückst.",
+        "run": "10-Sekunden-Diagnose starten",
+        "running": "Lauscht… drücke dein Tastenkürzel ein paar Mal (z. B. Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "aktiviert",
+        "disabled": "deaktiviert",
+        "holder": "gehalten von {{name}} (pid {{pid}})",
+        "holderUnknown": "kein sichtbarer Verursacher",
+        "keyDown": "Taste gedrückt",
+        "keyUp": "Taste losgelassen",
+        "flagsChanged": "Modifikatoren",
+        "mouse": "Maus",
+        "verdictBlocked": "Secure Input blockiert Tastenereignisse — Tastenkürzel mit einer normalen Taste können erst wieder funktionieren, wenn das behoben ist.",
+        "verdictSuspicious": "Es kamen Modifikator-Ereignisse an, aber keine Tastenereignisse — irgendetwas unterdrückt Tasten, obwohl Secure Input als deaktiviert gemeldet wird. Bitte melde das auf GitHub.",
+        "verdictOk": "Tastenereignisse erreichen Tellwright normal.",
+        "verdictNoEvents": "Keine Ereignisse erfasst — hast du während des Tests Tasten gedrückt?",
+        "failed": "Diagnose fehlgeschlagen: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Info",
+      "version": {
+        "title": "Version",
+        "description": "Aktuelle Version von Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "Neuerungen anzeigen",
+        "description": "Versionshinweise nach Whisper-Updates anzeigen"
+      },
+      "appDataDirectory": {
+        "title": "App-Datenverzeichnis",
+        "description": "Speicherort der Whisper-Daten"
+      },
+      "sourceCode": {
+        "title": "Quellcode",
+        "description": "Quellcode ansehen und beitragen",
+        "button": "Auf GitHub ansehen"
+      },
+      "supportDevelopment": {
+        "title": "Entwicklung unterstützen",
+        "description": "Hilf uns, Tellwright weiterzuentwickeln",
+        "button": "Spenden"
+      },
+      "acknowledgments": {
+        "title": "Danksagungen",
+        "ggml": {
+          "title": "ggml",
+          "description": "Hochleistungs-Inferenz des Whisper-Spracherkennungsmodells von OpenAI",
+          "details": "Tellwright verwendet ggml für schnelle, lokale Sprach-zu-Text-Verarbeitung. Dank an Georgi Gerganov und die Mitwirkenden für ihre großartige Arbeit."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Neu in Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "Wiedergabeposition",
+    "resetSetting": "{{setting}} auf den Standardwert zurücksetzen",
+    "loading": "Wird geladen...",
+    "delete": "Löschen",
+    "close": "Schließen",
+    "open": "Öffnen",
+    "copy": "Kopieren",
+    "clear": "Leeren",
+    "noOptionsFound": "Keine Optionen gefunden"
+  },
+  "errors": {
+    "loadDirectory": "Fehler beim Laden des Verzeichnisses: {{error}}",
+    "micPermissionDeniedTitle": "Mikrofonzugriff verweigert",
+    "micPermissionDenied": {
+      "generic": "Der Mikrofonzugriff wurde vom Betriebssystem verweigert. Bitte erteile die Mikrofonberechtigung in deinen Systemeinstellungen.",
+      "windows": "Aktiviere den Mikrofonzugriff unter Einstellungen → Datenschutz und Sicherheit → Mikrofon (einschließlich Desktop-App-Zugriff).",
+      "macos": "Erteile den Mikrofonzugriff in Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon.",
+      "linux": "Erteile den Mikrofonzugriff in den Sound- oder Datenschutzeinstellungen deines Systems."
+    },
+    "noInputDeviceTitle": "Kein Mikrofon gefunden",
+    "noInputDevice": "Es wurde kein Audio-Eingabegerät erkannt. Bitte schließe ein Mikrofon oder Headset an und versuche es erneut.",
+    "microphoneSilentTitle": "Mikrofon ist stumm",
+    "microphoneSilent": "Dein Mikrofon hat nur Stille geliefert. Prüfe, ob es stummgeschaltet ist, oder wähle unter Einstellungen ein anderes Mikrofon.",
+    "recordingFailedTitle": "Aufnahmestart fehlgeschlagen",
+    "modelLoadFailed": "Tellwright konnte dieses Modell nicht laden. Versuche es erneut oder wähle ein anderes.",
+    "modelLoadFailedTitle": "Modell konnte nicht geladen werden",
+    "pasteFailedTitle": "Text konnte nicht eingefügt werden",
+    "pasteFailed": "Der Text konnte nicht in die aktive Anwendung eingefügt werden.",
+    "pasteBlockedElevatedTitle": "Kein Einfügen in Admin-Apps",
+    "pasteBlockedElevated": "Die aktive Anwendung läuft als Administrator, daher kann Tellwright dort nichts einfügen. Du kannst das Transkript aus dem Verlauf kopieren.",
+    "postProcessFailedTitle": "Ohne Nachbearbeitung eingefügt",
+    "postProcessFailed": "Die Nachbearbeitung wurde nicht abgeschlossen, daher wurde das Transkript unverändert eingefügt.",
+    "filePostProcessFailedTitle": "Ohne Nachbearbeitung transkribiert",
+    "filePostProcessFailed": "Die Nachbearbeitung wurde nicht abgeschlossen, daher wurde das Transkript unverändert gespeichert.",
+    "fileTranscriptionFailedTitle": "Dateitranskription fehlgeschlagen",
+    "transcriptionFailedTitle": "Transkription fehlgeschlagen"
+  },
+  "notices": {
+    "errorOne": "{{n}} Fehler",
+    "errorMany": "{{n}} Fehler",
+    "warningOne": "{{n}} Warnung",
+    "warningMany": "{{n}} Warnungen",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Anwendungssprache",
+    "description": "Sprache der Whisper-Oberfläche ändern"
+  },
+  "theme": {
+    "title": "Anwendungsdesign",
+    "description": "Wählen Sie, ob Tellwright dem Systemthema folgt oder hell bzw. dunkel bleibt",
+    "options": {
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",
+    "blockedWithCulprit_other": "{{name}} blockiert möglicherweise {{count}} Tastenkürzel",
+    "blockedNoCulprit_one": "macOS blockiert vorübergehend 1 Tastenkürzel",
+    "blockedNoCulprit_other": "macOS blockiert vorübergehend {{count}} Tastenkürzel",
+    "recorderBlockedWithCulprit": "{{name}} blockiert möglicherweise Änderungen an Tastenkürzeln",
+    "recorderBlockedNoCulprit": "macOS blockiert vorübergehend Änderungen an Tastenkürzeln",
+    "learnMore": "So behebst du das",
+    "dismiss": "Ausblenden"
+  }
+}

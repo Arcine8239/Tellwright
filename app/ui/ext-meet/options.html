@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tellwright meeting names</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body class="w-root">
+    <main>
+      <h1 class="w-title">Tellwright meeting names</h1>
+      <p class="lede">
+        Puts a real name on everyone in your Google Meet and Zoom web calls. It reads the names, who is talking and the
+        captions on the call page, and sends them only to Tellwright on this PC.
+      </p>
+
+      <form id="pairing" novalidate>
+        <div class="w-field">
+          <label class="w-label" for="port">Port</label>
+          <input class="w-input" id="port" name="port" inputmode="numeric" autocomplete="off" value="47821" required aria-describedby="port-hint" />
+          <span class="w-hint" id="port-hint">Shown in Tellwright, under Settings, Meetings.</span>
+        </div>
+        <div class="w-field">
+          <label class="w-label" for="token">Pairing code</label>
+          <input class="w-input" id="token" name="token" autocomplete="off" spellcheck="false" required aria-describedby="token-hint" />
+          <span class="w-hint" id="token-hint">Copy it from the same place in Tellwright and paste it here.</span>
+        </div>
+        <button class="w-btn w-btn--primary" type="submit">Save and test</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+
+      <section aria-labelledby="tips">
+        <h2 class="w-heading" id="tips">For the best names</h2>
+        <ul>
+          <li>Turn captions on in the call. Tellwright uses them to match words to people.</li>
+          <li>In Zoom, open Participants once per call, so captions can be matched to names.</li>
+          <li>Start meeting notes in Tellwright as usual. This extension only adds the names.</li>
+        </ul>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

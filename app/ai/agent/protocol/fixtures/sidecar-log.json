@@ -1,0 +1,5 @@
+{
+  "type": "log",
+  "job": "j1",
+  "text": "can_use_tool mcp__browseros__take_snapshot toolu_01XyZ: allow"
+}

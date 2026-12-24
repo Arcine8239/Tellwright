@@ -1,0 +1,22 @@
+{
+  "type": "approval_request",
+  "request_id": "toolu_01AbCdEf",
+  "job": "j1",
+  "tool": "mcp__browseros__click",
+  "input": {
+    "page": 1,
+    "element": 4
+  },
+  "summary": "click [4] button \"Member login\" on bookings.example.org: {\"page\":1,\"element\":4}",
+  "detail": "{\"page\":1,\"element\":4}",
+  "element": {
+    "role": "button",
+    "name": "Member login"
+  },
+  "page": {
+    "title": "Bookings",
+    "url": "https://bookings.example.org/"
+  },
+  "risky": false,
+  "rule": "account_settings"
+}

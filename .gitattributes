@@ -1,0 +1,2 @@
+# Third-party notices are pinned by SHA-256 (THIRD-PARTY-NOTICES.md): keep their bytes exact on every checkout.
+app/core/ONNXRUNTIME-THIRD-PARTY-NOTICES.txt -text

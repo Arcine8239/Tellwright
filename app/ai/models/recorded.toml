@@ -1,0 +1,51 @@
+# Launch setting for the text model, measured by P0-SPIKE.
+# D1-LLM launches llama-server with exactly these settings, which are the ones P0-SPIKE measured:
+#   -m <model file> -ngl n_gpu_layers -fa on (flash_attn) --ctx-size ctx_size -ctk/-ctv kv_type
+#   --fit off (fit = false) -np parallel -md <draft file> --spec-type spec_type --spec-draft-n-max spec_draft_n_max
+#   plus --swa-full only when swa_full = true.
+# Model choice: the planner's P0 decision 8 (E4B, D1 option (c); reversible).
+# Numbers and method: docs/room/notes/p0-spike.md.
+#
+# Two roles (t6 Task 15, planner decision 41): [dictation] is the only model loaded in work mode;
+# [meeting] loads only while meeting notes are made. The small-model pick (planner decision 52,
+# provisional) made [dictation] Gemma 4 E2B QAT Q4_0 with ngram speculation; [meeting] stays E4B.
+# When both name the same model, one llama-server serves both (rule 9).
+# model and draft are manifest names (the `name` of a [[model]] entry in manifest.toml), not file names;
+# D1-LLM resolves them to the entry's `file` under the models folder.
+
+# Which model runs the weekly rulesheet: "dictation", or "meeting" (loaded only when idle, rule 6).
+# "meeting" (E4B): learn_models failed on the E2B dictation model (2 of 3 runs)
+# and passes on E4B (planner decision 52, CoS ruling).
+rulesheet_on = "meeting"
+
+[dictation]
+model = "gemma-4-e2b-qat-q4_0"      # file gemma-4-E2B_q4_0-it.gguf (planner decision 52, provisional)
+ctx_size = 8192
+kv_type = "f16"                     # -ctk f16 -ctv f16
+n_gpu_layers = 99                   # -ngl 99 (full offload)
+flash_attn = true                   # -fa on
+fit = false                         # --fit off (the build's default is on and may change unset settings)
+parallel = 1                        # -np 1 (one slot)
+spec_type = "ngram-simple"          # --spec-type ngram-simple (no draft file), as the Operator's window-3 bench ran it
+spec_ngram_size_n = 3               # --spec-ngram-simple-size-n 3
+spec_ngram_size_m = 8               # --spec-ngram-simple-size-m 8
+swa_full = false
+prefix_reuse = true
+need_bytes = 3866760315             # 3688 MiB: model + KV + compute, summed from the server's Vulkan buffer lines (Vulkan0 1495 + Vulkan_Host 2192)
+gate = "provisional"                # window 3 (Gate L v2, t 0.2): meaning 53/60, light median 0.43 s / p90 0.98 s, first text 0.11 s
+
+[meeting]
+model = "gemma-4-e4b-q4"            # file gemma-4-E4B-it-UD-Q4_K_XL.gguf
+draft = "gemma-4-e4b-mtp-draft"     # file mtp-gemma-4-E4B-it.gguf
+ctx_size = 8192
+kv_type = "f16"                     # -ctk f16 -ctv f16
+n_gpu_layers = 99                   # -ngl 99 (full offload)
+flash_attn = true                   # -fa on
+fit = false                         # --fit off (the build's default is on and may change unset settings)
+parallel = 1                        # -np 1 (one slot)
+spec_type = "draft-mtp"             # --spec-type draft-mtp
+spec_draft_n_max = 4                # --spec-draft-n-max 4
+swa_full = false                    # prefix reuse works without it (268 -> 149 prompt tokens); it only adds ~0.3 GB
+prefix_reuse = true
+need_bytes = 6386876416             # 6091 MiB: model + draft + KV + compute, summed from the server's Vulkan buffer lines
+gate = "passed"                     # quiet run: TTFT 0.35 s, short 2.14 s, paragraph 4.15 s (targets 1.5 / 3 / 8 s)

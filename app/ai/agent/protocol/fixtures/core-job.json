@@ -1,0 +1,11 @@
+{
+  "type": "job",
+  "id": "j1",
+  "text": "bookings",
+  "shortcuts": [
+    {
+      "name": "bookings",
+      "steps": "open https://bookings.example.com, click \"Member login\", let BrowserOS's saved login finish"
+    }
+  ]
+}

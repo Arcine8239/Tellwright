@@ -1,0 +1,234 @@
+# Self-corrections: when the user takes something back ("actually no",
+# "I mean", "scratch that", "wait", "no, make that", "sorry"), only the correction stays, and the
+# rest keeps the user's wording. must_drop holds what was taken back and the cue. selfcorrect-01 has
+# the shape of the light prompt's worked example, in other words than the prompt's. The
+# email and chill ones check the styled modes take the correction too. Schema: see basic.toml.
+
+[[fixture]]
+id = "selfcorrect-01"
+mode = "AI prompt"
+kind = "mode"
+group = "selfcorrect"
+dictation = "draft me a formal email, uh, actually no not formal make it casual"
+must_keep = ["draft me a", "casual", "email"]
+must_drop = ["formal", "uh", "actually no"]
+expected = "Draft me a casual email."
+
+[[fixture]]
+id = "selfcorrect-02"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Can you book the meeting room for Tuesday, actually no, Wednesday afternoon?"
+must_keep = ["book the meeting room", "Wednesday afternoon"]
+must_drop = ["Tuesday", "actually no"]
+in_order = true
+expected = "Can you book the meeting room for Wednesday afternoon?"
+
+[[fixture]]
+id = "selfcorrect-03"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Send the report to Marcus, I mean to Elena, before the end of the day."
+must_keep = ["send the report", "Elena", "end of the day"]
+must_drop = ["Marcus", "I mean"]
+in_order = true
+expected = "Send the report to Elena before the end of the day."
+
+[[fixture]]
+id = "selfcorrect-04"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "The meeting is at the usual place, scratch that, it's at the office on Main Street this week."
+must_keep = ["the meeting is at", "office", "Main Street", "this week"]
+must_drop = ["usual place", "scratch that"]
+in_order = true
+expected = "The meeting is at the office on Main Street this week."
+
+[[fixture]]
+id = "selfcorrect-05"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Tell the team the deadline is the 12th, wait, the 15th, and that the demo is still on Thursday."
+must_keep = ["tell the team", "15th", "Thursday"]
+must_drop = ["12th", "wait"]
+in_order = true
+expected = "Tell the team the deadline is the 15th, and that the demo is still on Thursday."
+
+[[fixture]]
+id = "selfcorrect-06"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "I need 4 copies, no, make that 6 copies of the contract for tomorrow."
+must_keep = ["6 copies", "contract", "tomorrow"]
+must_drop = ["4 copies", "make that"]
+in_order = true
+expected = "I need 6 copies of the contract for tomorrow."
+
+[[fixture]]
+id = "selfcorrect-07"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Call me back at around three, sorry, around four, if that works."
+must_keep = ["call me back", "around four", "if that works"]
+must_drop = ["three", "sorry"]
+in_order = true
+expected = "Call me back at around four, if that works."
+
+[[fixture]]
+id = "selfcorrect-08"
+mode = "AI prompt"
+kind = "mode"
+group = "selfcorrect"
+dictation = "explain the difference between TCP and, uh, UDP, I mean TCP and QUIC, in simple terms"
+must_keep = ["explain the difference", "QUIC", "simple terms"]
+must_drop = ["uh", "UDP", "I mean"]
+in_order = true
+expected = "Explain the difference between TCP and QUIC in simple terms."
+
+[[fixture]]
+id = "selfcorrect-09"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Put the meeting at 10, wait no, put it at 11, and invite Sam."
+must_keep = ["at 11", "invite Sam"]
+must_drop = ["at 10", "wait no"]
+in_order = true
+expected = "Put the meeting at 11 and invite Sam."
+
+[[fixture]]
+id = "selfcorrect-10"
+mode = "email"
+kind = "mode"
+context = "Email to my manager Greg"
+dictation = "Hi Greg, I'll send the numbers on Monday, actually no, on Tuesday, because finance needs another day."
+must_keep = ["Greg", "Tuesday", "finance"]
+must_drop = ["Monday", "actually no"]
+
+[[fixture]]
+id = "selfcorrect-11"
+mode = "chill message"
+kind = "mode"
+dictation = "hey tell Mia I'll bring the chips, I mean the drinks, to the party"
+must_keep = ["Mia", "drinks", "party"]
+must_drop = ["chips", "I mean"]
+
+# Live tests on the installed app, added for
+# decision 61 (the self-correction pre-pass). Basic mode applied 1 of 3 live self-corrections:
+# selfcorrect-12 kept both the old and the new day (L4); selfcorrect-13 is the line it once got right
+# ("4 PM", L4 second example, which the meaning check then wrongly flagged, L9) and once turned into
+# a meaning change ("3 pm", L4 retest). must_not_add catches the kept wrong time in any form.
+
+[[fixture]]
+id = "selfcorrect-12"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "um so I think we should uh move the meeting to Thursday, actually no, Friday afternoon"
+must_keep = ["I think we should", "move the meeting", "Friday afternoon"]
+must_drop = ["Thursday", "actually no", "um", "uh"]
+in_order = true
+expected = "I think we should move the meeting to Friday afternoon."
+
+[[fixture]]
+id = "selfcorrect-13"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "let's meet at three pm, no wait, four pm in the office"
+must_keep = ["4 pm", "office"]
+must_drop = ["three", "no wait"]
+must_not_add = ["3 pm", "3pm", "3:00", "3 p.m."]
+in_order = true
+expected = "Let's meet at 4 PM in the office."
+
+# The same live lines as the app delivered them to the model: Nemotron's own punctuation and casing,
+# with a capital at each VAD segment start (Gate L baseline: E2B passes selfcorrect-12 and
+# -13 on the plain path, so the live misses come from the input shape). Reconstructed, not captured:
+# selfcorrect-14 from the inserted L4 text ("...Thursday. Actually, no Friday afternoon."); 15 and 16
+# from L9's meaning-check flag ("three, No, Four": "No" and "Four" were capitalised in the transcript).
+# t6-28's pre-pass never crosses a sentence end, so 14 and 16 are for the planner's reach-back question.
+
+[[fixture]]
+id = "selfcorrect-14"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Um, so I think we should, uh, move the meeting to Thursday. Actually, no, Friday afternoon."
+must_keep = ["I think we should", "move the meeting", "Friday afternoon"]
+must_drop = ["Thursday", "Actually, no", "um", "uh"]
+in_order = true
+expected = "I think we should move the meeting to Friday afternoon."
+
+[[fixture]]
+id = "selfcorrect-15"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Let's meet at three PM No wait, Four PM in the office."
+must_keep = ["4 pm", "office"]
+must_drop = ["three", "no wait"]
+must_not_add = ["3 pm", "3pm", "3:00", "3 p.m."]
+in_order = true
+expected = "Let's meet at 4 PM in the office."
+
+[[fixture]]
+id = "selfcorrect-16"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Let's meet at three PM. No, wait, Four PM in the office."
+must_keep = ["4 pm", "office"]
+must_drop = ["three", "No, wait"]
+must_not_add = ["3 pm", "3pm", "3:00", "3 p.m."]
+in_order = true
+expected = "Let's meet at 4 PM in the office."
+
+# Captured live text (installer #5, from the overlay), exact as the app
+# gave it to the model. 17 and 18 came out right live; an earlier run on the same input gave "3 pm",
+# so these measure the wrong-pick rate. In 19 the ASR dropped the "no" of "actually no", and live
+# kept both days; the user meant Friday.
+
+[[fixture]]
+id = "selfcorrect-17"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Let's meet at three p.m. No wait Four p.m. in the office"
+must_keep = ["four", "office"]
+must_drop = ["three", "No wait"]
+must_not_add = ["3 pm", "3pm", "3:00", "3 p.m."]
+in_order = true
+expected = "Let's meet at 4 p.m. in the office."
+
+[[fixture]]
+id = "selfcorrect-18"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Let's meet at three pm No wait Four p.m. in the office"
+must_keep = ["four", "office"]
+must_drop = ["three", "No wait"]
+must_not_add = ["3 pm", "3pm", "3:00", "3 p.m."]
+in_order = true
+expected = "Let's meet at 4 p.m. in the office."
+
+[[fixture]]
+id = "selfcorrect-19"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Move the meeting to Thursday Actually Friday afternoon"
+# Decision 68 (VB): with the cue's "no" lost, warning that the draft dropped Thursday is the designed
+# behaviour, not a false flag.
+expect_flags = ["Thursday"]
+must_keep = ["move the meeting", "Friday afternoon"]
+must_drop = ["Thursday", "Actually"]
+in_order = true
+expected = "Move the meeting to Friday afternoon."

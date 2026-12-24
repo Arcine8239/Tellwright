@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "一般",
+    "advanced": "詳細設定",
+    "debug": "デバッグ",
+    "about": "概要"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "マイク",
+        "why": "Tellwright があなたの声を聞くために必要です。音声はこのコンピューター上でテキストに変換され、Tellwright が自分からアップロードすることはありません。"
+      },
+      "accessibility": {
+        "name": "アクセシビリティ",
+        "why": "どのアプリでもショートカットが使え、Tellwright がカーソル位置にテキストを入力できるようにします。"
+      },
+      "errors": {
+        "checkFailed": "権限の確認に失敗しました。もう一度お試しください。",
+        "requestFailed": "権限のリクエストに失敗しました。もう一度お試しください。"
+      },
+      "titleMac": "許可は2つだけで準備完了です",
+      "titleWindows": "許可は1つだけで準備完了です",
+      "subtitleMac": "macOS では、アプリが音声を聞いたり入力したりする前に許可が求められます。",
+      "subtitleWindows": "Windows では、アプリが音声を聞く前に許可が求められます。",
+      "allow": "許可",
+      "openSettings": "設定を開く",
+      "allowed": "許可済み",
+      "waiting": "待機中",
+      "turnOnMac": "システム設定で Whisper をオンにして、ここに戻ってください。",
+      "turnOnWindows": "Windows の設定でマイクへのアクセスをオンにして、ここに戻ってください。",
+      "hintBoth": "続けるには両方を許可してください",
+      "hintMicrophone": "続けるにはマイクを許可してください",
+      "welcomeBack": "おかえりなさい。前回の続きから始めます。",
+      "relaunch": "このあとショートカットが反応しない場合は、<relaunch>Tellwright を再起動</relaunch>してください。この画面にすぐ戻れます。"
+    },
+    "shell": {
+      "back": "戻る",
+      "continue": "続ける",
+      "progress": "ステップ {{step}} / {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "サウンド",
+      "microphone": {
+        "title": "マイク",
+        "description": "使用するマイクデバイスを選択",
+        "placeholder": "マイクを選択…",
+        "loading": "読み込み中…"
+      },
+      "audioFeedback": {
+        "label": "オーディオフィードバック",
+        "description": "録音の開始と停止時にサウンドを再生"
+      },
+      "outputDevice": {
+        "title": "出力デバイス",
+        "description": "フィードバック用の音声出力デバイスを選択",
+        "placeholder": "出力デバイスを選択…",
+        "loading": "読み込み中…"
+      },
+      "volume": {
+        "title": "音量",
+        "description": "オーディオフィードバックの音量を調整"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "実験的"
+      },
+      "experimentalToggle": {
+        "label": "実験的な機能",
+        "description": "まだ開発中の実験的な機能を有効にします。"
+      },
+      "startHidden": {
+        "label": "非表示で起動",
+        "description": "ウィンドウを開かずにシステムトレイに起動。"
+      },
+      "autostart": {
+        "label": "起動時に実行",
+        "description": "コンピューターにログインしたときに Tellwright を自動的に起動。"
+      },
+      "showTrayIcon": {
+        "label": "トレイアイコンを表示",
+        "description": "システムトレイに Tellwright のアイコンを表示します。"
+      },
+      "pasteMethod": {
+        "title": "貼り付け方法",
+        "description": "テキストの挿入方法を選択。「直接」はシステム入力でタイピングをシミュレート。「なし」は貼り付けをスキップし、履歴/クリップボードのみ更新。",
+        "options": {
+          "clipboard": "クリップボード ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "クリップボード (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "クリップボード (Shift+Insert)",
+          "direct": "直接",
+          "none": "なし",
+          "externalScript": "外部スクリプト"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "タイピングツール",
+        "description": "直接貼り付け方式で使用する Linux のタイピングツールを選択します。Auto は自動的に最適なツールを検出して使用します。",
+        "options": {
+          "auto": "自動 (推奨)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "クリップボードの処理",
+        "description": "クリップボードを変更しないを選択すると、文字起こし後も現在のクリップボード内容が保持されます。クリップボードにコピーを選択すると、貼り付け後も文字起こし結果がクリップボードに残ります。",
+        "options": {
+          "dontModify": "クリップボードを変更しない",
+          "copyToClipboard": "クリップボードにコピー"
+        }
+      },
+      "autoSubmit": {
+        "title": "自動送信",
+        "description": "テキスト挿入後に選択したキーの組み合わせを自動的に送信します。macOS では Cmd+Enter、Windows/Linux では Super+Enter が適用されます。",
+        "options": {
+          "off": "オフ",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "カスタム単語",
+        "description": "対応モデルが名前や専門用語を認識しやすくします。あいまい補正は現在、A～Zの英字と数字を使用する単語に限定されています。",
+        "placeholder": "単語を追加",
+        "add": "追加",
+        "remove": "{{word}}を削除",
+        "duplicate": "「{{word}}」は既に存在します"
+      }
+    },
+    "debug": {
+      "title": "デバッグ",
+      "logDirectory": {
+        "title": "ログディレクトリ",
+        "description": "ログファイルの保存場所"
+      },
+      "logLevel": {
+        "title": "ログレベル",
+        "description": "ログの詳細度を設定"
+      },
+      "liveLogs": {
+        "title": "ライブログ",
+        "description": "ログファイルを開かずに問題を診断できるよう、アプリのログをリアルタイムで表示します。このパネルを開いている間に出力されたログのみが表示され、上記の「ログレベル」設定に従います。",
+        "live": "ライブ",
+        "paused": "一時停止中",
+        "pause": "一時停止",
+        "resume": "再開",
+        "copied": "コピーしました",
+        "lineCount": "{{count}}行",
+        "empty": "ログを待機中… アプリが出力すると、ここにエントリが表示されます。"
+      },
+      "whatsNewPreview": {
+        "title": "新機能をプレビュー",
+        "description": "最新の同梱リリースノートを既読にせずに開く",
+        "button": "プレビュー"
+      },
+      "soundTheme": {
+        "label": "サウンドテーマ",
+        "description": "録音開始・停止フィードバックのサウンドテーマを選択"
+      },
+      "muteWhileRecording": {
+        "label": "録音中にミュート",
+        "description": "録音中にシステムオーディオをミュート"
+      },
+      "appendTrailingSpace": {
+        "label": "末尾にスペースを追加",
+        "description": "貼り付けた文字起こしの後にスペースを追加"
+      },
+      "keyboardImplementation": {
+        "title": "キーボード実装",
+        "description": "キーボードショートカットのバックエンドを選択してください。",
+        "bindingsReset": "キーボードショートカットに互換性がなかったため、デフォルトにリセットされました"
+      },
+      "pasteDelay": {
+        "title": "貼り付け遅延(前)",
+        "description": "テキストをコピーした後、貼り付けキーを送信する前の遅延(ミリ秒)。何も貼り付けられない場合は増やしてください。"
+      },
+      "pasteDelayAfter": {
+        "title": "貼り付け遅延(後)",
+        "description": "貼り付けキーを送信した後、以前のクリップボードを復元する前の遅延(ミリ秒)。文字起こしではなく古いクリップボードの内容が貼り付けられる場合は増やしてください。"
+      },
+      "reliablePaste": {
+        "title": "確実な貼り付け(Beta)",
+        "description": "固定の遅延ではなく、対象アプリが実際に文字起こしを読み取った後にのみクリップボードを復元します。システム負荷が高いときに古いクリップボードの内容が貼り付けられる問題を解決するための設定です。クリップボードを使う貼り付け方法が必要です。macOS と Windows のみ。"
+      },
+      "recordingBuffer": {
+        "title": "追加録音バッファ",
+        "description": "キーを離した後に録音を続ける追加時間(ミリ秒)。末尾の音声を捕捉するため。0 = 追加バッファなし。"
+      },
+      "keyboardDiagnostic": {
+        "title": "キーボード診断",
+        "description": "キーボードイベントが Tellwright に届いているかを確認します。記録されるのはイベント数のみで、押したキーの内容は記録されません。",
+        "run": "10 秒間の診断を実行",
+        "running": "待機中… ショートカットを数回押してください (例: Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "有効",
+        "disabled": "無効",
+        "holder": "{{name}} (pid {{pid}}) が保持中",
+        "holderUnknown": "保持元は不明",
+        "keyDown": "キー押下",
+        "keyUp": "キー解放",
+        "flagsChanged": "修飾キー",
+        "mouse": "マウス",
+        "verdictBlocked": "Secure Input がキーイベントをブロックしています。解消されるまで、通常キーを含むショートカットは動作しません。",
+        "verdictSuspicious": "修飾キーのイベントは届いていますが、キーイベントは届いていません。Secure Input は無効と報告されているのに、何かがキーを抑制しています。GitHub で報告してください。",
+        "verdictOk": "キーイベントは Tellwright に正常に届いています。",
+        "verdictNoEvents": "イベントを検出できませんでした。テスト中にキーを押しましたか？",
+        "failed": "診断に失敗しました: {{error}}"
+      }
+    },
+    "about": {
+      "title": "概要",
+      "version": {
+        "title": "バージョン",
+        "description": "Tellwright の現在のバージョン"
+      },
+      "whatsNewUpdates": {
+        "label": "新機能を表示",
+        "description": "Tellwright のアップデート後にリリースノートを表示"
+      },
+      "appDataDirectory": {
+        "title": "アプリデータディレクトリ",
+        "description": "Tellwright がデータを保存する場所"
+      },
+      "sourceCode": {
+        "title": "ソースコード",
+        "description": "ソースコードを見て貢献する",
+        "button": "GitHub で見る"
+      },
+      "supportDevelopment": {
+        "title": "開発を支援",
+        "description": "Tellwright の開発を支援してください",
+        "button": "寄付する"
+      },
+      "acknowledgments": {
+        "title": "謝辞",
+        "ggml": {
+          "title": "ggml",
+          "description": "オンデバイス機械学習推論のための高性能テンソルライブラリ",
+          "details": "Tellwright のローカルの音声からテキストへの文字起こしは transcribe.cpp と ggml を基盤としています。Georgi Gerganov 氏と貢献者の皆様の素晴らしい仕事に感謝します。"
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Tellwright v{{version}} の新機能"
+  },
+  "common": {
+    "playbackPosition": "再生位置",
+    "resetSetting": "{{setting}}を既定値に戻す",
+    "loading": "読み込み中…",
+    "delete": "削除",
+    "close": "閉じる",
+    "open": "開く",
+    "copy": "コピー",
+    "clear": "クリア",
+    "noOptionsFound": "オプションが見つかりません"
+  },
+  "errors": {
+    "loadDirectory": "ディレクトリの読み込みエラー: {{error}}",
+    "micPermissionDeniedTitle": "マイクへのアクセスが拒否されました",
+    "micPermissionDenied": {
+      "generic": "オペレーティングシステムによりマイクへのアクセスが拒否されました。システム設定でマイクの許可を付与してください。",
+      "windows": "設定 → プライバシーとセキュリティ → マイク(デスクトップアプリのアクセスを含む)でマイクへのアクセスを有効にしてください。",
+      "macos": "システム設定 → プライバシーとセキュリティ → マイクでマイクへのアクセスを許可してください。",
+      "linux": "システムのサウンドまたはプライバシー設定でマイクへのアクセスを許可してください。"
+    },
+    "noInputDeviceTitle": "マイクが見つかりません",
+    "noInputDevice": "オーディオ入力デバイスが検出されませんでした。マイクまたはヘッドセットを接続してから再試行してください。",
+    "microphoneSilentTitle": "マイクが無音です",
+    "microphoneSilent": "マイクから無音しか届いていません。ミュートになっていないか確認するか、設定で別のマイクを選択してください。",
+    "recordingFailedTitle": "録音の開始に失敗しました",
+    "modelLoadFailed": "このモデルを読み込めませんでした。もう一度試すか、別のモデルを選択してください。",
+    "modelLoadFailedTitle": "モデルの読み込みに失敗しました",
+    "pasteFailedTitle": "テキストの貼り付けに失敗しました",
+    "pasteFailed": "アクティブなアプリにテキストを貼り付けられませんでした。",
+    "pasteBlockedElevatedTitle": "管理者アプリに貼り付けできません",
+    "pasteBlockedElevated": "アクティブなアプリが管理者として実行されているため、Tellwright は貼り付けできません。文字起こしは履歴からコピーできます。",
+    "postProcessFailedTitle": "後処理なしで貼り付けました",
+    "postProcessFailed": "後処理が完了しなかったため、文字起こしをそのまま貼り付けました。",
+    "filePostProcessFailedTitle": "後処理なしで文字起こししました",
+    "filePostProcessFailed": "後処理が完了しなかったため、文字起こしをそのまま保存しました。",
+    "fileTranscriptionFailedTitle": "ファイルの文字起こしに失敗しました",
+    "transcriptionFailedTitle": "文字起こしに失敗しました"
+  },
+  "notices": {
+    "errorOne": "エラー {{n}} 件",
+    "errorMany": "エラー {{n}} 件",
+    "warningOne": "警告 {{n}} 件",
+    "warningMany": "警告 {{n}} 件",
+    "errorsAndWarnings": "{{errors}}、{{warnings}}"
+  },
+  "appLanguage": {
+    "title": "アプリの言語",
+    "description": "Tellwright インターフェースの言語を変更"
+  },
+  "theme": {
+    "title": "アプリのテーマ",
+    "description": "Tellwright をシステムのテーマに合わせるか、ライトまたはダークで固定するかを選択します",
+    "options": {
+      "system": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} が1個のショートカットをブロックしている可能性があります",
+    "blockedWithCulprit_other": "{{name}} が{{count}}個のショートカットをブロックしている可能性があります",
+    "blockedNoCulprit_one": "macOS が一時的に1個のショートカットをブロックしています",
+    "blockedNoCulprit_other": "macOS が一時的に{{count}}個のショートカットをブロックしています",
+    "recorderBlockedWithCulprit": "{{name}} がショートカットの変更をブロックしている可能性があります",
+    "recorderBlockedNoCulprit": "macOS が一時的にショートカットの変更をブロックしています",
+    "learnMore": "解決方法",
+    "dismiss": "閉じる"
+  }
+}

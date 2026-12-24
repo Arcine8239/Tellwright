@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "hud",
+  "description": "Pinned dashboard blocks (G3-BLOCKS).",
+  "windows": [
+    "hud"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "opener:default",
+    "clipboard-manager:allow-write-text"
+  ]
+}

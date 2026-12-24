@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "Geral",
+    "advanced": "Avançado",
+    "debug": "Depuração",
+    "about": "Sobre"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Microfone",
+        "why": "Para o Tellwright poder ouvir você. O áudio vira texto neste computador e o Tellwright nunca o envia por conta própria."
+      },
+      "accessibility": {
+        "name": "Acessibilidade",
+        "why": "Para o seu atalho funcionar em todos os apps e o Tellwright digitar o texto onde está o cursor."
+      },
+      "errors": {
+        "checkFailed": "Erro ao verificar permissões. Por favor, tente novamente.",
+        "requestFailed": "Erro ao solicitar permissão. Por favor, tente novamente."
+      },
+      "titleMac": "Duas permissões e pronto",
+      "titleWindows": "Uma permissão e pronto",
+      "subtitleMac": "O macOS pergunta antes de qualquer app poder ouvir ou digitar.",
+      "subtitleWindows": "O Windows pergunta antes de qualquer app poder ouvir.",
+      "allow": "Permitir",
+      "openSettings": "Abrir ajustes",
+      "allowed": "Permitido",
+      "waiting": "Aguardando",
+      "turnOnMac": "Ative o Whisper em Ajustes do Sistema e depois volte aqui.",
+      "turnOnWindows": "Ative o acesso ao microfone em Configurações do Windows e depois volte aqui.",
+      "hintBoth": "Permita as duas para continuar",
+      "hintMicrophone": "Permita o microfone para continuar",
+      "welcomeBack": "Bem-vindo de volta. Retomando de onde você parou.",
+      "relaunch": "O atalho não responde depois disso? <relaunch>Reinicie o Tellwright</relaunch> e você volta direto para cá."
+    },
+    "shell": {
+      "back": "Voltar",
+      "continue": "Continuar",
+      "progress": "Etapa {{step}} de {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "Som",
+      "microphone": {
+        "title": "Microfone",
+        "description": "Selecione seu dispositivo de microfone preferido",
+        "placeholder": "Selecionar microfone...",
+        "loading": "Carregando..."
+      },
+      "audioFeedback": {
+        "label": "Feedback de Áudio",
+        "description": "Reproduzir som quando a gravação iniciar e parar"
+      },
+      "outputDevice": {
+        "title": "Dispositivo de Saída",
+        "description": "Selecione seu dispositivo de saída de áudio preferido para sons de feedback",
+        "placeholder": "Selecionar dispositivo de saída...",
+        "loading": "Carregando..."
+      },
+      "volume": {
+        "title": "Volume",
+        "description": "Ajustar o volume dos sons de feedback de áudio"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Experimental"
+      },
+      "experimentalToggle": {
+        "label": "Recursos Experimentais",
+        "description": "Ativar recursos experimentais que ainda estão em desenvolvimento."
+      },
+      "startHidden": {
+        "label": "Iniciar Oculto",
+        "description": "Iniciar na bandeja do sistema sem abrir a janela."
+      },
+      "autostart": {
+        "label": "Iniciar na Inicialização",
+        "description": "Iniciar automaticamente o Tellwright quando você fizer login no seu computador."
+      },
+      "showTrayIcon": {
+        "label": "Mostrar ícone na bandeja",
+        "description": "Exibir o ícone do Tellwright na bandeja do sistema."
+      },
+      "pasteMethod": {
+        "title": "Método de Colar",
+        "description": "Escolha como o texto é inserido. Direto: simula digitação via entrada do sistema. Nenhum: ignora colar, apenas atualiza histórico/área de transferência.",
+        "options": {
+          "clipboard": "Área de Transferência ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Área de Transferência (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Área de Transferência (Shift+Insert)",
+          "direct": "Direto",
+          "none": "Nenhum",
+          "externalScript": "Script externo"
+        },
+        "externalScriptPlaceholder": "/caminho/para/seu/script.sh"
+      },
+      "typingTool": {
+        "title": "Ferramenta de digitação",
+        "description": "Escolha qual ferramenta de digitação do Linux usar para o método de colagem direta. Auto detectará e usará automaticamente a melhor ferramenta disponível para o seu sistema.",
+        "options": {
+          "auto": "Auto (Recomendado)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Manipulação da Área de Transferência",
+        "description": "Não Modificar Área de Transferência preserva o conteúdo atual da área de transferência após a transcrição. Copiar para Área de Transferência deixa o resultado da transcrição na área de transferência após colar.",
+        "options": {
+          "dontModify": "Não Modificar Área de Transferência",
+          "copyToClipboard": "Copiar para Área de Transferência"
+        }
+      },
+      "autoSubmit": {
+        "title": "Envio automático",
+        "description": "Envia automaticamente a combinação de teclas selecionada após a inserção do texto. Cmd+Enter aplica-se no macOS, enquanto Windows/Linux usam Super+Enter.",
+        "options": {
+          "off": "Desativado",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Palavras Personalizadas",
+        "description": "Ajude os modelos compatíveis a reconhecer nomes e termos especializados. A correção aproximada está atualmente limitada a palavras que usam letras de A–Z e números.",
+        "placeholder": "Adicionar uma palavra",
+        "add": "Adicionar",
+        "remove": "Remover {{word}}",
+        "duplicate": "\"{{word}}\" já existe"
+      }
+    },
+    "debug": {
+      "title": "Depuração",
+      "logDirectory": {
+        "title": "Diretório de Logs",
+        "description": "Local onde os arquivos de log são armazenados"
+      },
+      "logLevel": {
+        "title": "Nível de Log",
+        "description": "Definir a verbosidade do registro"
+      },
+      "liveLogs": {
+        "title": "Logs ao Vivo",
+        "description": "Transmita os logs do aplicativo em tempo real para diagnosticar problemas sem abrir o arquivo de log. Apenas os logs emitidos enquanto este painel estiver aberto são exibidos; respeita a configuração de Nível de Log acima.",
+        "live": "Ao Vivo",
+        "paused": "Pausado",
+        "pause": "Pausar",
+        "resume": "Retomar",
+        "copied": "Copiado",
+        "lineCount": "{{count}} linhas",
+        "empty": "Aguardando logs… As entradas aparecem aqui à medida que o app as emite."
+      },
+      "whatsNewPreview": {
+        "title": "Pré-visualizar novidades",
+        "description": "Abrir a nota de versão incorporada mais recente sem marcá-la como vista",
+        "button": "Pré-visualizar"
+      },
+      "soundTheme": {
+        "label": "Tema de Som",
+        "description": "Escolha um tema de som para feedback de início e parada de gravação"
+      },
+      "muteWhileRecording": {
+        "label": "Silenciar Durante Gravação",
+        "description": "Silenciar áudio do sistema durante a gravação"
+      },
+      "appendTrailingSpace": {
+        "label": "Adicionar Espaço Final",
+        "description": "Adicionar um espaço após a transcrição colada"
+      },
+      "keyboardImplementation": {
+        "title": "Implementação do Teclado",
+        "description": "Escolha o sistema responsável pelos atalhos de teclado.",
+        "bindingsReset": "Os atalhos de teclado eram incompatíveis e foram redefinidos para os padrões"
+      },
+      "pasteDelay": {
+        "title": "Atraso de colagem (antes)",
+        "description": "Atraso (em milissegundos) após copiar o texto, antes de enviar a tecla de colar. Aumente se nada for colado."
+      },
+      "pasteDelayAfter": {
+        "title": "Atraso de colagem (depois)",
+        "description": "Atraso (em milissegundos) após a tecla de colar, antes de restaurar a área de transferência anterior. Aumente se o conteúdo antigo da área de transferência estiver sendo colado em vez da transcrição."
+      },
+      "reliablePaste": {
+        "title": "Colagem confiável (Beta)",
+        "description": "Restaura a área de transferência somente depois que o aplicativo de destino realmente lê a transcrição, em vez de após um atraso fixo. Serve para corrigir a colagem do conteúdo antigo da área de transferência quando o sistema está sobrecarregado. Requer um método de colar via área de transferência; apenas macOS e Windows."
+      },
+      "recordingBuffer": {
+        "title": "Buffer de gravação extra",
+        "description": "Tempo extra (em milissegundos) para continuar gravando após soltar a tecla, para capturar áudio restante. 0 = sem buffer extra."
+      },
+      "keyboardDiagnostic": {
+        "title": "Diagnóstico do teclado",
+        "description": "Verifica se os eventos de teclado chegam ao Tellwright. Apenas a contagem de eventos é registrada — nunca quais teclas você pressiona.",
+        "run": "Executar diagnóstico de 10 s",
+        "running": "Ouvindo… pressione seu atalho algumas vezes (ex.: Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "ativado",
+        "disabled": "desativado",
+        "holder": "retido por {{name}} (pid {{pid}})",
+        "holderUnknown": "sem responsável visível",
+        "keyDown": "Tecla pressionada",
+        "keyUp": "Tecla liberada",
+        "flagsChanged": "Modificadores",
+        "mouse": "Mouse",
+        "verdictBlocked": "O Secure Input está bloqueando os eventos de tecla — atalhos que incluem uma tecla normal não funcionam até que isso seja resolvido.",
+        "verdictSuspicious": "Chegaram eventos de modificadores, mas nenhum evento de tecla — algo está suprimindo as teclas mesmo com o Secure Input indicando desativado. Por favor, relate isso no GitHub.",
+        "verdictOk": "Os eventos de tecla estão chegando normalmente ao Tellwright.",
+        "verdictNoEvents": "Nenhum evento capturado — você pressionou alguma tecla durante o teste?",
+        "failed": "Falha no diagnóstico: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Sobre",
+      "version": {
+        "title": "Versão",
+        "description": "Versão atual do Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "Mostrar novidades",
+        "description": "Mostrar notas de versão após atualizações do Tellwright"
+      },
+      "appDataDirectory": {
+        "title": "Diretório de Dados do App",
+        "description": "Local onde o Tellwright armazena seus dados"
+      },
+      "sourceCode": {
+        "title": "Código Fonte",
+        "description": "Visualizar código fonte e contribuir",
+        "button": "Ver no GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Apoiar o Desenvolvimento",
+        "description": "Ajude-nos a continuar construindo o Tellwright",
+        "button": "Doar"
+      },
+      "acknowledgments": {
+        "title": "Agradecimentos",
+        "ggml": {
+          "title": "ggml",
+          "description": "Inferência de alto desempenho do modelo de reconhecimento automático de fala Tellwright da OpenAI",
+          "details": "O Tellwright usa ggml para processamento rápido e local de fala para texto. Agradecemos ao incrível trabalho de Georgi Gerganov e colaboradores."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Novidades no Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "Posição de reprodução",
+    "resetSetting": "Redefinir {{setting}} para o padrão",
+    "loading": "Carregando...",
+    "delete": "Excluir",
+    "close": "Fechar",
+    "open": "Abrir",
+    "copy": "Copiar",
+    "clear": "Limpar",
+    "noOptionsFound": "Nenhuma opção encontrada"
+  },
+  "errors": {
+    "loadDirectory": "Erro ao carregar diretório: {{error}}",
+    "micPermissionDeniedTitle": "Acesso ao microfone negado",
+    "micPermissionDenied": {
+      "generic": "O acesso ao microfone foi negado pelo sistema operacional. Conceda a permissão do microfone nas configurações do sistema.",
+      "windows": "Ative o acesso ao microfone em Configurações → Privacidade e segurança → Microfone (incluindo acesso de aplicativos da área de trabalho).",
+      "macos": "Conceda o acesso ao microfone em Ajustes do Sistema → Privacidade e Segurança → Microfone.",
+      "linux": "Conceda o acesso ao microfone nas configurações de som ou privacidade do seu sistema."
+    },
+    "noInputDeviceTitle": "Nenhum microfone encontrado",
+    "noInputDevice": "Nenhum dispositivo de entrada de áudio foi detectado. Conecte um microfone ou fone de ouvido e tente novamente.",
+    "microphoneSilentTitle": "O microfone está mudo",
+    "microphoneSilent": "Seu microfone enviou apenas silêncio. Verifique se ele não está silenciado ou escolha outro microfone em Configurações.",
+    "recordingFailedTitle": "Falha ao iniciar a gravação",
+    "modelLoadFailed": "O Tellwright não conseguiu carregar este modelo. Tente novamente ou escolha outro.",
+    "modelLoadFailedTitle": "Falha ao carregar o modelo",
+    "pasteFailedTitle": "Falha ao colar o texto",
+    "pasteFailed": "Não foi possível colar o texto no aplicativo ativo.",
+    "pasteBlockedElevatedTitle": "Colagem bloqueada por app admin",
+    "pasteBlockedElevated": "O aplicativo ativo está sendo executado como administrador, então o Tellwright não consegue colar nele. Você pode copiar a transcrição do Histórico.",
+    "postProcessFailedTitle": "Colado sem pós-processamento",
+    "postProcessFailed": "O pós-processamento não terminou, então a transcrição foi colada como está.",
+    "filePostProcessFailedTitle": "Transcrito sem pós-processamento",
+    "filePostProcessFailed": "O pós-processamento não terminou, então a transcrição foi salva como está.",
+    "fileTranscriptionFailedTitle": "Falha na transcrição do arquivo",
+    "transcriptionFailedTitle": "Falha na transcrição"
+  },
+  "notices": {
+    "errorOne": "{{n}} erro",
+    "errorMany": "{{n}} erros",
+    "warningOne": "{{n}} aviso",
+    "warningMany": "{{n}} avisos",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Idioma da Aplicação",
+    "description": "Alterar o idioma da interface do Tellwright"
+  },
+  "theme": {
+    "title": "Tema do aplicativo",
+    "description": "Escolha se o Tellwright segue o tema do sistema ou permanece claro ou escuro",
+    "options": {
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Escuro"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} pode estar bloqueando 1 atalho",
+    "blockedWithCulprit_other": "{{name}} pode estar bloqueando {{count}} atalhos",
+    "blockedNoCulprit_one": "O macOS está bloqueando temporariamente 1 atalho",
+    "blockedNoCulprit_other": "O macOS está bloqueando temporariamente {{count}} atalhos",
+    "recorderBlockedWithCulprit": "{{name}} pode estar bloqueando alterações nos atalhos",
+    "recorderBlockedNoCulprit": "O macOS está bloqueando temporariamente alterações nos atalhos",
+    "learnMore": "Como resolver isso",
+    "dismiss": "Dispensar"
+  }
+}

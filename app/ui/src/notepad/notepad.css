@@ -1,0 +1,76 @@
+/* The notepad window, Daylight: a near-solid frosted fill with a bright top edge, the meetings'
+   green washed across the top, and the meeting clock as a serif number. */
+.notepad[data-area] {
+  background: var(--w-glass-strong);
+  box-shadow: inset 0 1px 0 var(--w-glass-highlight);
+}
+/* The yellow top: flat yellow with one lighter circle, ink words and line. */
+.notepad__top {
+  margin: var(--w-space-2) var(--w-space-3) 0;
+  padding-bottom: var(--w-space-3);
+  border-radius: var(--w-radius-xl);
+  /* A yellow surface: ink words, line and main button in both themes (a yellow button would vanish). */
+  --w-ink: var(--w-on-yellow);
+  --w-ink-soft: var(--w-on-yellow);
+  --w-area-ink: var(--w-on-yellow);
+  --w-action: var(--w-on-yellow);
+  --w-action-hover: color-mix(in oklch, var(--w-on-yellow) 85%, var(--w-yellow));
+  --w-action-press: var(--w-on-yellow);
+  --w-on-action: white;
+  --w-flare: var(--w-on-yellow);
+  color: var(--w-on-yellow);
+  background:
+    radial-gradient(circle at 94% 4%, var(--w-yellow-light) 0 64px, transparent 65px),
+    var(--w-yellow);
+}
+.notepad__top .w-line [data-part="base"] {
+  stroke: currentColor;
+  opacity: 0.7;
+}
+.notepad__title {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-s);
+  font-weight: var(--w-title-weight);
+  letter-spacing: var(--w-title-tracking);
+}
+.notepad__clock {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-display);
+  font-weight: var(--w-title-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* The writing surface is paper: a ruled sheet whose lines move with the words. */
+.notepad__notes {
+  margin: var(--w-space-3);
+  border-radius: var(--w-radius-lg);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  background: linear-gradient(transparent 27px, var(--w-edge) 27px) 0 12px / 100% 28px local var(--w-surface);
+  font-size: var(--w-text-lede);
+  line-height: 28px;
+}
+/* A new flag springs in. */
+.notepad__flags li {
+  animation: notepad-flag var(--w-dur-spring) var(--w-spring) backwards;
+}
+@keyframes notepad-flag {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notepad__flags li {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .notepad[data-area],
+  .notepad__top,
+  .notepad__notes {
+    background: Canvas;
+  }
+  .notepad__top {
+    color: CanvasText;
+  }
+}

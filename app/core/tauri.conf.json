@@ -1,0 +1,151 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Whisper",
+  "version": "0.4.0",
+  "identifier": "local.whisper.app",
+  "build": {
+    "beforeDevCommand": "npm --prefix ui run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "node ../scripts/licences/third-party-deps.mjs && npm --prefix ui run build && npm --prefix ui run build:ext && npm --prefix ai/agent run bundle",
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Tellwright",
+        "url": "index.html",
+        "resizable": true,
+        "maximizable": true,
+        "visible": false,
+        "create": false
+      },
+      {
+        "label": "overlay",
+        "title": "Whisper overlay",
+        "url": "overlay.html",
+        "width": 520,
+        "height": 200,
+        "resizable": false,
+        "shadow": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "acceptFirstMouse": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "transparent": true,
+        "focusable": false,
+        "focus": false,
+        "visible": false,
+        "create": false
+      },
+      {
+        "label": "notepad",
+        "title": "Tellwright notepad",
+        "url": "src/notepad/index.html",
+        "alwaysOnTop": true,
+        "focus": false,
+        "visible": false,
+        "create": false
+      },
+      {
+        "label": "hud",
+        "title": "Whisper HUD",
+        "url": "index.html",
+        "width": 320,
+        "height": 480,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "shadow": false,
+        "focus": false,
+        "visible": false,
+        "create": false
+      },
+      {
+        "label": "agent-icon",
+        "title": "Whisper agent",
+        "url": "agent-icon.html",
+        "width": 420,
+        "height": 600,
+        "resizable": false,
+        "shadow": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "acceptFirstMouse": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "transparent": true,
+        "focusable": false,
+        "focus": false,
+        "visible": false,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: asset: http://asset.localhost",
+        "font-src": "'self' data:",
+        "connect-src": "'self' ipc: http://ipc.localhost",
+        "media-src": "'self' asset: http://asset.localhost blob:",
+        "frame-src": "'none'",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'none'"
+      },
+      "devCsp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'unsafe-inline'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: asset: http://asset.localhost",
+        "font-src": "'self' data:",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420 http://localhost:1420",
+        "media-src": "'self' asset: http://asset.localhost blob:",
+        "frame-src": "'none'",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'none'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [],
+          "requireLiteralLeadingDot": false
+        }
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "resources": [
+      "resources/**/*",
+      "THIRD-PARTY-NOTICES.md",
+      "ONNXRUNTIME-THIRD-PARTY-NOTICES.txt",
+      "THIRD-PARTY-DEPENDENCIES.md"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "nsis/hooks.nsh"
+      }
+    }
+  }
+}

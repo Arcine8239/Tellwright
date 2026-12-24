@@ -1,0 +1,99 @@
+/*
+ * Whisper design system entry. Import once per window, after Tailwind:
+ *   @import "tailwindcss";
+ *   @import "./design/index.css";
+ * Utilities are prefixed `w-` so they never collide with the legacy theme:
+ *   bg-w-ground, text-w-ink-soft, border-w-edge, bg-w-foam-tint, rounded-w-lg,
+ *   shadow-w-2, font-w-display, text-w-body, ease-w-settle.
+ * Durations: use var(--w-dur-*) (Tailwind duration-* utilities do not read these).
+ * primitives.css sits in the components layer, so a utility class on a primitive wins.
+ */
+@import "./tokens.css";
+@import "./primitives.css" layer(components);
+
+@theme inline {
+  --color-w-ground: var(--w-ground);
+  --color-w-rail: var(--w-rail);
+  --color-w-surface: var(--w-surface);
+  --color-w-raised: var(--w-raised);
+  --color-w-sunken: var(--w-sunken);
+  --color-w-scrim: var(--w-scrim);
+  --color-w-ink: var(--w-ink);
+  --color-w-ink-soft: var(--w-ink-soft);
+  --color-w-ink-faint: var(--w-ink-faint);
+  --color-w-edge: var(--w-edge);
+  --color-w-edge-strong: var(--w-edge-strong);
+  --color-w-action: var(--w-action);
+  --color-w-on-action: var(--w-on-action);
+  --color-w-flare: var(--w-flare);
+  --color-w-flare-ink: var(--w-flare-ink);
+  --color-w-flare-tint: var(--w-flare-tint);
+  --color-w-danger-ink: var(--w-danger-ink);
+  --color-w-danger-tint: var(--w-danger-tint);
+  --color-w-tide: var(--w-tide);
+  --color-w-tide-hover: var(--w-tide-hover);
+  --color-w-tide-tint: var(--w-tide-tint);
+  --color-w-tide-ink: var(--w-tide-ink);
+  --color-w-on-tide: var(--w-on-tide);
+  --color-w-foam: var(--w-foam);
+  --color-w-foam-tint: var(--w-foam-tint);
+  --color-w-foam-ink: var(--w-foam-ink);
+  --color-w-aqua: var(--w-aqua);
+  --color-w-aqua-tint: var(--w-aqua-tint);
+  --color-w-aqua-ink: var(--w-aqua-ink);
+  --color-w-aqua-fill: var(--w-aqua-fill);
+  --color-w-cobalt: var(--w-cobalt);
+  --color-w-cobalt-tint: var(--w-cobalt-tint);
+  --color-w-cobalt-ink: var(--w-cobalt-ink);
+  --color-w-lilac: var(--w-lilac);
+  --color-w-lilac-tint: var(--w-lilac-tint);
+  --color-w-lilac-ink: var(--w-lilac-ink);
+  --color-w-amber: var(--w-amber);
+  --color-w-amber-tint: var(--w-amber-tint);
+  --color-w-amber-ink: var(--w-amber-ink);
+  --color-w-coral: var(--w-coral);
+  --color-w-coral-tint: var(--w-coral-tint);
+  --color-w-coral-ink: var(--w-coral-ink);
+  --color-w-success: var(--w-success);
+  --color-w-warning: var(--w-warning);
+  --color-w-danger: var(--w-danger);
+  /* Design pass 12: text on danger (the sidebar's badge digit); without it text-w-on-danger was a no-op. */
+  --color-w-on-danger: var(--w-on-danger);
+  --color-w-info: var(--w-info);
+  --color-w-info-ink: var(--w-info-ink);
+  --color-w-ai: var(--w-ai);
+  --color-w-ai-tint: var(--w-ai-tint);
+  --color-w-ai-ink: var(--w-ai-ink);
+  --color-w-glass: var(--w-glass);
+
+  --font-w-ui: var(--w-font-ui);
+  --font-w-display: var(--w-font-display);
+  --font-w-mono: var(--w-font-mono);
+
+  --text-w-micro: var(--w-text-micro);
+  --text-w-label: var(--w-text-label);
+  --text-w-small: var(--w-text-small);
+  --text-w-meta: var(--w-text-meta);
+  --text-w-body: var(--w-text-body);
+  --text-w-lead: var(--w-text-lead);
+  --text-w-title-s: var(--w-text-title-s);
+  --text-w-title: var(--w-text-title);
+  --text-w-display-s: var(--w-text-display-s);
+  --text-w-display: var(--w-text-display);
+
+  --radius-w-xs: var(--w-radius-xs);
+  --radius-w-sm: var(--w-radius-sm);
+  --radius-w-md: var(--w-radius-md);
+  --radius-w-lg: var(--w-radius-lg);
+  --radius-w-xl: var(--w-radius-xl);
+  --radius-w-pebble: var(--w-radius-pebble);
+
+  --shadow-w-1: var(--w-shadow-1);
+  --shadow-w-2: var(--w-shadow-2);
+  --shadow-w-3: var(--w-shadow-3);
+  --shadow-w-glass: var(--w-shadow-glass);
+
+  --ease-w-settle: var(--w-ease-settle);
+  --ease-w-glide: var(--w-ease-glide);
+  --ease-w-exit: var(--w-ease-exit);
+}

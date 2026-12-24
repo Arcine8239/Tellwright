@@ -1,0 +1,64 @@
+# Eval meeting 2: no notes, two flags, three tasks. Invented people and figures.
+title = "Launch standup"
+user = "Alex"
+notes = ""
+flags = ["03:20", "08:50"]
+
+segments = [
+  ["00:03", "Jordan", "Morning. Quick one today, mostly the launch."],
+  ["00:12", "Mei", "I'll go first. The payments retry bug is still open."],
+  ["00:30", "Mei", "When a card is declined the retry fires twice, so some people get charged twice."],
+  ["01:05", "Alex", "How many customers hit it in the beta?"],
+  ["01:14", "Mei", "Eleven, and we refunded all of them by hand."],
+  ["01:48", "Jordan", "We can't launch with double charges, that's a hard no."],
+  ["02:20", "Alex", "What does the fix need?"],
+  ["02:35", "Mei", "A lock on the retry job and a test against the payment sandbox. Three days of work."],
+  ["02:55", "Jordan", "Then the February 24th date doesn't hold."],
+  ["03:05", "Alex", "Let's move the launch to March 3rd and keep the payments fix as the only blocker."],
+  ["03:14", "Jordan", "Agreed, launch on March 3rd."],
+  ["03:40", "Mei", "I'll fix the payments retry bug by Thursday."],
+  ["04:20", "Jordan", "I'll write the launch email once the date is final, which it now is."],
+  ["04:55", "Alex", "Make sure the email mentions the new pricing page."],
+  ["05:30", "Jordan", "Will do. Marketing also wants a short demo video."],
+  ["06:10", "Mei", "The demo should use the staging data, not real customer accounts."],
+  ["06:44", "Alex", "Good call. Anything on the EU side?"],
+  ["07:02", "Jordan", "Our terms still say US only. Someone needs to check them for EU customers."],
+  ["07:30", "Alex", "I'll ask legal about the EU terms this week."],
+  ["08:05", "Mei", "One more thing, the churn numbers came in from the beta cohort."],
+  ["08:30", "Mei", "Monthly churn was 7 percent, mostly people who never connected a bank account."],
+  ["08:44", "Jordan", "Seven percent is high. Onboarding has to push the bank connection step."],
+  ["09:20", "Alex", "Let's look at onboarding after launch, not before."],
+  ["09:45", "Jordan", "Fine. That's everything from me."],
+  ["10:02", "Mei", "Same here."],
+]
+
+[answer]
+outline = []
+tasks = [
+  ["Mei", "retry", "Thursday"],
+  ["Jordan", "launch email"],
+  ["Alex", "legal", "EU"],
+]
+# Decision 152: every task line with a key's words is that person's (the person asked, not the
+# asker).
+owners = [["Mei", "retry"], ["Jordan", "launch email"], ["Alex", "legal"]]
+# Decision 153 (c): asks that name no one, by their speaker: that speaker as the owner of the task is
+# printed, not failed (an open Medium for the next round).
+unnamed = [["Alex", "email", "pricing"]]
+flags = [
+  ["March 3"],
+  ["7", "churn"],
+]
+# Planted facts: every word in one line of the summary ("a|b" lists equivalents). Each is also said
+# in the transcript, in one line (a fixtures test checks it).
+facts = [
+  ["eleven|11", "refund|charged|beta"],
+  ["February 24|Feb 24|24th"],
+  ["March 3"],
+  ["lock", "sandbox"],
+  ["pricing"],
+  ["demo", "staging"],
+  ["EU"],
+  ["7", "churn"],
+  ["bank"],
+]

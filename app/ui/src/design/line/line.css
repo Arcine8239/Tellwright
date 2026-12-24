@@ -1,0 +1,101 @@
+/* The line. Colour means live: flare only on listening, progress and a running timer. */
+.w-line {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.w-line path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-line [data-part="base"] {
+  stroke: var(--w-ink-faint);
+  stroke-width: 1;
+}
+.w-line [data-part="wave"],
+.w-line [data-part="strand"] {
+  stroke: var(--w-ink);
+  stroke-width: 1.8;
+}
+.w-line[data-state="listening"] [data-part="wave"] {
+  stroke: var(--w-flare);
+}
+.w-line[data-state="context"] [data-part="strand"] {
+  stroke: var(--w-wave);
+}
+.w-line[data-state="paused"] [data-part="base"] {
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
+}
+.w-line[data-state="error"] [data-part="base"] {
+  stroke: var(--w-danger);
+  stroke-width: 1.5;
+}
+/* Done: flat ink, then it fades. */
+.w-line[data-state="done"] [data-part="base"] {
+  stroke: var(--w-ink);
+  stroke-width: 1.5;
+  animation: w-line-done var(--w-dur-pulse) var(--w-ease-exit) var(--w-dur-pulse) both;
+}
+.w-line [data-part="track"] {
+  stroke: var(--w-edge);
+  stroke-width: 3;
+}
+.w-line[data-state="progress"] [data-part="fill"],
+.w-line[data-state="timer"] [data-part="fill"] {
+  stroke: var(--w-flare);
+  stroke-width: 3;
+}
+/* A measure, not a job running now. */
+.w-line[data-live="false"] [data-part="fill"] {
+  stroke: var(--w-ink);
+}
+.w-line [data-part="span"] {
+  stroke-width: 1.8;
+}
+.w-line [data-part="tick"] {
+  stroke: var(--w-ink);
+  stroke-width: 1.5;
+}
+
+@keyframes w-line-done {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-line[data-state="done"] [data-part="base"] {
+    animation: none;
+  }
+}
+
+/* Windows High Contrast keeps authored SVG strokes, so say the system colours here. */
+@media (forced-colors: active) {
+  .w-line path {
+    stroke: CanvasText !important;
+  }
+  .w-line [data-part="track"] {
+    stroke: GrayText !important;
+  }
+}
+
+.w-line[data-state="rest"] path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: w-line-rest 3.6s ease-in-out infinite;
+}
+.w-line[data-state="rest"] [data-part="strand"] {
+  opacity: 0.35;
+  animation-delay: -1.8s;
+}
+@keyframes w-line-rest {
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .w-line[data-state="rest"] path {
+    animation: none;
+  }
+}

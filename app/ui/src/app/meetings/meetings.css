@@ -1,0 +1,547 @@
+/* Meetings: the list, one meeting's page, and the flag timeline. Daylight: one centred column, the
+   meetings green, serif titles, grouped rounded lists. Tokens from src/design. */
+
+/* cl-audit-MT1: a long URL or token wraps instead of widening its column. `anywhere`, not
+   `break-word`, so a grid track doesn't grow to the word's width. */
+.meeting-title,
+.meeting-line > p,
+.meeting-summary,
+.meeting-tasks__text,
+.meeting-notes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.meeting-summary {
+  font-size: var(--w-text-lede);
+  line-height: 1.68;
+  color: var(--w-ink-soft);
+}
+.meeting-summary > * + * {
+  margin-top: var(--w-space-3);
+}
+.meeting-summary h1,
+.meeting-summary h2,
+.meeting-summary h3 {
+  font-family: var(--w-font-display);
+  font-weight: 500;
+  font-size: var(--w-text-title-l);
+  line-height: var(--w-leading-tight);
+  letter-spacing: -0.01em;
+  color: var(--w-ink);
+  text-wrap: balance;
+  margin-top: var(--w-space-10);
+}
+.meeting-summary h3 {
+  font-size: var(--w-text-title-s);
+  margin-top: var(--w-space-6);
+}
+.meeting-summary > :first-child {
+  margin-top: 0;
+}
+.meeting-summary ul,
+.meeting-summary ol {
+  padding-inline-start: var(--w-space-5);
+  display: grid;
+  gap: var(--w-space-1);
+}
+.meeting-summary ul {
+  list-style: disc;
+}
+.meeting-summary ol {
+  list-style: decimal;
+}
+.meeting-summary li::marker {
+  color: var(--w-ink-faint);
+}
+.meeting-summary strong {
+  font-weight: var(--w-weight-semibold);
+}
+.meeting-summary blockquote {
+  padding-inline-start: var(--w-space-3);
+  border-inline-start: 1px solid var(--w-edge-strong);
+  color: var(--w-ink-soft);
+}
+
+/* The summary reads as an article: the opening large, the tasks on a green card, then the rest. */
+.meeting-page,
+.meeting-art {
+  display: grid;
+  gap: var(--w-space-10);
+}
+.meeting-art > .meeting-summary > :first-child {
+  margin-top: 0;
+}
+.meeting-lead {
+  font-family: var(--w-font-display);
+  font-size: 22px;
+  font-weight: 420;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--w-ink);
+}
+
+.meeting-tasks {
+  background: var(--w-area-tint);
+  border-radius: var(--w-radius-xl);
+  padding: var(--w-space-2) var(--w-space-6);
+}
+.meeting-tasks li {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-3);
+  padding-block: var(--w-space-4);
+  font-size: var(--w-text-lede);
+  color: var(--w-ink);
+}
+.meeting-tasks li + li {
+  border-top: 1px solid var(--w-edge);
+}
+/* An ink-edged box; an ink tick written through it and past its edge, then the line through the text. */
+.meeting-tasks__box {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.meeting-tasks__tick {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  margin-top: -20px;
+}
+.meeting-tasks .meeting-tasks__tick--still {
+  animation: none;
+}
+.meeting-tasks input {
+  appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--w-area-ink);
+  border-radius: var(--w-radius-sm);
+  cursor: pointer;
+}
+.meeting-tasks input:checked {
+  animation: meeting-tick var(--w-dur-spring) var(--w-spring);
+}
+/* High contrast: the system's own box, which shows its own tick. */
+@media (forced-colors: active) {
+  .meeting-tasks input {
+    appearance: auto;
+  }
+  .meeting-tasks__tick {
+    display: none;
+  }
+}
+.meeting-tasks__text p {
+  display: inline;
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0 1.5px no-repeat;
+  transition: background-size var(--w-dur-settle), color var(--w-dur-base);
+}
+.meeting-tasks li[data-done] .meeting-tasks__text p {
+  background-size: 100% 1.5px;
+  color: var(--w-ink-soft);
+  /* After the tick is written. */
+  transition-delay: var(--w-dur-settle);
+}
+.meeting-tasks__unsure {
+  margin-inline-start: auto;
+  flex: none;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+@keyframes meeting-tick {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+/* The meeting's line: voices and flags, a slider into the transcript. */
+.meeting-voices {
+  cursor: pointer;
+  border-radius: var(--w-radius-pebble);
+}
+
+/* One centred column: the list 860 wide, an open meeting 640. */
+.meetings-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-6);
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+/* The page sits on the shell's panel; it paints no ground of its own. */
+.meetings-root[data-w-root] {
+  background: transparent;
+}
+.meetings-root[data-page="meeting"] {
+  max-width: 640px;
+}
+/* The page's head is the shared one; the column's own gap spaces what follows. */
+.meetings-root .meetings-head {
+  margin-bottom: var(--w-space-2);
+}
+.meetings-head__actions {
+  align-items: center;
+  margin-inline-start: auto;
+}
+.meetings-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-1) var(--w-space-4);
+}
+
+/* The open meeting's head. A long title wraps and fills its column (VC L4). */
+.meeting-head {
+  display: grid;
+  gap: var(--w-space-2);
+}
+/* A page title carries CL's highlighter stroke, as wide as its words; not while it is renamed. */
+.meetings-title,
+.meeting-title {
+  position: relative;
+  isolation: isolate;
+}
+.meetings-title {
+  width: fit-content;
+  max-width: 100%;
+}
+/* A meeting's title has the column's width, and More at its right. Its stroke is as wide as the
+   last line of the words (useLastLine). */
+.meeting-head__title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--w-space-3);
+}
+.meeting-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.meeting-title .w-swash {
+  width: calc(var(--last-line, 100%) + 16px);
+}
+.meeting-title:has(input) .w-swash {
+  display: none;
+}
+.meeting-title {
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-display);
+  font-weight: var(--w-title-weight);
+  line-height: var(--w-leading-tight);
+  letter-spacing: var(--w-title-tracking);
+  text-wrap: wrap;
+}
+.meeting-head__line {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--w-space-3);
+}
+.meeting-lede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-space-1) var(--w-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--w-text-lede);
+  color: var(--w-ink-soft);
+}
+
+/* Summary, Transcript and notes as one control. */
+.meeting-seg {
+  --meeting-pill: var(--w-pill);
+  isolation: isolate;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 3px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.meeting-seg .w-tab {
+  position: relative;
+  height: var(--w-control-md);
+  padding-inline: var(--w-space-5);
+  border-bottom: 0;
+  border-radius: var(--w-radius-sm);
+  font-weight: var(--w-weight-medium);
+  transition:
+    background-color var(--w-dur-base),
+    transform var(--w-dur-spring) var(--w-spring);
+}
+.meeting-seg .w-tab:active {
+  transform: scale(0.96);
+}
+.meeting-seg .w-tab[aria-selected="true"] {
+  color: var(--w-ink);
+}
+/* The picked tab's pill, behind the words. It slides in from the last tab's place by translate and
+   scale only; with reduced motion the token cuts the slide to 1 ms. */
+.meeting-seg__pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--w-radius-sm);
+  background: var(--meeting-pill);
+  box-shadow: var(--w-shadow-2);
+  transform-origin: left center;
+  animation: meeting-pill var(--w-dur-spring) var(--w-spring);
+}
+/* The words stay over the pill as it passes, a pressed (squashed) tab included. */
+.meeting-seg__label {
+  position: relative;
+  z-index: 1;
+}
+@keyframes meeting-pill {
+  from {
+    translate: var(--from-x, 0) var(--from-y, 0);
+    scale: var(--from-w, 1) 1;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .meeting-seg {
+    --meeting-pill: var(--w-surface);
+  }
+}
+:root[data-theme="dark"] .meeting-seg {
+  --meeting-pill: var(--w-surface);
+}
+@media (forced-colors: active) {
+  .meeting-seg .w-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.meeting-panel {
+  padding-top: var(--w-space-6);
+}
+.meeting-said {
+  display: grid;
+  gap: var(--w-space-4);
+}
+
+/* The list by day is the shared group and row; rows sit in list items, so the hairline between
+   them is drawn here. The row's end slides a little under the pointer. */
+.meetings-list li + li > .w-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 66px var(--w-space-5);
+  height: 1px;
+  background: var(--w-edge);
+}
+.meetings-list .w-row__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-space-1) var(--w-space-3);
+}
+.meetings-list .w-row__sub:empty {
+  display: none;
+}
+.meetings-list .w-row__end {
+  display: grid;
+  white-space: nowrap;
+  transition: transform var(--w-dur-spring) var(--w-spring);
+}
+.meetings-list button.w-row:hover .w-row__end {
+  transform: translateX(-4px);
+}
+/* Calm rows with room, the meeting's name at 17 px. */
+.meetings-list .w-row {
+  padding-block: var(--w-space-4);
+}
+.meetings-list .w-row__title {
+  font-size: var(--w-text-lede);
+}
+/* The next or running call: CL's yellow banner, its button or buttons at the foot. */
+.meetings-root .w-banner {
+  /* A yellow surface: ink words, line and main button in both themes (a yellow button would vanish). */
+  --w-ink: var(--w-on-yellow);
+  --w-ink-soft: var(--w-on-yellow);
+  --w-area-ink: var(--w-on-yellow);
+  --w-action: var(--w-on-yellow);
+  --w-action-hover: color-mix(in oklch, var(--w-on-yellow) 85%, var(--w-yellow));
+  --w-action-press: var(--w-on-yellow);
+  --w-on-action: white;
+  /* The live wave too: orange on yellow couldn't be seen. */
+  --w-flare: var(--w-on-yellow);
+  color: var(--w-on-yellow);
+}
+.meetings-root .w-banner .w-line [data-part="base"] {
+  stroke: currentColor;
+  opacity: 0.7;
+}
+.meetings-now__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-2);
+  margin-top: auto;
+  padding-top: var(--w-space-5);
+}
+.meeting-now {
+  display: grid;
+  gap: var(--w-space-3);
+  padding-top: var(--w-space-4);
+}
+.meeting-now__clock {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-stat);
+  font-weight: var(--w-title-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* Your notes, on the notepad's ruled paper: lines that move with the words. The field keeps its own
+   border, which is how it shows focus. */
+.meeting-paper textarea,
+.meeting-notes {
+  border-radius: var(--w-radius-lg);
+  background: linear-gradient(transparent 27px, var(--w-edge) 27px) 0 12px / 100% 28px local var(--w-surface);
+  font-size: var(--w-text-lede);
+  line-height: 28px;
+}
+.meeting-paper textarea {
+  padding-block: 12px;
+}
+.meeting-notes {
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  padding: 12px var(--w-space-4);
+}
+@media (forced-colors: active) {
+  .meeting-paper textarea,
+  .meeting-notes {
+    background: Canvas;
+  }
+  .meeting-notes {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* The empty page: one line of pen, drawn once. */
+.meeting-drawing {
+  width: 168px;
+  height: 84px;
+  fill: none;
+  stroke: var(--w-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: meeting-draw calc(var(--w-dur-settle) * 3) ease-in-out backwards;
+}
+@keyframes meeting-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-drawing {
+    animation: none;
+  }
+}
+
+/* The first rows come in one after another, the first time only. */
+.meetings-list [data-enter] {
+  animation: meeting-in var(--w-dur-spring) var(--w-spring) backwards;
+  animation-delay: calc(var(--i) * var(--w-dur-quick) / 3);
+}
+@keyframes meeting-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meetings-list [data-enter],
+  .meeting-tasks input:checked {
+    animation: none;
+  }
+  .meetings-list .w-row__end,
+  .meeting-tasks__text p,
+  .meeting-seg .w-tab {
+    transition: none;
+  }
+  .meetings-list button.w-row:hover .w-row__end,
+  .meeting-seg .w-tab:active {
+    transform: none;
+  }
+}
+
+.meeting-more {
+  position: relative;
+  flex: none;
+}
+.meeting-more > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.meeting-more > summary::-webkit-details-marker {
+  display: none;
+}
+.meeting-more__panel {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: start;
+  gap: var(--w-space-1);
+  width: max-content;
+  max-width: 260px;
+  padding: var(--w-space-2);
+  border: 1px solid var(--w-edge-strong);
+  border-radius: var(--w-radius-md);
+  background: var(--w-surface);
+}
+.meeting-foot {
+  display: grid;
+  gap: var(--w-space-1);
+  padding-top: var(--w-space-3);
+  border-top: 1px solid var(--w-edge);
+}
+.meeting-foot:empty {
+  display: none;
+}
+
+/* Time drawn as length: the meeting as a track, each flag's important 30 s as a mark on it. */
+.meeting-timeline {
+  position: relative;
+  height: 6px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-sunken);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+  /* A flag at the very end keeps its 4 px minimum inside the track (t7-vf-23). */
+  overflow: hidden;
+}
+.meeting-timeline__flag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  border-radius: var(--w-radius-pebble);
+  background: var(--w-amber);
+}
+
+/* M-3: a flagged transcript line is marked by a light wash of amber that reads on both grounds
+   (the shared amber tint is a heavy block in dark). */
+.meeting-line[data-flagged] {
+  background: color-mix(in oklch, var(--w-amber) 16%, transparent);
+}
+/* VC L7: in dark, 16% over the deep ground reads khaki; 24% reads warm, and the light ink keeps its
+   contrast on it. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .meeting-line[data-flagged] {
+    background: color-mix(in oklch, var(--w-amber) 24%, transparent);
+  }
+}
+:root[data-theme="dark"] .meeting-line[data-flagged] {
+  background: color-mix(in oklch, var(--w-amber) 24%, transparent);
+}
+
+/* vc-dp-L8: on the wash, the faint timestamp falls to 3.70:1 in dark; ink-soft keeps it readable
+   (about 5.7:1) in both themes. */
+.meeting-line[data-flagged] .meeting-line__time {
+  color: var(--w-ink-soft);
+}

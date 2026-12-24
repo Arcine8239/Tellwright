@@ -1,0 +1,324 @@
+/*
+ * The dashboard host: tabs, the block grid, each block's frame controls, the states, and the pinned
+ * HUD window. Blocks themselves are styled by app/ui/src/blocks/blocks.css.
+ * Built on the design tokens (`--w-*`, app/ui/src/design/tokens.css), which every window loads.
+ */
+
+.dash {
+  --dash-ground: var(--w-ground);
+  --dash-surface: var(--w-surface);
+  --dash-sunken: var(--w-sunken);
+  --dash-ink: var(--w-ink);
+  --dash-ink-soft: var(--w-ink-soft);
+  --dash-ink-faint: var(--w-ink-faint);
+  --dash-edge: var(--w-edge);
+  --dash-edge-strong: var(--w-edge-strong);
+  --dash-tide: var(--w-action);
+  --dash-tide-hover: var(--w-action-hover);
+  --dash-on-tide: var(--w-on-action);
+  --dash-danger: var(--w-danger);
+  --dash-danger-tint: var(--w-danger-tint);
+  --dash-danger-ink: var(--w-danger-ink);
+  --dash-radius: var(--w-radius-lg);
+  --dash-radius-sm: var(--w-radius-sm);
+  --dash-gap: var(--w-space-4);
+  --dash-ease: var(--w-ease-glide);
+  --dash-quick: var(--w-dur-quick);
+  --dash-font: var(--w-font-ui);
+
+  /* Inline-size containment gives the box no width of its own, and the settings shell centres its
+     children (items-center), so without an explicit width the dashboard collapses to 0px. */
+  container-type: inline-size;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-5);
+  min-height: 100%;
+  color: var(--dash-ink);
+  font-family: var(--dash-font);
+  font-size: var(--w-text-body);
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--dash-tide);
+  outline-offset: 2px;
+}
+
+/* ---- Tabs ------------------------------------------------------------------------------- */
+
+/* Home's greeting, banner and what needs the user (home.tsx). */
+.home-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-5);
+}
+.home-top .w-page__head {
+  margin-bottom: var(--w-space-2);
+}
+/* The pen marks sit behind the title and round the count. */
+.home-top .w-title {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+}
+.home-count {
+  position: relative;
+  display: inline-block;
+  /* The ring reaches about 9px past the figure each way: more than a space (vc-dl-home-ring-M1). */
+  margin-inline: var(--w-space-3);
+}
+.home-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-2);
+  margin-top: var(--w-space-5);
+}
+/* A still line: nothing loops in the main window unless it is live. */
+.home-wave {
+  width: 100%;
+  height: 40px;
+  margin-top: auto;
+  padding-top: var(--w-space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  opacity: 0.5;
+}
+.home-wave path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The tabs as a segmented control: they wrap, never scroll (design pass 1). */
+.dash-tabs {
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--w-radius-md);
+  background: var(--w-sunken);
+}
+.dash-tabs .w-tab {
+  padding: 0 var(--w-space-4);
+  border: 0;
+  border-radius: var(--w-radius-sm);
+  transition:
+    background-color var(--dash-quick) var(--dash-ease),
+    scale var(--w-dur-spring) var(--w-spring);
+}
+/* A name longer than the row wraps in its tab: the row never spills or scrolls (cross-screen D). */
+.dash-tabs .w-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: auto;
+  min-height: var(--w-control-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dash-tabs .w-tab:active {
+  scale: 0.96;
+}
+.dash-tabs .w-tab[aria-selected="true"] {
+  background: var(--w-pill);
+  box-shadow: var(--w-shadow-2);
+}
+
+/* ---- The grid: 1 to 4 columns by the dashboard's own width -------------------------------- */
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  /* Daylight: the blocks are cards of their own, 18px apart. */
+  gap: 18px;
+  /* D-5 (design pass): the cards in a row share one height, set by the tallest card's content; no
+     height is fixed, so nothing clips. */
+  align-items: stretch;
+}
+.dash-cell { position: relative; min-width: 0; grid-column: span 1; display: flex; flex-direction: column; }
+.dash-cell > .wb { flex: 1 1 auto; }
+
+@container (min-width: 520px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-span-m, .dash-span-l, .dash-span-wide { grid-column: span 2; }
+}
+@container (min-width: 820px) {
+  .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-span-l, .dash-span-wide { grid-column: span 3; }
+}
+@container (min-width: 1100px) {
+  .dash-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dash-span-l { grid-column: span 3; }
+  .dash-span-wide { grid-column: 1 / -1; }
+}
+
+/* ---- A block's frame controls: quiet until the block is pointed at or focused ------------- */
+
+.dash-tools {
+  position: absolute;
+  top: var(--w-space-2);
+  right: var(--w-space-2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--w-raised);
+  border: 1px solid var(--dash-edge);
+  border-radius: var(--w-radius-md);
+  box-shadow: var(--w-shadow-2);
+  opacity: 0;
+  translate: 0 -2px;
+  transition:
+    opacity var(--dash-quick) var(--dash-ease),
+    translate var(--dash-quick) var(--dash-ease);
+  pointer-events: none;
+}
+.dash-cell:hover .dash-tools,
+.dash-cell:focus-within .dash-tools,
+.dash-tools[data-open] {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+
+.dash-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--w-space-1);
+  height: var(--w-control-sm);
+  padding: 0 var(--w-space-2);
+  color: var(--dash-ink-soft);
+  font: inherit;
+  font-size: var(--w-text-small);
+  font-weight: 500;
+  background: none;
+  border: 0;
+  border-radius: var(--dash-radius-sm);
+  cursor: pointer;
+}
+.dash-tool--icon { width: var(--w-control-sm); padding: 0; }
+.dash-tool:hover { color: var(--dash-ink); background: var(--dash-sunken); }
+.dash-tool[aria-pressed="true"] { color: var(--dash-tide); }
+.dash-tool--danger { color: var(--w-on-danger); background: var(--dash-danger); }
+.dash-tool--danger:hover { color: var(--w-on-danger); background: var(--dash-danger-ink); }
+.dash-confirm { padding: 0 var(--w-space-2); color: var(--dash-ink); font-size: var(--w-text-small); }
+
+/* A pinned block keeps its pin mark in view, so pinned blocks read at a glance. */
+.dash-cell.is-pinned .dash-tools:not([data-open]) {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.dash-cell.is-pinned:not(:hover):not(:focus-within) .dash-tools:not([data-open]) .dash-tool:not([aria-pressed="true"]) {
+  visibility: hidden;
+}
+
+/* A change the core refused, next to its block. */
+.dash-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-space-2);
+  margin-top: var(--w-space-2);
+  padding: var(--w-space-1) var(--w-space-1) var(--w-space-1) var(--w-space-3);
+  color: var(--dash-danger-ink);
+  font-size: var(--w-text-small);
+  background: var(--dash-danger-tint);
+  border-radius: var(--dash-radius-sm);
+}
+.dash-notice .dash-tool { color: inherit; }
+.dash-notice__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The core's own words, quieter than the message that says what to do. */
+.dash-detail {
+  color: var(--dash-ink-faint);
+  font-size: var(--w-text-label);
+  overflow-wrap: anywhere;
+}
+.dash-notice .dash-detail { color: inherit; opacity: 0.8; }
+
+/* ---- States -------------------------------------------------------------------------------- */
+
+.dash-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--w-space-2);
+  max-width: 46ch;
+  margin: var(--w-space-8) auto;
+  text-align: center;
+}
+.dash-message--tab { margin-top: var(--w-space-10); }
+/* The empty and failed states read as the app's .w-empty (cross-screen D): a 40px mark, a 16px title
+   in ink, the body small and soft; the action is the shared primary button. */
+.dash-message__icon { width: 40px; height: 40px; color: var(--w-ink-faint); margin-bottom: var(--w-space-1); }
+.dash-message__title {
+  font-size: var(--w-text-lead);
+  font-weight: var(--w-weight-semibold);
+  color: var(--w-ink);
+  text-wrap: balance;
+}
+.dash-message__body { font-size: var(--w-text-small); color: var(--w-ink-soft); line-height: var(--w-leading-body); text-wrap: pretty; }
+
+.dash-action { margin-top: var(--w-space-3); }
+
+/* An empty page is the resting line across it, one sentence and one thing to say. */
+.dash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--w-space-2);
+  padding-block: var(--w-space-8);
+}
+.dash-empty > .w-line { align-self: stretch; margin-bottom: var(--w-space-3); }
+/* The type of every empty state (.w-empty, cross-screen D), read from the left. */
+.dash-empty__say { margin: 0; font-size: var(--w-text-lead); font-weight: var(--w-weight-semibold); color: var(--dash-ink); }
+.dash-empty__example { margin: 0; max-width: 60ch; font-size: var(--w-text-small); color: var(--dash-ink-soft); }
+
+.dash-skeleton {
+  height: 148px;
+  background: var(--dash-sunken);
+  border-radius: var(--dash-radius);
+  animation: dash-breathe 1.6s var(--dash-ease) infinite alternate;
+}
+.dash-skeleton.dash-span-s { height: 116px; }
+@keyframes dash-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-skeleton { animation: none; }
+  .dash-tools, .dash-tab, .dash-action { transition: none; }
+}
+
+@media (forced-colors: active) {
+  /* The tabs are .w-tab buttons (no element has .dash-tab, so the old rule matched nothing): the
+     selected one is underlined, not only raised by a background (vc-hunt-M25). */
+  .dash-tabs [role="tab"][aria-selected="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .dash-tools { border-color: CanvasText; }
+}
+
+/* D-1 (design pass): the page's heading, as on Meetings and Your words. */
+.dash-title { margin: 0; color: var(--dash-ink); }
+
+/* D-2: the core's own words for a failure, behind a closed "Show details". */
+details.dash-detail summary {
+  cursor: pointer;
+  color: var(--dash-ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--dash-edge-strong);
+  list-style: none;
+}
+details.dash-detail summary::-webkit-details-marker { display: none; }
+details.dash-detail[open] summary { margin-bottom: var(--w-space-1); }
+details.dash-detail p {
+  font-family: var(--w-font-mono);
+  font-size: var(--w-text-label);
+}

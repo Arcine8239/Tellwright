@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "一般",
+    "advanced": "進階",
+    "debug": "偵錯",
+    "about": "關於"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "麥克風",
+        "why": "讓 Tellwright 聽得到您說話。音訊會在這台電腦上轉成文字，Tellwright 絕不會自行上傳。"
+      },
+      "accessibility": {
+        "name": "輔助使用",
+        "why": "讓快捷鍵在每個應用程式中都能使用，也讓 Tellwright 能把文字打在游標所在的位置。"
+      },
+      "errors": {
+        "checkFailed": "檢查權限失敗，請重試",
+        "requestFailed": "請求權限失敗，請重試"
+      },
+      "titleMac": "兩項權限，然後就大功告成",
+      "titleWindows": "一項權限，然後就大功告成",
+      "subtitleMac": "macOS 會先詢問，才允許應用程式聆聽或輸入。",
+      "subtitleWindows": "Windows 會先詢問，才允許應用程式聆聽。",
+      "allow": "允許",
+      "openSettings": "開啟設定",
+      "allowed": "已允許",
+      "waiting": "等待中",
+      "turnOnMac": "請在「系統設定」中開啟 Whisper，然後回到這裡。",
+      "turnOnWindows": "請在「Windows 設定」中開啟麥克風存取權，然後回到這裡。",
+      "hintBoth": "請允許兩項權限以繼續",
+      "hintMicrophone": "請允許麥克風以繼續",
+      "welcomeBack": "歡迎回來，我們從上次中斷的地方繼續。",
+      "relaunch": "之後快捷鍵沒有反應嗎？<relaunch>重新啟動 Tellwright</relaunch>，就會直接回到這裡。"
+    },
+    "shell": {
+      "back": "返回",
+      "continue": "繼續",
+      "progress": "第 {{step}} 步，共 {{count}} 步"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "聲音",
+      "microphone": {
+        "title": "麥克風",
+        "description": "選擇您偏好的麥克風裝置",
+        "placeholder": "選擇麥克風...",
+        "loading": "載入中..."
+      },
+      "audioFeedback": {
+        "label": "聲音回饋",
+        "description": "錄製開始和停止時播放聲音"
+      },
+      "outputDevice": {
+        "title": "輸出裝置",
+        "description": "選擇用於聲音回饋的音訊輸出裝置",
+        "placeholder": "選擇輸出裝置...",
+        "loading": "載入中..."
+      },
+      "volume": {
+        "title": "音量",
+        "description": "調整聲音回饋的音量"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "實驗性"
+      },
+      "experimentalToggle": {
+        "label": "實驗性功能",
+        "description": "啟用仍在開發中的實驗性功能"
+      },
+      "startHidden": {
+        "label": "隱藏啟動",
+        "description": "啟動至系統匣而不開啟視窗"
+      },
+      "autostart": {
+        "label": "開機啟動",
+        "description": "登入電腦時自動啟動 Tellwright"
+      },
+      "showTrayIcon": {
+        "label": "顯示系統匣圖示",
+        "description": "在系統匣中顯示 Tellwright 圖示"
+      },
+      "pasteMethod": {
+        "title": "貼上方式",
+        "description": "選擇文字插入方式。直接：透過系統輸入模擬打字。無：跳過貼上，僅更新歷史紀錄/剪貼簿",
+        "options": {
+          "clipboard": "剪貼簿 ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "剪貼簿 (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "剪貼簿 (Shift+Insert)",
+          "direct": "直接",
+          "none": "無",
+          "externalScript": "外部腳本"
+        },
+        "externalScriptPlaceholder": "/path/to/your/script.sh"
+      },
+      "typingTool": {
+        "title": "輸入工具",
+        "description": "選擇在直接貼上方式下使用的 Linux 輸入工具。選擇自動會自動偵測並使用系統中可用的最佳工具",
+        "options": {
+          "auto": "自動（推薦）"
+        }
+      },
+      "clipboardHandling": {
+        "title": "剪貼簿處理",
+        "description": "不修改剪貼簿將在轉錄後保留目前剪貼簿內容。複製到剪貼簿會在貼上後將轉錄結果留在剪貼簿中",
+        "options": {
+          "dontModify": "不修改剪貼簿",
+          "copyToClipboard": "複製到剪貼簿"
+        }
+      },
+      "autoSubmit": {
+        "title": "自動送出",
+        "description": "插入文字後自動發送指定的按鍵組合。macOS 為 Cmd+Enter，Windows/Linux 為 Super+Enter",
+        "options": {
+          "off": "關閉",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "自訂詞彙",
+        "description": "協助支援的模型辨識名稱和專業術語。目前，模糊修正僅適用於使用 A–Z 字母和數字的詞語。",
+        "placeholder": "新增詞彙",
+        "add": "新增",
+        "remove": "刪除 {{word}}",
+        "duplicate": "「{{word}}」已存在"
+      }
+    },
+    "debug": {
+      "title": "偵錯",
+      "logDirectory": {
+        "title": "日誌目錄",
+        "description": "日誌檔案的儲存位置"
+      },
+      "logLevel": {
+        "title": "日誌等級",
+        "description": "設定日誌的詳細程度"
+      },
+      "liveLogs": {
+        "title": "即時日誌",
+        "description": "即時串流應用程式日誌，無需開啟日誌檔即可診斷問題。僅顯示此面板開啟期間產生的日誌；遵循上方的「日誌等級」設定。",
+        "live": "即時",
+        "paused": "已暫停",
+        "pause": "暫停",
+        "resume": "繼續",
+        "copied": "已複製",
+        "lineCount": "{{count}} 行",
+        "empty": "正在等待日誌…… 應用程式產生日誌時會顯示於此。"
+      },
+      "whatsNewPreview": {
+        "title": "預覽新功能",
+        "description": "開啟最新內建版本資訊，且不標記為已看過",
+        "button": "預覽"
+      },
+      "soundTheme": {
+        "label": "聲音主題",
+        "description": "選擇錄製開始和停止回饋的聲音主題"
+      },
+      "muteWhileRecording": {
+        "label": "錄製時靜音",
+        "description": "錄製期間靜音系統音訊"
+      },
+      "appendTrailingSpace": {
+        "label": "附加尾部空格",
+        "description": "在貼上的轉錄後新增空格"
+      },
+      "keyboardImplementation": {
+        "title": "鍵盤實作",
+        "description": "選擇鍵盤快捷鍵的後端",
+        "bindingsReset": "鍵盤快捷鍵不相容，已重設為預設值"
+      },
+      "pasteDelay": {
+        "title": "貼上延遲（前）",
+        "description": "複製文字後、發送貼上按鍵前的延遲（毫秒）。如果沒有貼上任何內容，請增加此值。"
+      },
+      "pasteDelayAfter": {
+        "title": "貼上延遲（後）",
+        "description": "發送貼上按鍵後、還原先前剪貼簿前的延遲（毫秒）。如果貼上的是舊的剪貼簿內容而非轉錄文字，請增加此值。"
+      },
+      "reliablePaste": {
+        "title": "可靠貼上（Beta）",
+        "description": "在目標應用程式真正讀取轉錄文字之後才還原剪貼簿，而不是等待固定延遲。用於解決系統負載較高時貼上舊剪貼簿內容的問題。需要使用剪貼簿類的貼上方式；僅支援 macOS 與 Windows。"
+      },
+      "recordingBuffer": {
+        "title": "額外錄音緩衝",
+        "description": "放開按鍵後繼續錄音的額外時間（毫秒），以捕捉尾音。0 = 無額外緩衝。"
+      },
+      "keyboardDiagnostic": {
+        "title": "鍵盤診斷",
+        "description": "檢查鍵盤事件是否能送達 Tellwright。只會記錄事件數量，絕不記錄您按了哪些按鍵。",
+        "run": "執行 10 秒診斷",
+        "running": "正在監聽… 請按幾次您的快捷鍵（例如 Option+Space）",
+        "secureInputLabel": "Secure Input",
+        "enabled": "已啟用",
+        "disabled": "已停用",
+        "holder": "被 {{name}}（pid {{pid}}）占用",
+        "holderUnknown": "找不到占用的程式",
+        "keyDown": "按鍵按下",
+        "keyUp": "按鍵放開",
+        "flagsChanged": "修飾鍵",
+        "mouse": "滑鼠",
+        "verdictBlocked": "Secure Input 正在阻擋按鍵事件——在問題解決前，包含一般按鍵的快捷鍵無法運作。",
+        "verdictSuspicious": "收到了修飾鍵事件，但沒有按鍵事件——即使 Secure Input 回報為已停用，仍有程式在抑制按鍵。請在 GitHub 上回報此問題。",
+        "verdictOk": "按鍵事件正常送達 Tellwright。",
+        "verdictNoEvents": "未擷取到任何事件——測試期間您有按鍵嗎？",
+        "failed": "診斷失敗：{{error}}"
+      }
+    },
+    "about": {
+      "title": "關於",
+      "version": {
+        "title": "版本",
+        "description": "Tellwright 的目前版本"
+      },
+      "whatsNewUpdates": {
+        "label": "顯示新功能",
+        "description": "Tellwright 更新後顯示版本資訊"
+      },
+      "appDataDirectory": {
+        "title": "應用程式資料目錄",
+        "description": "Tellwright 儲存資料的位置"
+      },
+      "sourceCode": {
+        "title": "原始碼",
+        "description": "檢視原始碼並參與貢獻",
+        "button": "在 GitHub 上檢視"
+      },
+      "supportDevelopment": {
+        "title": "支持開發",
+        "description": "幫助我們繼續開發 Tellwright",
+        "button": "捐贈"
+      },
+      "acknowledgments": {
+        "title": "致謝",
+        "ggml": {
+          "title": "ggml",
+          "description": "針對 OpenAI Tellwright 自動語音辨識模型的高效能推理引擎",
+          "details": "Tellwright 使用 ggml 進行快速的本機語音轉文字處理。感謝 Georgi Gerganov 和貢獻者們的傑出工作"
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Tellwright v{{version}} 新功能"
+  },
+  "common": {
+    "playbackPosition": "播放位置",
+    "resetSetting": "將{{setting}}重設為預設值",
+    "loading": "載入中...",
+    "delete": "刪除",
+    "close": "關閉",
+    "open": "開啟",
+    "copy": "複製",
+    "clear": "清除",
+    "noOptionsFound": "未找到選項"
+  },
+  "errors": {
+    "loadDirectory": "載入目錄時發生錯誤: {{error}}",
+    "micPermissionDeniedTitle": "麥克風存取被拒絕",
+    "micPermissionDenied": {
+      "generic": "作業系統拒絕了麥克風存取。請在系統設定中授予麥克風權限。",
+      "windows": "在設定 → 隱私與安全性 → 麥克風（包括桌面應用程式存取）中啟用麥克風存取。",
+      "macos": "在系統設定 → 隱私與安全性 → 麥克風中授予麥克風存取權限。",
+      "linux": "在系統的聲音或隱私設定中授予麥克風存取權限。"
+    },
+    "noInputDeviceTitle": "找不到麥克風",
+    "noInputDevice": "未偵測到音訊輸入裝置。請連接麥克風或耳機後重試。",
+    "microphoneSilentTitle": "麥克風沒有聲音",
+    "microphoneSilent": "麥克風只傳來靜音。請檢查是否已靜音，或在 設定 中選擇其他麥克風。",
+    "recordingFailedTitle": "錄音啟動失敗",
+    "modelLoadFailed": "Tellwright 無法載入此模型。請再試一次或選擇其他模型。",
+    "modelLoadFailedTitle": "載入模型失敗",
+    "pasteFailedTitle": "貼上文字失敗",
+    "pasteFailed": "無法將文字貼上至目前作用中的應用程式。",
+    "pasteBlockedElevatedTitle": "無法貼上到系統管理員應用程式",
+    "pasteBlockedElevated": "目前作用中的應用程式以系統管理員身分執行，因此 Tellwright 無法貼上到其中。可以從歷史紀錄中複製轉錄內容。",
+    "postProcessFailedTitle": "已貼上，未經後處理",
+    "postProcessFailed": "後處理未完成，因此按原樣貼上轉錄內容。",
+    "filePostProcessFailedTitle": "已轉錄，未經後處理",
+    "filePostProcessFailed": "後處理未完成，因此按原樣儲存轉錄內容。",
+    "fileTranscriptionFailedTitle": "檔案轉錄失敗",
+    "transcriptionFailedTitle": "轉錄失敗"
+  },
+  "notices": {
+    "errorOne": "{{n}} 個錯誤",
+    "errorMany": "{{n}} 個錯誤",
+    "warningOne": "{{n}} 個警告",
+    "warningMany": "{{n}} 個警告",
+    "errorsAndWarnings": "{{errors}}，{{warnings}}"
+  },
+  "appLanguage": {
+    "title": "應用程式語言",
+    "description": "變更 Tellwright 介面的語言"
+  },
+  "theme": {
+    "title": "應用程式主題",
+    "description": "選擇 Tellwright 跟隨系統主題，或維持淺色或深色",
+    "options": {
+      "system": "跟隨系統",
+      "light": "淺色",
+      "dark": "深色"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} 可能正在阻擋 1 個快捷鍵",
+    "blockedWithCulprit_other": "{{name}} 可能正在阻擋 {{count}} 個快捷鍵",
+    "blockedNoCulprit_one": "macOS 正在暫時阻擋 1 個快捷鍵",
+    "blockedNoCulprit_other": "macOS 正在暫時阻擋 {{count}} 個快捷鍵",
+    "recorderBlockedWithCulprit": "{{name}} 可能正在阻擋快捷鍵變更",
+    "recorderBlockedNoCulprit": "macOS 正在暫時阻擋快捷鍵變更",
+    "learnMore": "如何解決",
+    "dismiss": "關閉"
+  }
+}

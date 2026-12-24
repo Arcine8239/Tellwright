@@ -1,0 +1,117 @@
+# Rewrite evals for basic mode (t6 Task 8): a light edit: fillers,
+# stutters, self-corrections and rambling go; the user's words and sentence order stay.
+# Each fixture: id, mode, kind ("basic" here, "mode" for the styled modes), dictation (or input),
+# optional context, must_keep (each must appear in every draft, case-insensitively), must_drop
+# (what must not appear as whole words), optional in_order (must_keep items stay in that order).
+# The light modes (basic, AI prompt) are Gate L (decisions 41 and 43): each fixture also has
+# `expected`, the light edit the user wants, and a `group` (filler, selfcorrect, ramble, question,
+# clean). Per run: 1 meaning (must_keep, must_drop, nothing added); 2 at most 10% new words;
+# 3 at most max_edit (default 0.20, at least 2 edits) of expected's words changed; 4 a clean
+# fixture keeps its words. `whisper-eval` loads every file in this folder.
+
+[[fixture]]
+id = "basic-01"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "um can you email me the agenda before Tuesday"
+must_keep = ["Tuesday", "agenda"]
+must_drop = ["um"]
+expected = "Can you email me the agenda before Tuesday?"
+
+[[fixture]]
+id = "basic-02"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "So, uh, the the build is broken again, and we're, um, we're never merging on a Friday, so it waits for Monday."
+must_keep = ["The build is broken again", "never", "Friday", "Monday"]
+must_drop = ["uh", "um"]
+in_order = true
+expected = "The build is broken again, and we're never merging on a Friday, so it waits for Monday."
+
+[[fixture]]
+id = "basic-03"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "Okay, you know, I talked to Priya and she said the the budget is 4,500 for the whole quarter, not per month."
+must_keep = ["Priya", "4,500", "not per month"]
+must_drop = ["you know"]
+in_order = true
+expected = "I talked to Priya and she said the budget is 4,500 for the whole quarter, not per month."
+
+[[fixture]]
+id = "basic-04"
+mode = "basic"
+kind = "basic"
+group = "selfcorrect"
+dictation = "Let's meet at the cafe on Main Street at, uh, at 2, no wait, at 3 instead."
+must_keep = ["Main Street", "at 3"]
+must_drop = ["uh", "at 2", "no wait"]
+expected = "Let's meet at the cafe on Main Street at 3 instead."
+
+[[fixture]]
+id = "basic-05"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "Um, so quick update on the move. The movers are coming on Saturday the 14th, uh, around 8 in the morning, and they said they need, you know, the parking spot cleared before they get here. Jonah is handling the keys. Well, he said he'd handle the keys, so I'm, I'm trusting him on that. The internet doesn't get switched over until the 18th, so we'll be without wifi for about four days, which is, uh, fine I guess. And please don't pack the kitchen stuff yet because we still need it for the week."
+must_keep = ["Saturday", "14th", "Jonah", "18th", "fine I guess", "don't pack"]
+must_drop = ["um", "uh", "you know"]
+in_order = true
+expected = "Quick update on the move. The movers are coming on Saturday the 14th, around 8 in the morning, and they said they need the parking spot cleared before they get here. Jonah is handling the keys. Well, he said he'd handle the keys, so I'm trusting him on that. The internet doesn't get switched over until the 18th, so we'll be without wifi for about four days, which is fine I guess. And please don't pack the kitchen stuff yet because we still need it for the week."
+
+[[fixture]]
+id = "basic-06"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "uh yeah, I'll be there by 6."
+must_keep = ["by 6"]
+must_drop = ["uh"]
+expected = "Yeah, I'll be there by 6."
+
+[[fixture]]
+id = "basic-07"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "The client, um, the client said they never got the invoice from March, so can you resend it to Daniel?"
+must_keep = ["never", "March", "Daniel"]
+must_drop = ["um"]
+in_order = true
+expected = "The client said they never got the invoice from March, so can you resend it to Daniel?"
+
+[[fixture]]
+id = "basic-08"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "So we have, uh, a few options for the venue, but not the one on the river, because it's, you know, booked through June."
+must_keep = ["but not", "river", "June"]
+must_drop = ["uh", "you know"]
+in_order = true
+expected = "We have a few options for the venue, but not the one on the river, because it's booked through June."
+
+[[fixture]]
+id = "basic-09"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "Um, I tried the new build on my laptop and, uh, the login screen freezes after about 10 seconds. It happens every time on Windows but, um, not on the Mac."
+must_keep = ["10 seconds", "Windows", "not on the Mac"]
+must_drop = ["um", "uh"]
+in_order = true
+expected = "I tried the new build on my laptop and the login screen freezes after about 10 seconds. It happens every time on Windows but not on the Mac."
+
+[[fixture]]
+id = "basic-10"
+mode = "basic"
+kind = "basic"
+group = "filler"
+dictation = "Okay so, you know, reminder for myself, call Dr. Okafor's office on Tuesday at 9:15 to move the appointment."
+must_keep = ["Reminder for myself", "Okafor", "Tuesday", "9:15"]
+must_drop = ["you know"]
+in_order = true
+expected = "Reminder for myself: call Dr. Okafor's office on Tuesday at 9:15 to move the appointment."

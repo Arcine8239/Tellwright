@@ -1,0 +1,34 @@
+# App checks on Windows. NOT SWITCHED ON: the export writes this as app-ci.yml.off, which GitHub does not run.
+# To switch it on, rename it to app-ci.yml. It has never been run.
+# It needs no secret and calls no paid service. Model tests are behind a cargo feature that stays off here.
+name: app
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: sherpa-onnx libraries (hash-checked, about 9 MB)
+        shell: powershell
+        run: |
+          powershell -NoProfile -File app/ai/scripts/fetch-models.ps1 -Only sherpa-onnx-lib-v2.0.3
+          "SHERPA_ONNX_LIB_DIR=$env:USERPROFILE\Whisper-models\sherpa-onnx-lib-v2.0.3\sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib\lib" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - run: npm --prefix app/ui ci
+      - run: npm --prefix app/ai/agent ci
+      - run: npm --prefix app/ui run build
+      - run: npm --prefix app/ai/agent run bundle
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: npm --prefix app/ui test
+      - run: npm --prefix app/ai/agent test
+      - run: npm --prefix app/ui run lint

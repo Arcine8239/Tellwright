@@ -1,0 +1,592 @@
+/* chat-4: the table in an agent answer. Tokens only: no literal colours, sizes from the type scale. */
+.ct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+  margin-block: var(--w-space-3);
+  min-width: 0;
+}
+.ct-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-space-2);
+}
+.ct-count {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.ct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-space-2);
+}
+.ct-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-md);
+  background: var(--w-surface);
+}
+.ct-scroll:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 2px;
+}
+.ct-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--w-text-small);
+  color: var(--w-ink);
+}
+.ct-table th {
+  position: sticky;
+  top: 0;
+  padding: var(--w-space-2) var(--w-space-3);
+  text-align: start;
+  font-size: var(--w-text-label);
+  font-weight: var(--w-weight-semibold);
+  white-space: nowrap;
+  color: var(--w-ink-soft);
+  background: var(--w-sunken);
+}
+.ct-table th[aria-sort="ascending"],
+.ct-table th[aria-sort="descending"] {
+  color: var(--w-ink);
+}
+.ct-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-space-1);
+  min-height: 24px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.ct-table th button:hover {
+  color: var(--w-ink);
+}
+.ct-table th button:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 2px;
+  border-radius: var(--w-radius-xs);
+}
+.ct-table td {
+  min-width: 96px;
+  padding: var(--w-space-2) var(--w-space-3);
+  border-top: 1px solid var(--w-edge);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.ct-table .is-end {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.ct-table th.is-end button {
+  flex-direction: row-reverse;
+}
+.ct-table .is-center {
+  text-align: center;
+}
+.ct-empty {
+  color: var(--w-ink-faint);
+}
+.ct-more {
+  align-self: flex-start;
+}
+.ct-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.th-paused {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+}
+.th-paused p {
+  margin: 0;
+}
+.th-paused__actions {
+  display: flex;
+  gap: var(--w-space-2);
+}
+.ct-note {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.ct-error {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-danger-ink);
+}
+
+@media (forced-colors: active) {
+  .ct-scroll {
+    border-color: CanvasText;
+  }
+  .ct-table th {
+    border-bottom: 1px solid CanvasText;
+  }
+  .ct-table td {
+    border-top-color: GrayText;
+  }
+}
+
+/* chat-5: the exact Save card. */
+.cs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-3);
+  margin-block: var(--w-space-3);
+  padding: var(--w-space-6);
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-xl);
+  background: var(--w-surface);
+  box-shadow: var(--w-shadow-2);
+}
+.cs:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 2px;
+}
+.cs-title {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-m);
+  font-weight: var(--w-title-weight);
+  color: var(--w-ink);
+}
+.cs-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--w-space-1) var(--w-space-4);
+  margin: 0;
+  font-size: var(--w-text-small);
+}
+.cs-fields dt {
+  color: var(--w-ink-soft);
+}
+.cs-fields dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--w-ink);
+}
+.cs-path {
+  display: inline-block;
+  font-family: var(--w-font-mono);
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+.cs-note {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.cs-warn {
+  margin: 0;
+  padding: var(--w-space-2) var(--w-space-3);
+  font-size: var(--w-text-small);
+  color: var(--w-warning-ink);
+  background: var(--w-warning-tint);
+  border-radius: var(--w-radius-sm);
+}
+.cs-error {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-danger-ink);
+}
+.cs-saved {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-success-ink);
+  overflow-wrap: anywhere;
+}
+.cs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--w-space-2);
+}
+@media (forced-colors: active) {
+  .cs {
+    border-color: CanvasText;
+  }
+  .cs-warn {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* chat-5: the sessions list. */
+.cl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-3);
+  min-width: 0;
+}
+.cl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-space-2);
+}
+.cl-title-h {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-m);
+  font-weight: var(--w-title-weight);
+  color: var(--w-ink);
+}
+.cl-block,
+.cl-nomatch {
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.cl-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-space-2);
+  font-size: var(--w-text-small);
+  color: var(--w-danger-ink);
+}
+.cl-error p {
+  margin: 0;
+}
+.cl-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border-radius: var(--w-radius-lg);
+  background: var(--w-sunken);
+}
+.cl-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 56px;
+}
+.cl-row + .cl-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: var(--w-space-5);
+  height: 1px;
+  background: var(--w-edge);
+}
+.cl-row--skeleton {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--w-space-2);
+  padding: var(--w-space-2) var(--w-space-3);
+}
+.cl-open {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px var(--w-space-3);
+  min-width: 0;
+  padding: var(--w-space-3) var(--w-space-5);
+  font: inherit;
+  text-align: start;
+  color: var(--w-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.cl-open:hover {
+  background: color-mix(in oklch, var(--w-ink) 5%, transparent);
+}
+.cl-open[aria-current="true"] {
+  background: var(--w-pill);
+}
+.cl-open:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: -3px;
+}
+.cl-title {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--w-text-body);
+  font-weight: var(--w-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-meta {
+  grid-column: 1;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.cl-chip {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 2px var(--w-space-2);
+  font-size: var(--w-text-micro);
+  font-weight: var(--w-weight-semibold);
+  border-radius: var(--w-radius-pebble);
+}
+.cl-chip[data-tone="needs"] {
+  color: var(--w-warning-ink);
+  background: var(--w-warning-tint);
+}
+.cl-chip[data-tone="working"] {
+  color: var(--w-tide-ink);
+  background: var(--w-tide-tint);
+}
+.cl-tools {
+  position: absolute;
+  inset-block-start: var(--w-space-1);
+  inset-inline-end: var(--w-space-1);
+  display: none;
+  gap: var(--w-space-1);
+}
+.cl-row:hover .cl-tools,
+.cl-row:focus-within .cl-tools {
+  display: inline-flex;
+}
+.cl-row:hover .cl-chip,
+.cl-row:focus-within .cl-chip {
+  visibility: hidden;
+}
+.cl-tool {
+  display: inline-grid;
+  place-items: center;
+  width: var(--w-control-sm);
+  height: var(--w-control-sm);
+  padding: 0;
+  color: var(--w-ink-soft);
+  background: var(--w-raised);
+  border: 1px solid var(--w-edge);
+  border-radius: var(--w-radius-pebble);
+  cursor: pointer;
+}
+.cl-tool:hover {
+  color: var(--w-ink);
+}
+.cl-tool:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 2px;
+}
+.cl-rename,
+.cl-search {
+  width: 100%;
+}
+@media (forced-colors: active) {
+  .cl-open[aria-current="true"] {
+    outline: 2px solid Highlight;
+    /* Inside the row: the list clips what is outside it. */
+    outline-offset: -2px;
+  }
+  .cl-chip {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* chat-5: the composer. */
+.cc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+}
+.cc-block {
+  margin: 0;
+  padding: var(--w-space-2) var(--w-space-3);
+  font-size: var(--w-text-small);
+  color: var(--w-ink);
+  background: var(--w-sunken);
+  border-radius: var(--w-radius-sm);
+}
+.cc-block--alert {
+  color: var(--w-danger-ink);
+  background: var(--w-danger-tint);
+}
+.cc-box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--w-space-2);
+  padding: var(--w-space-2) var(--w-space-2) var(--w-space-2) var(--w-space-3);
+  border-radius: var(--w-radius-xl);
+  background: var(--w-sunken);
+}
+.cc-field {
+  flex: 1;
+  min-height: 2lh;
+  max-height: 9lh;
+  overflow-y: auto;
+  resize: none;
+  field-sizing: content;
+}
+.cc-box .cc-field {
+  border-color: transparent;
+  background: transparent;
+}
+.cc-hint,
+.cc-count {
+  margin: 0;
+  font-size: var(--w-text-micro);
+  color: var(--w-ink-faint);
+}
+.cc-count {
+  color: var(--w-warning-ink);
+}
+.cc-count--over {
+  color: var(--w-danger-ink);
+}
+@media (forced-colors: active) {
+  .cc-box {
+    border: 1px solid CanvasText;
+  }
+  .cc-block {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* chat-5: the thread, a document and not bubbles. */
+.th {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-4);
+  min-width: 0;
+}
+.th-title {
+  margin: 0;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-m);
+  font-weight: var(--w-title-weight);
+  color: var(--w-ink);
+  overflow-wrap: anywhere;
+}
+.th-title:focus-visible {
+  outline: 2px solid var(--w-tide);
+  outline-offset: 2px;
+}
+.th-turns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-5);
+}
+.th-user {
+  align-self: flex-end;
+  max-width: 75%;
+}
+.th-message {
+  margin: 0;
+  padding: var(--w-space-3) var(--w-space-5);
+  border-radius: var(--w-radius-lg) var(--w-radius-lg) var(--w-radius-xs) var(--w-radius-lg);
+  /* Ink with white words; yellow with ink words in the dark: the main button's pair. */
+  background: var(--w-action);
+  color: var(--w-on-action);
+  font-size: var(--w-text-lead);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.th-agent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-3);
+  max-width: 72ch;
+  min-width: 0;
+}
+.th-prose p {
+  margin-block: 0 var(--w-space-2);
+}
+.th-working,
+.th-note {
+  display: flex;
+  align-items: center;
+  gap: var(--w-space-2);
+  margin: 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink-soft);
+}
+.th-working__line {
+  width: 56px;
+}
+.th-working .w-line [data-part="wave"] {
+  stroke: var(--w-flare);
+}
+.th-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-space-2);
+  color: var(--w-danger-ink);
+}
+.th-failed p {
+  margin: 0;
+}
+.th-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+}
+.th-ceiling {
+  margin: 0;
+  padding: var(--w-space-2) 0;
+  font-size: var(--w-text-small);
+  color: var(--w-ink);
+  border-block: 1px solid var(--w-edge);
+}
+@media (forced-colors: active) {
+  .th-ceiling {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* chat-5: the page. The list and the conversation take turns, in one centred column. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 660px;
+  margin-inline: auto;
+}
+.chat[data-pane="thread"] .chat-list,
+.chat[data-pane="list"] .chat-main {
+  display: none;
+}
+.chat-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-5);
+  min-width: 0;
+}
+.chat-back {
+  align-self: flex-start;
+}
+/* A card's Deny and Allow stick above the reply box, not under it (agent.css has them at 0). */
+.chat-main .agent-request__actions {
+  bottom: var(--chat-reply-h, 0px);
+}
+/* The reply box stays at the foot of the window however long the answer is. */
+.chat-main > .cc {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-block: var(--w-space-2);
+  background: var(--w-surface);
+}
+.chat-notice {
+  margin: 0;
+  padding: var(--w-space-2) var(--w-space-3);
+  font-size: var(--w-text-small);
+  color: var(--w-danger-ink);
+  background: var(--w-danger-tint);
+  border-radius: var(--w-radius-sm);
+}
+@media (forced-colors: active) {
+  .chat-notice {
+    border: 1px solid CanvasText;
+  }
+}

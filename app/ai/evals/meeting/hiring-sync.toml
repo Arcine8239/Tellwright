@@ -1,0 +1,62 @@
+# Eval meeting 3: bullet notes as outline, one flag, three tasks. Invented people and figures.
+title = "Hiring sync"
+user = "Alex"
+notes = """
+- candidates
+- interview loop
+- offer for Dana
+"""
+flags = ["06:15"]
+
+segments = [
+  ["00:05", "Ravi", "Hi all. We have four candidates left for the backend role."],
+  ["00:20", "Ravi", "Dana, Omar, Grace and Theo. Omar withdrew yesterday, so really three."],
+  ["00:50", "Lena", "Grace was strong on systems design but weak on the coding exercise."],
+  ["01:20", "Alex", "Theo's references were mixed. One said he struggled with deadlines."],
+  ["01:55", "Ravi", "Dana is the clear front runner. Everyone on the panel said hire."],
+  ["02:30", "Lena", "On the loop: it's five interviews now, and candidates say that's too many."],
+  ["03:02", "Alex", "Can we merge the two coding rounds into one longer session?"],
+  ["03:25", "Ravi", "Yes, a single 90 minute pairing session instead of two hours."],
+  ["03:50", "Lena", "Then the loop is four interviews, done in one day."],
+  ["04:20", "Alex", "Let's adopt that from next week."],
+  ["04:45", "Ravi", "Dana still needs her final interview with the CTO."],
+  ["05:05", "Ravi", "I'll schedule Dana's final interview for Tuesday."],
+  ["05:40", "Lena", "Her recruiter told me she is asking for 145 thousand."],
+  ["05:58", "Alex", "Our band tops out at 140 thousand, so we can't meet 145 on base."],
+  ["06:08", "Lena", "We could close the gap with a signing bonus of 5 thousand."],
+  ["06:40", "Alex", "I'll draft the offer letter at 140 base plus the signing bonus."],
+  ["07:15", "Lena", "The job post should also say the role can be fully remote."],
+  ["07:40", "Lena", "I'll update the job post with the remote option today."],
+  ["08:10", "Ravi", "If Dana says no, Grace is our backup."],
+  ["08:30", "Alex", "Agreed. Thanks everyone."],
+]
+
+[answer]
+outline = ["candidates", "interview loop", "offer"]
+tasks = [
+  ["Ravi", "Dana", "Tuesday"],
+  ["Alex", "offer letter"],
+  ["Lena", "job post", "remote"],
+]
+# Decision 152: every task line with a key's words is that person's (the person asked, not the
+# asker).
+owners = [["Ravi", "Dana", "Tuesday"], ["Lena", "job post"], ["Alex", "draft", "offer letter"]]
+# Decision 157: a proposal is credited to the person who made it (Lena's signing bonus).
+credits = [["Lena", "signing", "bonus"]]
+flags = [
+  ["145", "140"],
+]
+# Planted facts: every word in one line of the summary ("a|b" lists equivalents). Each is also said
+# in the transcript, in one line (a fixtures test checks it).
+facts = [
+  ["Omar", "withdr"],
+  ["Grace", "systems"],
+  ["Theo", "reference"],
+  ["Dana", "front"],
+  ["90", "minute"],
+  ["145"],
+  ["140"],
+  ["signing", "5 thousand|5k|$5"],
+  ["remote"],
+  ["Grace", "backup|back up"],
+]

@@ -1,0 +1,10 @@
+{
+  "type": "op",
+  "op_id": "5a7b3d2f-1c8e-4f80-ab62-4d3e2f1a0b9c",
+  "job": "j1",
+  "op": {
+    "op": "remove_block",
+    "block_id": 17
+  },
+  "request_id": "toolu_01RmBlk"
+}

@@ -1,0 +1,79 @@
+/* Daylight's motion, in one place. Springs for things that move (--w-spring), ease for colour and
+ * opacity; leaving is quicker than arriving. Only opacity, translate, scale and stroke move. Input is
+ * never held back for an animation. With reduced motion, everything is at its end state at once (the
+ * durations are 1 ms then, so .w-fold still ends folded). */
+
+/* Rows and blocks rise in a little apart: the first eight only. A list adds it on its first visit
+ * (useFirstVisit, motion.ts). */
+.w-enter > * {
+  animation: w-rise var(--w-dur-spring) var(--w-spring) both;
+}
+.w-enter > :nth-child(2) { animation-delay: var(--w-stagger); }
+.w-enter > :nth-child(3) { animation-delay: calc(var(--w-stagger) * 2); }
+.w-enter > :nth-child(4) { animation-delay: calc(var(--w-stagger) * 3); }
+.w-enter > :nth-child(5) { animation-delay: calc(var(--w-stagger) * 4); }
+.w-enter > :nth-child(6) { animation-delay: calc(var(--w-stagger) * 5); }
+.w-enter > :nth-child(7) { animation-delay: calc(var(--w-stagger) * 6); }
+.w-enter > :nth-child(8) { animation-delay: calc(var(--w-stagger) * 7); }
+.w-enter > :nth-child(n + 9) { animation: none; }
+@keyframes w-rise {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.985;
+  }
+}
+
+/* A new row grows in; a deleted one folds away before it is taken out. */
+.w-grow {
+  animation: w-grow var(--w-dur-spring) var(--w-spring) both;
+}
+@keyframes w-grow {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -8px;
+  }
+}
+.w-fold {
+  pointer-events: none;
+  animation: w-fold var(--w-dur-quick) var(--w-ease-exit) forwards;
+}
+@keyframes w-fold {
+  to {
+    opacity: 0;
+    scale: 1 0.6;
+  }
+}
+
+/* A tick draws itself. Give the path pathLength="1". */
+.w-tick path {
+  stroke-dasharray: 1;
+  animation: w-draw var(--w-dur-spring) var(--w-ease-settle) both;
+}
+@keyframes w-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* A changed number rolls up into place: key the element on its value. */
+.w-roll {
+  display: inline-block;
+  animation: w-roll var(--w-dur-spring) var(--w-spring);
+}
+@keyframes w-roll {
+  from {
+    opacity: 0;
+    translate: 0 0.6em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-enter > *,
+  .w-grow,
+  .w-tick path,
+  .w-roll {
+    animation: none;
+  }
+}

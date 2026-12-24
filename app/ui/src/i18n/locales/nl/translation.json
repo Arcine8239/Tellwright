@@ -1,0 +1,323 @@
+{
+  "sidebar": {
+    "general": "Algemeen",
+    "advanced": "Geavanceerd",
+    "debug": "Probleemoplossing",
+    "about": "Over Tellwright"
+  },
+  "onboarding": {
+    "permissions": {
+      "microphone": {
+        "name": "Microfoon",
+        "why": "Zodat Tellwright je kan horen. Audio wordt op deze computer omgezet in tekst en Tellwright uploadt het nooit uit zichzelf."
+      },
+      "accessibility": {
+        "name": "Toegankelijkheid",
+        "why": "Zodat je sneltoets in elke app werkt en Tellwright de tekst kan typen waar je cursor staat."
+      },
+      "errors": {
+        "checkFailed": "Machtigingen controleren mislukt. Probeer het opnieuw.",
+        "requestFailed": "Machtiging aanvragen mislukt. Probeer het opnieuw."
+      },
+      "titleMac": "Twee machtigingen, en klaar",
+      "titleWindows": "Eén machtiging, en klaar",
+      "subtitleMac": "macOS vraagt eerst toestemming voordat een app kan luisteren of typen.",
+      "subtitleWindows": "Windows vraagt eerst toestemming voordat een app kan luisteren.",
+      "allow": "Toestaan",
+      "openSettings": "Instellingen openen",
+      "allowed": "Toegestaan",
+      "waiting": "Wachten",
+      "turnOnMac": "Zet Whisper aan in Systeeminstellingen en kom dan hier terug.",
+      "turnOnWindows": "Zet toegang tot de microfoon aan in Windows-instellingen en kom dan hier terug.",
+      "hintBoth": "Sta beide toe om door te gaan",
+      "hintMicrophone": "Sta de microfoon toe om door te gaan",
+      "welcomeBack": "Welkom terug. We gaan verder waar je was gebleven.",
+      "relaunch": "Reageert de sneltoets hierna niet? <relaunch>Start Tellwright opnieuw</relaunch> en je komt direct weer hier uit."
+    },
+    "shell": {
+      "back": "Terug",
+      "continue": "Doorgaan",
+      "progress": "Stap {{step}} van {{count}}"
+    }
+  },
+  "settings": {
+    "general": {},
+    "sound": {
+      "title": "Geluid",
+      "microphone": {
+        "title": "Microfoon",
+        "description": "Selecteer de gewenste microfoon",
+        "placeholder": "Microfoon selecteren...",
+        "loading": "Laden..."
+      },
+      "audioFeedback": {
+        "label": "Geluidsfeedback",
+        "description": "Geluid afspelen wanneer de opname start en stopt"
+      },
+      "outputDevice": {
+        "title": "Afspeelapparaat",
+        "description": "Selecteer het gewenste audioapparaat voor feedbackgeluiden",
+        "placeholder": "Afspeelapparaat selecteren...",
+        "loading": "Laden..."
+      },
+      "volume": {
+        "title": "Volume",
+        "description": "Pas het volume van de geluidsfeedback aan"
+      }
+    },
+    "advanced": {
+      "groups": {
+        "experimental": "Experimenteel"
+      },
+      "experimentalToggle": {
+        "label": "Experimentele functies",
+        "description": "Schakel experimentele functies in die nog in ontwikkeling zijn."
+      },
+      "startHidden": {
+        "label": "Geminimaliseerd opstarten",
+        "description": "Start op de achtergrond in het systeemvak zonder het hoofdvenster te openen."
+      },
+      "autostart": {
+        "label": "Starten bij opstarten",
+        "description": "Tellwright automatisch starten zodra je inlogt op je computer."
+      },
+      "showTrayIcon": {
+        "label": "Pictogram in systeemvak tonen",
+        "description": "Toon het Whisper-pictogram in het systeemvak."
+      },
+      "pasteMethod": {
+        "title": "Plakmethode",
+        "description": "Kies hoe tekst wordt ingevoegd. 'Direct' simuleert typen via het systeem. 'Geen' slaat het plakken over en werkt alleen de geschiedenis en het klembord bij.",
+        "options": {
+          "clipboard": "Klembord ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Klembord (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Klembord (Shift+Insert)",
+          "direct": "Direct",
+          "none": "Geen",
+          "externalScript": "Extern script"
+        },
+        "externalScriptPlaceholder": "/pad/naar/je/script.sh"
+      },
+      "typingTool": {
+        "title": "Typgereedschap",
+        "description": "Kies welke Linux-typtool gebruikt moet worden voor de 'Directe' plakmethode. 'Automatisch' detecteert zelf de beste optie voor jouw systeem.",
+        "options": {
+          "auto": "Automatisch (Aanbevolen)"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Klembordbeheer",
+        "description": "'Klembord niet aanpassen' behoudt je huidige klembordinhoud na een transcriptie. 'Kopiëren naar klembord' laat de getranscribeerde tekst achter op je klembord.",
+        "options": {
+          "dontModify": "Klembord niet aanpassen",
+          "copyToClipboard": "Kopiëren naar klembord"
+        }
+      },
+      "autoSubmit": {
+        "title": "Automatisch verzenden",
+        "description": "Verzend automatisch de geselecteerde toetsencombinatie na het invoegen van de tekst. Cmd+Enter geldt voor macOS, Windows/Linux gebruiken Super+Enter.",
+        "options": {
+          "off": "Uit",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "customWords": {
+        "title": "Eigen woordenlijst",
+        "description": "Help ondersteunde modellen namen en vaktermen te herkennen. Fuzzy-correctie is momenteel beperkt tot woorden met de letters A–Z en cijfers.",
+        "placeholder": "Woord toevoegen",
+        "add": "Toevoegen",
+        "remove": "{{word}} verwijderen",
+        "duplicate": "\"{{word}}\" bestaat al"
+      }
+    },
+    "debug": {
+      "title": "Probleemoplossing",
+      "logDirectory": {
+        "title": "Logboekmap",
+        "description": "Locatie waar logbestanden worden opgeslagen"
+      },
+      "logLevel": {
+        "title": "Logboekniveau",
+        "description": "Stel de gedetailleerdheid van de logboeken in"
+      },
+      "liveLogs": {
+        "title": "Live logboeken",
+        "description": "Streamt applicatielogs in realtime om problemen te diagnosticeren zonder het logbestand te openen. Alleen logs die worden gegenereerd terwijl dit paneel open is worden getoond; dit respecteert het bovenstaande logboekniveau.",
+        "live": "Live",
+        "paused": "Gepauzeerd",
+        "pause": "Pauzeren",
+        "resume": "Hervatten",
+        "copied": "Gekopieerd",
+        "lineCount": "{{count}} regels",
+        "empty": "Wachten op logboeken... Meldingen verschijnen hier zodra de app ze genereert."
+      },
+      "whatsNewPreview": {
+        "title": "Voorbeeld van release-notes",
+        "description": "Open de nieuwste meegeleverde release-notes zonder deze als gelezen te markeren",
+        "button": "Voorbeeld"
+      },
+      "soundTheme": {
+        "label": "Geluidsthema",
+        "description": "Kies een geluidsthema voor feedback bij het starten en stoppen van opnames"
+      },
+      "muteWhileRecording": {
+        "label": "Dempen tijdens opname",
+        "description": "Systeemgeluid dempen tijdens het opnemen"
+      },
+      "appendTrailingSpace": {
+        "label": "Spatie achteraan toevoegen",
+        "description": "Voeg een spatie toe na de geplakte transcriptie"
+      },
+      "keyboardImplementation": {
+        "title": "Toetsenbord-implementatie",
+        "description": "Kies de backend voor sneltoetsen.",
+        "bindingsReset": "Sneltoetsen waren incompatibel en zijn teruggezet naar de standaardwaarden"
+      },
+      "pasteDelay": {
+        "title": "Plakvertraging (voor)",
+        "description": "Vertraging (in milliseconden) na het kopiëren van de tekst, voordat de plak-toetsaanslag wordt verzonden. Verhoog dit als er niets wordt geplakt."
+      },
+      "pasteDelayAfter": {
+        "title": "Plakvertraging (na)",
+        "description": "Vertraging (in milliseconden) na de plak-toetsaanslag, voordat je vorige klembord wordt hersteld. Verhoog dit als de oude klembordinhoud wordt geplakt in plaats van de transcriptie."
+      },
+      "reliablePaste": {
+        "title": "Betrouwbaar plakken (Beta)",
+        "description": "Herstel het klembord pas nadat de doelapp de transcriptie daadwerkelijk heeft gelezen, in plaats van na een vaste vertraging. Bedoeld om te verhelpen dat bij systeembelasting de oude klembordinhoud wordt geplakt. Vereist een plakmethode via het klembord; alleen macOS en Windows."
+      },
+      "recordingBuffer": {
+        "title": "Extra opnamebuffer",
+        "description": "Extra tijd (in milliseconden) om te blijven opnemen nadat je de toets loslaat, om naloopaudio op te vangen. 0 = geen extra buffer."
+      },
+      "keyboardDiagnostic": {
+        "title": "Toetsenborddiagnose",
+        "description": "Controleert of toetsenbordgebeurtenissen Tellwright bereiken. Alleen het aantal gebeurtenissen wordt vastgelegd — nooit welke toetsen je indrukt.",
+        "run": "Diagnose van 10 s uitvoeren",
+        "running": "Luisteren… druk je sneltoets een paar keer in (bijv. Option+Space)",
+        "secureInputLabel": "Secure Input",
+        "enabled": "ingeschakeld",
+        "disabled": "uitgeschakeld",
+        "holder": "vastgehouden door {{name}} (pid {{pid}})",
+        "holderUnknown": "geen zichtbare veroorzaker",
+        "keyDown": "Toets ingedrukt",
+        "keyUp": "Toets losgelaten",
+        "flagsChanged": "Modificatietoetsen",
+        "mouse": "Muis",
+        "verdictBlocked": "Secure Input blokkeert toetsgebeurtenissen — sneltoetsen met een gewone toets kunnen pas weer werken als dit is opgelost.",
+        "verdictSuspicious": "Er kwamen wel modificatiegebeurtenissen binnen, maar geen toetsgebeurtenissen — iets onderdrukt toetsen terwijl Secure Input als uitgeschakeld wordt gemeld. Meld dit op GitHub.",
+        "verdictOk": "Toetsgebeurtenissen bereiken Tellwright normaal.",
+        "verdictNoEvents": "Geen gebeurtenissen vastgelegd — heb je tijdens de test toetsen ingedrukt?",
+        "failed": "Diagnose mislukt: {{error}}"
+      }
+    },
+    "about": {
+      "title": "Over Tellwright",
+      "version": {
+        "title": "Versie",
+        "description": "Huidige versie van Tellwright"
+      },
+      "whatsNewUpdates": {
+        "label": "Toon 'Wat is er nieuw'",
+        "description": "Release-notes tonen nadat Tellwright is bijgewerkt"
+      },
+      "appDataDirectory": {
+        "title": "App-datamap",
+        "description": "Locatie waar Tellwright de gegevens opslaat"
+      },
+      "sourceCode": {
+        "title": "Broncode",
+        "description": "Bekijk de broncode en draag bij",
+        "button": "Bekijk op GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Ontwikkeling ondersteunen",
+        "description": "Help ons om te blijven bouwen aan Tellwright",
+        "button": "Doneren"
+      },
+      "acknowledgments": {
+        "title": "Dankbetuigingen",
+        "ggml": {
+          "title": "ggml",
+          "description": "Krachtige tensorbibliotheek voor lokale AI-verwerking",
+          "details": "Tellwright's lokale spraak-naar-tekst is gebouwd op transcribe.cpp en ggml. Met dank aan het geweldige werk van Georgi Gerganov en alle bijdragers."
+        }
+      }
+    }
+  },
+  "footer": {},
+  "whatsNew": {
+    "title": "Nieuw in Tellwright v{{version}}"
+  },
+  "common": {
+    "playbackPosition": "Afspeelpositie",
+    "resetSetting": "{{setting}} terugzetten naar de standaardwaarde",
+    "loading": "Laden...",
+    "delete": "Verwijderen",
+    "close": "Sluiten",
+    "open": "Openen",
+    "copy": "Kopiëren",
+    "clear": "Wissen",
+    "noOptionsFound": "Geen opties gevonden"
+  },
+  "errors": {
+    "loadDirectory": "Fout bij laden van map: {{error}}",
+    "micPermissionDeniedTitle": "Microfoontoegang geweigerd",
+    "micPermissionDenied": {
+      "generic": "Microfoontoegang is geweigerd door het besturingssysteem. Verleen microfoonmachtiging in je systeeminstellingen.",
+      "windows": "Schakel microfoontoegang in via Instellingen → Privacy & beveiliging → Microfoon (inclusief toegang voor desktop-apps).",
+      "macos": "Verleen microfoontoegang via Systeeminstellingen → Privacy & Beveiliging → Microfoon.",
+      "linux": "Verleen microfoontoegang in de geluids- of privacyinstellingen van je systeem."
+    },
+    "noInputDeviceTitle": "Geen microfoon gevonden",
+    "noInputDevice": "Er is geen audio-invoerapparaat gedetecteerd. Sluit een microfoon of headset aan en probeer het opnieuw.",
+    "microphoneSilentTitle": "Microfoon is stil",
+    "microphoneSilent": "Je microfoon stuurde alleen stilte. Controleer of hij niet gedempt is, of kies een andere microfoon via Instellingen.",
+    "recordingFailedTitle": "Opname starten mislukt",
+    "modelLoadFailed": "Tellwright kon dit model niet laden. Probeer het opnieuw of kies een ander model.",
+    "modelLoadFailedTitle": "Model laden mislukt",
+    "pasteFailedTitle": "Tekst plakken mislukt",
+    "pasteFailed": "Tekst kon niet worden geplakt in de actieve applicatie.",
+    "pasteBlockedElevatedTitle": "Kan niet plakken in admin-apps",
+    "pasteBlockedElevated": "De actieve applicatie draait als administrator, dus Tellwright kan er niet in plakken. Je kunt de transcriptie kopiëren vanuit Geschiedenis.",
+    "postProcessFailedTitle": "Geplakt zonder naverwerking",
+    "postProcessFailed": "De naverwerking is niet voltooid, dus de transcriptie is ongewijzigd geplakt.",
+    "filePostProcessFailedTitle": "Getranscribeerd zonder naverwerking",
+    "filePostProcessFailed": "De naverwerking is niet voltooid, dus de transcriptie is ongewijzigd opgeslagen.",
+    "fileTranscriptionFailedTitle": "Transcriptie van bestand mislukt",
+    "transcriptionFailedTitle": "Transcriptie mislukt"
+  },
+  "notices": {
+    "errorOne": "{{n}} fout",
+    "errorMany": "{{n}} fouten",
+    "warningOne": "{{n}} waarschuwing",
+    "warningMany": "{{n}} waarschuwingen",
+    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+  },
+  "appLanguage": {
+    "title": "Interfacetaal",
+    "description": "Wijzig de taal van de Whisper-interface"
+  },
+  "theme": {
+    "title": "App-thema",
+    "description": "Kies of Tellwright het systeemthema volgt of licht of donker blijft",
+    "options": {
+      "system": "Systeem",
+      "light": "Licht",
+      "dark": "Donker"
+    }
+  },
+  "overlay": {},
+  "secureInput": {
+    "blockedWithCulprit_one": "{{name}} blokkeert mogelijk 1 sneltoets",
+    "blockedWithCulprit_other": "{{name}} blokkeert mogelijk {{count}} sneltoetsen",
+    "blockedNoCulprit_one": "macOS blokkeert tijdelijk 1 sneltoets",
+    "blockedNoCulprit_other": "macOS blokkeert tijdelijk {{count}} sneltoetsen",
+    "recorderBlockedWithCulprit": "{{name}} blokkeert mogelijk wijzigingen aan sneltoetsen",
+    "recorderBlockedNoCulprit": "macOS blokkeert tijdelijk wijzigingen aan sneltoetsen",
+    "learnMore": "Hoe je dit oplost",
+    "dismiss": "Sluiten"
+  }
+}

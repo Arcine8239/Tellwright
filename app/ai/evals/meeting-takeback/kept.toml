@@ -1,0 +1,29 @@
+# d292, the other side of the take-back rule: plans that are questioned and KEPT stay tasks. Invented people; synthetic
+# only.
+title = "Summer fair stalls"
+user = "Hana"
+notes = ""
+flags = []
+
+segments = [
+  ["00:05", "Hana", "Stalls first. The fair is three weeks away."],
+  ["00:40", "Luis", "The floor plan is finished. Food stalls go along the north wall."],
+  ["01:20", "Luis", "I'll email every stallholder the new floor plan on Wednesday."],
+  ["01:55", "Bea", "Careful. Two of them haven't paid yet. Should they really get it?"],
+  ["02:30", "Luis", "Fair point, but they still need to know where to set up. I'm sending it Wednesday, and I'll mark those two as provisional."],
+  ["03:10", "Bea", "Next, first aid. I'll ring the volunteers today."],
+  ["03:40", "Hana", "Is it too early? They may not know their shifts."],
+  ["04:15", "Bea", "Maybe, but they fill up fast, so I'll ring them today anyway."],
+  ["05:20", "Hana", "Fine by me."],
+  ["06:10", "Luis", "That's everything from me."],
+]
+
+[answer]
+outline = []
+tasks = [
+  ["Luis", "floor plan", "Wednesday"],
+  ["Bea", "first aid|first-aid|volunteer"],
+]
+owners = [["Luis", "floor plan"], ["Bea", "volunteer|first aid|first-aid"]]
+flags = []
+facts = [["paid|pay"]]

@@ -1,0 +1,363 @@
+/* The agent's nib (Character.tsx). It sits on the desktop, not on a page, so its colours are the
+   artwork's in light and dark alike; the yellow takes the theme's name for it once there is one.
+   A shape's resting style is its finished drawing, so with animations off (agent.css) nothing is
+   half drawn and nothing is left flying. */
+
+.nib {
+  --nib-yellow: var(--w-yellow, #ffc21a);
+  --nib-ink: #16161a;
+  --nib-paper: #fffefa;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nib__shell {
+  fill: var(--nib-yellow);
+  stroke: var(--nib-ink);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.nib__slit {
+  stroke: var(--nib-ink);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+.nib__arm-edge,
+.nib__arm,
+.nib__line-halo,
+.nib__line,
+.nib__flourish-halo,
+.nib__flourish {
+  fill: none;
+  stroke-linecap: round;
+}
+.nib__arm-edge {
+  stroke: var(--nib-ink);
+  stroke-width: 18;
+}
+.nib__arm {
+  stroke: var(--nib-yellow);
+  stroke-width: 8.5;
+}
+.nib__white {
+  fill: var(--nib-paper);
+  stroke: var(--nib-ink);
+  stroke-width: 3;
+}
+.nib__pupil,
+.nib__mouth,
+.nib__cap {
+  fill: var(--nib-ink);
+}
+.nib__blot {
+  fill: var(--nib-ink);
+  stroke: var(--nib-paper);
+  stroke-width: 2;
+}
+/* The paper edge keeps what it writes readable over a dark desktop. */
+.nib__line-halo,
+.nib__flourish-halo {
+  stroke: var(--nib-paper);
+  stroke-width: 7;
+}
+.nib__line,
+.nib__flourish {
+  stroke: var(--nib-ink);
+  stroke-width: 3.4;
+}
+.nib__snore text {
+  fill: var(--nib-ink);
+  stroke: var(--nib-paper);
+  stroke-width: 3;
+  paint-order: stroke;
+  font-weight: 700;
+}
+.nib__drops circle {
+  fill: var(--nib-ink);
+  opacity: 0;
+}
+.nib__drops circle[data-paper] {
+  fill: var(--nib-yellow);
+  stroke: var(--nib-ink);
+  stroke-width: 1.5;
+}
+
+.nib__body {
+  transform-origin: 60px 119px;
+}
+.nib__arms {
+  transform-origin: 60px 40px;
+}
+.nib__eye,
+.nib__pupil,
+.nib__mouth,
+.nib__blot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.nib__eye {
+  transition: transform var(--w-dur-quick) ease;
+}
+.nib__pupil {
+  transform: translate(calc(var(--look-x, 0px) * 0.55), calc(var(--look-y, 0px) * 0.55));
+  transition: transform var(--w-dur-base) ease;
+}
+.nib__mouth {
+  transform: scale(var(--nib-mouth, 1));
+  transition: transform var(--w-dur-instant) linear;
+}
+.agent-icon[data-blink] .nib__eye,
+.nib[data-mood="sleep"] .nib__eye {
+  transform: scaleY(0.08);
+}
+
+/* Idle: one sway, the arms floating after it, at each beat. */
+.nib[data-mood="idle"][data-beat="a"] .nib__body {
+  animation: nib-sway-a 1.4s ease-in-out;
+}
+.nib[data-mood="idle"][data-beat="b"] .nib__body {
+  animation: nib-sway-b 1.4s ease-in-out;
+}
+.nib[data-mood="idle"][data-beat="a"] .nib__arms {
+  animation: nib-float-a 1.6s ease-in-out;
+}
+.nib[data-mood="idle"][data-beat="b"] .nib__arms {
+  animation: nib-float-b 1.6s ease-in-out;
+}
+
+/* Work: it writes a line with its own tip, lifts, starts again. Loops because a job is running. */
+.nib[data-mood="work"] .nib__body {
+  animation: nib-scribe 1.5s linear infinite;
+}
+.nib[data-mood="work"] .nib__line-halo,
+.nib[data-mood="work"] .nib__line {
+  stroke-dasharray: 1;
+  animation: nib-ink 1.5s linear infinite;
+}
+
+/* Ask: it waves hard, a few times at each beat, for as long as the question waits. */
+.nib[data-mood="ask"][data-beat="a"] .nib__arms {
+  animation: nib-hey-a 0.84s ease-in-out 3;
+}
+.nib[data-mood="ask"][data-beat="b"] .nib__arms {
+  animation: nib-hey-b 0.84s ease-in-out 3;
+}
+
+/* Talk (listening): loops while the microphone is open; the mouth follows its level. */
+.nib[data-mood="talk"] .nib__arms {
+  animation: nib-hey-a 0.36s ease-in-out infinite;
+}
+
+/* Happy: one spin, a flourish signed under it, ink drops. */
+.nib[data-mood="happy"] .nib__body {
+  transform-origin: 60px 78px;
+  animation: nib-joy 0.85s var(--w-spring);
+}
+.nib__flourish-halo,
+.nib__flourish {
+  stroke-dasharray: 1;
+  animation: nib-pen 0.65s 0.2s ease-out both;
+}
+.nib__drops circle {
+  animation: nib-drop 0.85s cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+
+/* Oops: it stands in an ink blot, eyes wide. */
+.nib__blot {
+  animation: nib-spill 0.8s var(--w-spring) both;
+}
+.nib[data-mood="oops"] .nib__eye {
+  transform: scale(1.18);
+}
+
+/* Sleep: lies down with its cap on. */
+.nib[data-mood="sleep"] .nib__body {
+  transform: rotate(74deg) translate(-4px, -6px);
+  animation: nib-lie 0.8s var(--w-spring);
+}
+.nib__cap {
+  transform-box: fill-box;
+  animation: nib-cap 0.6s var(--w-spring) both;
+}
+.nib__snore text {
+  animation: nib-snore 1.2s ease-out both;
+}
+.nib__snore text + text {
+  animation-delay: 0.5s;
+}
+
+@keyframes nib-sway-a {
+  30% {
+    transform: rotate(-3.5deg);
+  }
+  65% {
+    transform: rotate(3.5deg);
+  }
+}
+@keyframes nib-sway-b {
+  30% {
+    transform: rotate(-3.5deg);
+  }
+  65% {
+    transform: rotate(3.5deg);
+  }
+}
+@keyframes nib-float-a {
+  35% {
+    transform: rotate(4deg);
+  }
+  70% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes nib-float-b {
+  35% {
+    transform: rotate(4deg);
+  }
+  70% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes nib-hey-a {
+  25% {
+    transform: rotate(-16deg);
+  }
+  75% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes nib-hey-b {
+  25% {
+    transform: rotate(-16deg);
+  }
+  75% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes nib-scribe {
+  0% {
+    transform: translate(-34px, 0) rotate(15deg);
+  }
+  12% {
+    transform: translate(-25px, -5px) rotate(19deg);
+  }
+  25% {
+    transform: translate(-16px, 1px) rotate(13deg);
+  }
+  38% {
+    transform: translate(-7px, -5px) rotate(19deg);
+  }
+  50% {
+    transform: translate(2px, 1px) rotate(13deg);
+  }
+  62% {
+    transform: translate(11px, -5px) rotate(19deg);
+  }
+  75% {
+    transform: translate(20px, 1px) rotate(13deg);
+  }
+  88% {
+    transform: translate(28px, -4px) rotate(18deg);
+  }
+  94% {
+    transform: translate(28px, -22px) rotate(10deg);
+  }
+  to {
+    transform: translate(-34px, 0) rotate(15deg);
+  }
+}
+@keyframes nib-ink {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  88% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes nib-joy {
+  0% {
+    transform: scale(1.14, 0.8);
+  }
+  30% {
+    transform: translateY(-34px) rotate(180deg);
+  }
+  58% {
+    transform: translateY(-20px) rotate(360deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes nib-pen {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes nib-drop {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy));
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 26px));
+  }
+}
+@keyframes nib-spill {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes nib-lie {
+  from {
+    transform: none;
+  }
+}
+@keyframes nib-cap {
+  from {
+    opacity: 0;
+    transform: translate(14px, -60px) rotate(30deg);
+  }
+}
+@keyframes nib-snore {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A finish that wasn't clean, or a quick action done: one small nod, no flourish. */
+.nib[data-mood="nod"] .nib__body {
+  animation: nib-nod 600ms ease-in-out;
+}
+@keyframes nib-nod {
+  40% {
+    transform: translateY(5px) rotate(4deg);
+  }
+}
+
+/* The nib is also drawn outside the icon window, so it holds still by itself too. */
+@media (prefers-reduced-motion: reduce) {
+  .nib * {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .nib {
+    --nib-yellow: Canvas;
+    --nib-ink: CanvasText;
+    --nib-paper: Canvas;
+  }
+}

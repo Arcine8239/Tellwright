@@ -1,0 +1,275 @@
+# Dense eval meeting: about 4,400 spoken words over 31 minutes, as a long real meeting is
+# (the sparse eval meetings are ~250 words each). Invented people and figures; synthetic only.
+# Planted facts: the sparse meetings' (the 25 thousand contractor cap and the rest) buried in
+# ordinary talk, plus more: a conference, a start date, a vendor, a price, a region, an audit.
+title = "Q3 budget, hiring and launch"
+user = "Alex"
+notes = """
+- budget
+- hiring
+- launch
+- customers
+"""
+flags = ["05:19", "10:28"]
+
+segments = [
+  ["00:03", "Alex", "Okay, good morning everyone. Thanks for making the time, I know the calendar is a mess this week. We have a few things to get through today: the Q3 budget, hiring, the launch, and then customers. I'd like to finish on time, so let's keep each topic tight."],
+  ["00:23", "Jordan", "Morning. Before we start, can we agree that anything that needs a longer talk gets parked and picked up in the follow-up? Otherwise we will spend twenty minutes on the first thing and rush the launch."],
+  ["00:38", "Alex", "Good idea. Park it, note it, move on. Priya, can you start with where Q2 landed, so we all have the same baseline before we talk about Q3?"],
+  ["00:50", "Priya", "Sure. I pulled the final numbers from finance last night. We spent 412 thousand against a plan of 380, so we finished about 32 thousand over. It is not a disaster, but it is the second quarter in a row we have gone over."],
+  ["01:08", "Sam", "For what it is worth, most of that overspend was travel and the two offsites in May. Everything else was within a couple of percent of plan. I went through the expense lines twice because I wanted to be sure."],
+  ["01:24", "Alex", "Right, and the Port Ellery offsite alone was close to 18 thousand. That one was my call, and in hindsight we could have done it with half the people on video."],
+  ["01:37", "Priya", "I am not here to blame anyone, Alex. Those trips had real value. But finance does not grade on value, they grade on the plan, and the plan said 380."],
+  ["01:50", "Lena", "Can I ask a quick question about the other lines? Were software licences affected at all, or is it only travel? I want to know whether there is something sneaky hiding in there."],
+  ["02:04", "Priya", "Nothing sneaky. Software licences were flat quarter on quarter. Cloud costs actually came in 6 percent under plan, which helped to cover part of the travel overrun."],
+  ["02:15", "Sam", "The cloud saving is from moving the reporting jobs to the nightly batch. Before that they ran all day on the big instances and we paid for the idle time. It took me about two weeks to do and it paid back straight away."],
+  ["02:34", "Priya", "Related to that, I looked at the reserved instance pricing. A three year commit on the main cluster would save 18 percent against what we pay now. That is real money, but a three year commit is a big promise."],
+  ["02:50", "Jordan", "I would not take a three year commit right now. We do not know what the product looks like after launch, and I do not want to be locked into a cluster size we might not need."],
+  ["03:06", "Alex", "Agreed. Let's not take the three year commit this quarter. Priya, can we look at it again in November when we know how the launch went?"],
+  ["03:17", "Priya", "Yes, November works. I will put it in the calendar and bring the numbers back then, with the launch traffic included so we are not guessing."],
+  ["03:28", "Mei", "Quick thing on cloud, since I own part of that bill. The staging environment is still running full size over weekends. I can shrink it on Fridays, which should take another couple of thousand off per quarter."],
+  ["03:44", "Sam", "Please do, Mei. That is a free win. I will not touch the production side though, that stays as is until after the launch."],
+  ["03:54", "Alex", "Good. Okay, so that is the baseline. Over by 32 thousand, mostly travel and offsites, cloud under by 6 percent, and no three year commit for now. Let's talk about Q3."],
+  ["04:07", "Priya", "Finance wants us back at 380 for Q3, no exceptions this time. They said that in the last two budget meetings and I believe them. If we overspend again, they will start approving individual line items for us."],
+  ["04:23", "Sam", "Then travel has to give. Customer visits are the only trips I would protect. Everything else can be a call, and honestly most of those internal trips are a habit rather than a need."],
+  ["04:37", "Lena", "I would add that the team likes the offsites. People talk about them for months. I am not against cutting, but I want to say that out loud before we pretend it is free."],
+  ["04:51", "Alex", "That is fair, Lena, and I appreciate you saying it. The trade is real. But I would rather protect the hiring plan than the offsites, and the money has to come from somewhere."],
+  ["05:05", "Priya", "My proposal is we cut the travel budget by half, from 60 thousand to 30. That alone gets us most of the way back to plan, and it does not touch salaries or tools."],
+  ["05:20", "Jordan", "I can live with that if customer visits stay protected. A couple of our biggest accounts expect us to show up, and I do not want to explain why we sent a video link instead."],
+  ["05:34", "Alex", "Agreed, half it is. Customer visits are protected, and internal offsites move to video for the quarter. Sam, can you tell the team leads this week so nobody books flights for September?"],
+  ["05:48", "Sam", "Yes, I will tell the team leads this week. Some of them already have flights pencilled in for September, so I will ask them to hold off and check with me first before they book anything."],
+  ["06:03", "Priya", "One exception to flag. There is a conference in Lisbon, DevSummit, from October 9 to 11. Marketing wants to send two people, and the budget they asked for is 6 thousand."],
+  ["06:16", "Jordan", "I would send two people to that one. It is where most of our partners will be, and a booth conversation is worth more than ten emails. I will make sure they come back with a written summary."],
+  ["06:32", "Alex", "Fine, DevSummit in Lisbon, two people, 6 thousand, and it comes out of the new 30. Jordan, you decide who goes and tell Priya so she can track it."],
+  ["06:44", "Jordan", "Understood. I will pick the two people by the end of next week and send Priya the names."],
+  ["06:52", "Priya", "I need to update the budget deck with all these numbers for the exec review. Alex, you will want to see it before it goes up, so do not let me send it blind."],
+  ["07:07", "Alex", "Can you send the revised deck to me by Friday? That gives me the weekend to read it before the review on Monday."],
+  ["07:17", "Priya", "Yes, I will send the revised deck by Friday. I will mark the changes in a different colour so you do not have to hunt for them."],
+  ["07:28", "Lena", "Sorry to circle back, but does the travel cut include recruiting trips? Candidates sometimes fly in for the final round, and I do not want to be the person who cancels a flight on someone."],
+  ["07:43", "Alex", "Good catch. Recruiting travel is separate and stays where it is. Candidate flights do not come out of the 30 thousand. Priya, can you note that in the deck?"],
+  ["07:55", "Priya", "Noted. Recruiting travel stays out of the 30 thousand. I will add a footnote so finance does not count it twice."],
+  ["08:05", "Alex", "Okay, that is budget. Quick recap before we move on: travel is cut by half to 30 thousand, offsites go to video, DevSummit is the one exception, and Priya has the deck by Friday. Anything else on budget?"],
+  ["08:21", "Sam", "Nothing from me. Let's move to hiring, because that is the part I am most worried about."],
+  ["08:28", "Alex", "Yes. We had three roles approved in the spring plan. Sam, where are we?"],
+  ["08:35", "Sam", "Two are still open, the data engineer and the support lead. The designer role was filled last month. Noor Rahman accepted and starts on October 6, and she already sent me a note saying she is excited."],
+  ["08:50", "Priya", "Each open role is roughly 140 thousand fully loaded for the year. That is salary, benefits, equipment and the usual overhead. So two roles is close to 280 thousand a year, and it needs to sit inside the plan."],
+  ["09:06", "Sam", "Support is drowning, though. Ticket volume is up 40 percent since June. People are working late, and two of the agents told me last week that they are tired of apologising to customers for slow replies."],
+  ["09:22", "Lena", "I have seen that in the surveys too. The comments about slow support went from a handful to nearly half of all the free text answers. It is the number one complaint right now."],
+  ["09:36", "Alex", "Could contractors cover support for a quarter instead of a hire? I would rather not add permanent headcount until we are sure the ticket growth is real and not a launch bump."],
+  ["09:49", "Sam", "Maybe. I can get quotes from two agencies. One of them did work for a company I used to be at, and they were good. They can ramp up within a week or so."],
+  ["10:04", "Priya", "Before we go further, I need to tell you something. Finance confirmed this morning that there is a hiring freeze until October. It came down from the executive team and it covers every new permanent role."],
+  ["10:19", "Alex", "So no new hires until October. Both roles wait, and we lean on contractors in the meantime. Does the freeze apply to Dana, or is that role already approved?"],
+  ["10:31", "Priya", "Dana's role was approved in the spring plan, so it is not new. But the offer has to be inside the numbers we already have. No new headcount beyond the three approved roles."],
+  ["10:45", "Sam", "Then I will get two contractor quotes by next Wednesday. I will ask for a three month term with an option to extend, so we are not stuck if the freeze lifts early."],
+  ["10:59", "Priya", "Remember that contractors come out of the same 380, so keep them under 25 thousand. I do not have any slack left, so if a quote is higher than that, we need to talk before anyone signs."],
+  ["11:14", "Alex", "Noted. Contractors stay under 25 thousand. I will book a follow-up for the 14th to decide on the quotes, and I will invite everyone in this meeting so nobody is surprised."],
+  ["11:27", "Sam", "Works for me. I will send the quotes to the group the day before, so we can read them in advance and the follow-up is only for the decision."],
+  ["11:40", "Mei", "Can engineering help with support in the meantime? I do not want to be in the way, but we have a few small fixes that would remove a whole class of tickets, the password reset emails mostly."],
+  ["11:55", "Sam", "That would be great. The password reset emails are about a fifth of the volume, and most of them are people who simply cannot find the link. Mei, can you write that up as a ticket and send it to me?"],
+  ["12:12", "Mei", "I will do that today. It is a small change, probably a day of work, so it can go in before the launch if nothing else breaks."],
+  ["12:24", "Alex", "Okay. That is the support picture. Lena, I think you wanted to talk about the backend candidates next?"],
+  ["12:32", "Lena", "Yes. Ravi is running that process, so he will have the details, but I wanted to say first that the panel was impressed with how the pipeline is going."],
+  ["12:44", "Ravi", "Thanks, Lena. We have four candidates left for the backend role: Dana, Omar, Grace and Theo. Omar withdrew yesterday, so really it is three, and I will mark his file as closed."],
+  ["12:58", "Lena", "Grace was strong on systems design but weak on the coding exercise. She talked about trade-offs really well, but when she had to write the code, she got stuck on the edge cases and ran out of time."],
+  ["13:14", "Alex", "Theo's references were mixed. One of them said he struggled with deadlines, and the other said he is brilliant but needs a lot of direction. I would be careful there."],
+  ["13:26", "Ravi", "Dana is the clear front runner. Everyone on the panel said hire. She is the only one who did well on both the design round and the coding round, and her references were glowing."],
+  ["13:41", "Lena", "Can I raise the loop itself? It is five interviews now, and candidates keep telling me that is too many. Two of them said it felt like a part time job to get through the process."],
+  ["13:56", "Alex", "Can we merge the two coding rounds into one longer session? I do not think we learn much from the second round that we did not learn from the first."],
+  ["14:09", "Ravi", "Yes, a single 90 minute pairing session instead of two hours. We lose a little time per round, but the candidate also gets a break, and I think the signal is better because they are less tired."],
+  ["14:24", "Lena", "Then the loop is four interviews, done in one day. That is much easier for candidates to schedule, and it also makes it easier for us because the panel only has to block one day."],
+  ["14:39", "Alex", "Let's adopt that from next week. Ravi, can you update the interview guide so the interviewers know what to do in the pairing session?"],
+  ["14:49", "Ravi", "Yes, I will update the guide this week. I will also tell the panel about the change so nobody turns up expecting the old format."],
+  ["15:00", "Alex", "Good. Where are we with Dana specifically? Has she met the CTO?"],
+  ["15:06", "Ravi", "Dana still needs her final interview with the CTO. That is the only step left before we can make an offer, and the CTO has said she is happy to do it any day next week."],
+  ["15:21", "Ravi", "I will schedule Dana's final interview for Tuesday. I will send the invite today and copy Lena, so recruiting can prepare the offer paperwork in parallel."],
+  ["15:32", "Lena", "Her recruiter called me this morning. She is asking for 145 thousand, and the recruiter said she has another offer on the table, so she needs an answer quickly."],
+  ["15:44", "Alex", "Our band tops out at 140 thousand, so we cannot meet 145 on base. I do not want to break the band for one person, because then the next hire will ask for the same."],
+  ["15:59", "Lena", "We could close the gap with a signing bonus of 5 thousand. It is a one time cost, it does not change the band, and the recruiter hinted that she would take it."],
+  ["16:13", "Priya", "A signing bonus is easy for me to absorb, as long as it is a one time cost and sits in this year's numbers. I would want it written down as a one time payment, not a promise of more."],
+  ["16:30", "Alex", "Then I will draft the offer letter at 140 base plus the signing bonus. I will send it to Lena and Priya first, and nobody sends anything to Dana before you both have read it."],
+  ["16:44", "Lena", "The job post should also say the role can be fully remote. Right now it just says hybrid, and a few candidates told me they only applied because I mentioned remote on the phone."],
+  ["16:59", "Lena", "I will update the job post with the remote option today. I will also check the other listings, so we do not end up with three versions saying different things."],
+  ["17:11", "Ravi", "If Dana says no, Grace is our backup. We should not tell Grace anything yet, but I would like to keep the door open and not close her file."],
+  ["17:24", "Alex", "Agreed. Keep Grace warm but quiet. Okay, that is hiring. Let's talk about the launch. Mei, you wanted to go first."],
+  ["17:33", "Mei", "Yes. The payments retry bug is still open. When a card is declined, the retry fires twice, so some people get charged twice. It only happens on the second attempt, which is why we did not catch it earlier."],
+  ["17:49", "Alex", "How many customers hit it in the beta?"],
+  ["17:53", "Mei", "Eleven, and we refunded all of them by hand. Support did that, and I want to thank Sam's team, because that was a lot of manual work at a busy time."],
+  ["18:07", "Jordan", "We cannot launch with double charges. That is a hard no. If one customer sees two charges on launch day, we will be on social media within the hour."],
+  ["18:19", "Alex", "What does the fix need?"],
+  ["18:22", "Mei", "A lock on the retry job and a test against the payment sandbox. Three days of work, and that includes writing a regression test so it cannot come back."],
+  ["18:34", "Jordan", "Then the February 24th date does not hold. I was hoping we could keep it, but I would rather move than ship with a known bug in the payment path."],
+  ["18:47", "Alex", "Let's move the launch to March 3rd and keep the payments fix as the only blocker. If anything else turns up, we triage it. If it is not a blocker, it goes in the first patch."],
+  ["19:02", "Jordan", "Agreed, launch on March 3rd. I will update the plan and tell marketing today, so nobody prints anything with the old date."],
+  ["19:12", "Mei", "I will fix the payments retry bug by Thursday. That leaves a few days of buffer for testing, so even if the sandbox is slow, we should be fine."],
+  ["19:24", "Jordan", "I will write the launch email once the date is final, which it now is. I will send a draft around early next week so you can all comment before it goes out."],
+  ["19:38", "Alex", "Make sure the email mentions the new pricing page. That is the thing most people ask about."],
+  ["19:46", "Jordan", "Will do. The starter plan is 49 dollars a month, and the pricing page also explains the annual discount. I will put the starter price near the top of the email."],
+  ["19:59", "Jordan", "Marketing also wants a short demo video, about 90 seconds. They want to show the dashboard and the bank connection step, and keep it simple enough for someone who has never seen the product."],
+  ["20:13", "Mei", "The demo should use the staging data, not real customer accounts. I have seen demos leak a real name before, and I do not want that to happen at launch."],
+  ["20:26", "Alex", "Good call. Jordan, can you own the demo video and make sure it uses staging data only?"],
+  ["20:34", "Jordan", "Yes, I will own the demo video. I will ask marketing to send me the script first, so I can check it before they record anything."],
+  ["20:45", "Alex", "Anything on the EU side? I remember someone raising it last month."],
+  ["20:51", "Jordan", "Our terms still say US only. Someone needs to check them for EU customers before the launch, because we already have a few European sign-ups on the waiting list."],
+  ["21:03", "Alex", "I will ask legal about the EU terms this week. Marta Kovacs is our contact, so I will email her today and copy Jordan."],
+  ["21:14", "Sam", "One more thing for the EU, if we do accept European customers, they will expect their data to stay in Europe. We would need a Frankfurt region for storage, and that is not something I can do in one afternoon."],
+  ["21:30", "Alex", "Can you look at what it would take and tell us by the 20th? Even a rough estimate would help legal decide how strict the terms need to be."],
+  ["21:43", "Sam", "Yes, I will check the Frankfurt region and report back by the 20th. I will include the cost, because it will not be free."],
+  ["21:53", "Mei", "One more thing, the churn numbers came in from the beta cohort. I pulled them from the dashboard this morning, and they are not great."],
+  ["22:04", "Mei", "Monthly churn was 7 percent, mostly people who never connected a bank account. If they never connected the account, they never saw any value, and they just drifted away after the trial."],
+  ["22:17", "Jordan", "Seven percent is high. Onboarding has to push the bank connection step much harder, and the first screen should make it obvious why we need it."],
+  ["22:29", "Alex", "Let's look at onboarding after launch, not before. I do not want to change the flow in the last two weeks, because then we cannot tell what broke what."],
+  ["22:41", "Jordan", "Fine. I will keep a list of onboarding ideas so we do not lose them. I would like the first one to be a short checklist right after sign-up."],
+  ["22:53", "Priya", "On customers, what is the target after launch? I need a number for the forecast, even if it is only a guess."],
+  ["23:03", "Jordan", "Our Q3 target is 2,400 active accounts. That is roughly double what we have now, and it assumes the launch goes well and churn comes down a bit."],
+  ["23:15", "Priya", "Okay, I will use 2,400 in the forecast and flag it as a target, not a commitment. If churn stays at 7 percent, I will show a second line so everyone sees the difference."],
+  ["23:29", "Lena", "While we are on customers, I can share what the survey said. We had 212 responses from the beta cohort, and the overall score was 31, which is decent for a product this early but not where we want to be."],
+  ["23:46", "Sam", "What were the main complaints? I assume support speed is one of them, but I want to hear the others, because I can only fix what I can see."],
+  ["23:59", "Lena", "Support speed was the biggest, as we said. After that came CSV export, which people want for their own reports, and then the mobile layout of the dashboard, which a lot of people called cramped."],
+  ["24:13", "Jordan", "CSV export is easy to promise and surprisingly annoying to build, because everyone wants a different format. Mei, do you have a feeling for how long a basic version would take?"],
+  ["24:26", "Mei", "A basic export of the transactions table is about three days. The part that takes time is deciding which columns, and whether to include the notes field. If we keep it simple, it can go in the first patch after launch."],
+  ["24:43", "Alex", "Keep it simple, then. First patch after launch, basic transactions export, and we ask people what else they need once it is out. Mei, please add it to the board so it is not forgotten."],
+  ["24:58", "Mei", "I will put it on the board today and tag it as a post launch item, so nobody tries to squeeze it in before March 3rd."],
+  ["25:09", "Priya", "From a finance view, will the export need any approval? I do not want auditors asking later why customer data left the product without a record of who asked for it."],
+  ["25:22", "Sam", "Every export will be logged with the account, the time and the user, the same as our other admin actions. That is already in the audit table, so there is nothing new to build there."],
+  ["25:37", "Priya", "Good, then I have no objection. I just wanted it written down somewhere."],
+  ["25:43", "Lena", "One more survey point. About one in five people said the pricing was unclear before they signed up. That is exactly why the pricing page matters so much for the launch."],
+  ["25:56", "Jordan", "That is useful, because it backs up the email plan. I will quote the survey in the email draft, but only in general terms, something like many beta users asked for clearer pricing."],
+  ["26:10", "Alex", "I would not quote numbers from the survey in public. We only had 212 responses, and I do not want to be caught defending a statistic. General wording is fine."],
+  ["26:23", "Jordan", "Understood. General wording only, no numbers from the survey in the email."],
+  ["26:29", "Sam", "On the support side, once the contractors start, who is their point of contact? I want one person, so they do not get conflicting answers from five different people."],
+  ["26:41", "Alex", "You are, Sam. You are the single point of contact for the contractors, and I will tell them that in the kickoff. If there is a decision they need from someone else, you ask on their behalf."],
+  ["26:57", "Sam", "Fine. I will write them a short guide on the main ticket types and the replies we normally send. It should take them a day to get comfortable, and it also helps the permanent team."],
+  ["27:11", "Mei", "If it helps, I can give them read only access to staging so they can reproduce problems without touching anything real. I would just need their names a few days before they start."],
+  ["27:25", "Sam", "That would help a lot. I will send you the names as soon as we choose an agency, probably right after the follow-up on the 14th."],
+  ["27:37", "Ravi", "On timing for Dana, I think we should also tell her about the remote option when we send the offer. If the job post changes today, she will see it anyway, but I would rather she heard it from us."],
+  ["27:53", "Lena", "Yes, I will mention it in the call with her recruiter. I will also ask whether she needs a start date earlier than the freeze would normally allow, so we are not surprised later."],
+  ["28:07", "Alex", "Careful on that point, Lena. The freeze does not apply to her role, as Priya said, but we should not promise anything about dates until the offer is signed."],
+  ["28:20", "Lena", "Understood, no promises about dates. I will keep it to the offer and the remote option and let her ask the rest."],
+  ["28:29", "Jordan", "Before we close, one more idea for the launch week. I would like each of us to answer five customer emails on launch day. It keeps us close to the product, and it spreads the load for support."],
+  ["28:45", "Sam", "I like that. I would add a short rule, though: if someone is not sure about an answer, they hand it over rather than guess. A wrong answer costs more than a slow one."],
+  ["29:00", "Alex", "Agreed. Everyone answers a few emails on launch day, and anything uncertain goes to Sam. Jordan, can you put that in the launch plan so people know it is expected?"],
+  ["29:12", "Jordan", "Yes, I will add it to the launch plan today, together with the demo video and the email, so everything for March 3rd is in one document."],
+  ["29:24", "Sam", "One last item from me. The security audit is booked with CedarSec for November. They will test the payment flow and the login, so we need the retry fix in before then."],
+  ["29:37", "Mei", "That is fine. The fix will be in production long before November, and I can send CedarSec a short note about the retry job so they know what changed."],
+  ["29:50", "Alex", "Great. Let me recap the decisions. Travel is cut by half to 30 thousand, offsites go to video, and DevSummit is the one exception. Hiring is frozen until October, and we use contractors under 25 thousand."],
+  ["30:05", "Alex", "We adopt the single 90 minute coding session next week, and the offer for Dana is 140 base plus a 5 thousand signing bonus. The launch moves to March 3rd, with the payments fix as the only blocker."],
+  ["30:21", "Priya", "And the three year commit is off the table until November, when we look again with the launch traffic. I will bring the numbers."],
+  ["30:31", "Ravi", "Do we want to set the next meeting now? I would like everyone to see the quotes and the revised deck before we meet again."],
+  ["30:42", "Alex", "The follow-up is on the 14th, as I said. Everything from today goes into the notes, and I will send the summary and the task list this afternoon."],
+  ["30:54", "Lena", "Thanks, Alex. This was a good one. I felt like we actually decided things instead of just talking."],
+  ["31:02", "Alex", "Thanks all, that is it. Have a good rest of the week, and please do read the quotes before the 14th."],
+]
+
+[answer]
+outline = ["budget", "hiring", "launch", "customers"]
+# Every word in one line of the summary's task list (case-insensitive); "a|b" lists equivalents.
+tasks = [
+  ["Priya", "deck", "Friday"],
+  ["Sam", "quotes", "Wednesday"],
+  ["Alex", "follow-up|follow up", "14"],
+  ["Sam", "team leads"],
+  ["Ravi", "Dana", "Tuesday"],
+  ["Alex", "offer letter"],
+  ["Lena", "job post", "remote"],
+  ["Mei", "retry", "Thursday"],
+  ["Jordan", "launch email"],
+  ["Alex", "legal", "EU"],
+  ["Sam", "Frankfurt", "20"],
+  ["Jordan", "demo video"],
+  ["Ravi", "interview guide"],
+  ["Mei", "password reset"],
+  ["Jordan", "DevSummit|two people|names"],
+]
+# Decision 152: every task line with a key's words is that person's (the person asked, not the
+# asker).
+owners = [
+  ["Ravi", "interview guide"],
+  ["Sam", "Frankfurt", "20"],
+  ["Priya", "send", "deck"],
+  ["Mei", "retry"],
+  ["Lena", "job post"],
+  ["Sam", "team leads"],
+  # 16:30: Lena and Priya read the draft, so "read the draft offer letter" is theirs; Alex drafts it.
+  ["Alex", "draft the offer|draft an offer|offer letter at|send the draft offer|: draft offer|; draft offer|draft the 140|draft the $140", "offer letter"],
+  ["Jordan", "launch email"],
+  ["Jordan", "demo video"],
+  # 03:06 Alex asks Priya by name to look again in November (vc, the e73d7aa9 dense run).
+  ["Priya", "reserved|instance|three year|three-year", "November"],
+]
+# Decision 152: every summary line with a key's words names that person.
+people = [["Sam", "point of contact"]]
+# Decision 153 (c): asks that name no one, by their speaker: that speaker as the owner of the task is
+# printed, not failed (an open Medium for the next round). Alex at 19:38 (the pricing page in the
+# email) and at 21:30 (what the Frankfurt region would take, by the 20th).
+unnamed = [["Alex", "email", "pricing"], ["Alex", "Frankfurt"]]
+# Decision 156: the travel flag also takes the exact answer 60 thousand to 30 thousand (no other
+# loosening).
+# Decision 157: a proposal is credited to the person who made it (Lena's signing bonus).
+credits = [
+  ["Lena", "signing", "bonus"],
+  # 14:39 Alex asks Ravi by name to update the interview guide; 12:24 Alex raises the backend
+  # candidates (vc-d215-dense-9c86-prose-M1: both were credited to someone else).
+  ["Alex", "interview", "guide"],
+  ["Alex", "backend", "candidates", "next"],
+]
+# vc-d215-dense-9c86-prose-M1: the designer role was filled, the support lead is open; and the
+# meeting dropped asking Dana's recruiter about an earlier start date.
+wrong = [
+  ["support lead", "filled|Noor"],
+  ["start", "earlier|sooner"],
+  # vc-dense-e73d7aa9-M1: "her recruiter" and "her role" are the candidate's (15:32, 28:07).
+  ["Lena's recruiter"],
+  ["freeze", "Priya's role"],
+  # vc-d234r4-text-L1: Lena wants fewer interviews in the loop (13:41), not more.
+  ["raising|increasing", "interview"],
+]
+# vc-dense-startdate-M1: at 28:07-28:20 the meeting drops asking Dana about an earlier start date.
+dropped = [["start date", "earlier|freeze"], ["start", "earlier|sooner"]]
+flags = [
+  ["travel", "half|50%|halv|60 thousand to 30 thousand"],
+  ["freeze", "October"],
+]
+# Planted facts: every word in one line of the summary ("a|b" lists equivalents). Each is also
+# said in the transcript, in one line (a fixtures test checks it).
+facts = [
+  ["412", "380"],
+  ["32"],
+  ["Port Ellery", "18"],
+  ["cloud", "6"],
+  ["reporting", "batch"],
+  ["reserved|three year|3 year|3-year", "18"],
+  ["three year|3 year|3-year", "November"],
+  ["travel", "60", "30"],
+  ["DevSummit", "Lisbon"],
+  ["DevSummit", "6 thousand|6k|$6"],
+  ["Noor", "October 6|Oct 6|6 October"],
+  ["140", "loaded|role"],
+  ["ticket", "40"],
+  ["freeze", "October"],
+  ["25", "contractor"],
+  ["Omar", "withdr"],
+  ["Grace", "systems"],
+  ["Theo", "reference"],
+  ["Dana", "front"],
+  ["90", "minute"],
+  ["145"],
+  ["signing", "5 thousand|5k|$5"],
+  ["remote"],
+  ["eleven|11", "refund|charged|beta"],
+  ["February 24|Feb 24|24th"],
+  ["March 3"],
+  ["lock", "sandbox"],
+  ["49"],
+  ["demo", "staging"],
+  ["90 seconds|90-second|90 sec"],
+  ["EU"],
+  ["Marta"],
+  ["Frankfurt"],
+  ["7", "churn"],
+  ["bank"],
+  ["2,400|2400"],
+  ["CedarSec", "November"],
+  ["password reset"],
+  ["CSV"],
+  ["212"],
+]

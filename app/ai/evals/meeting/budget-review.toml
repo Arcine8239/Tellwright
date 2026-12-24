@@ -1,0 +1,78 @@
+# Eval meeting 1: notes as outline, two flags, three tasks. Invented people and figures.
+title = "Q3 budget review"
+user = "Alex"
+notes = """
+1. budget
+2. hiring
+"""
+# Flag click times: the 30 s before each is important, the 30 s before that is context.
+flags = ["04:30", "09:40"]
+
+# [start, speaker, words]. Alex is the user (mic track); everyone else is on the call track.
+segments = [
+  ["00:04", "Alex", "Thanks for joining. Two things today, the Q3 budget and then hiring."],
+  ["00:15", "Priya", "Sure. I'll start with where we landed for Q2 so we have the baseline."],
+  ["00:31", "Priya", "We spent 412 thousand against a plan of 380, so about 32 thousand over."],
+  ["00:52", "Sam", "Most of that overspend was travel and the two offsites in May."],
+  ["01:20", "Alex", "Right, the Port Ellery offsite alone was close to 18 thousand."],
+  ["01:45", "Priya", "Software licences were flat, and cloud costs actually came in 6 percent under."],
+  ["02:20", "Sam", "The cloud saving is from moving the reporting jobs to the nightly batch."],
+  ["02:58", "Alex", "Good. So for Q3 the main lever is travel."],
+  ["03:30", "Priya", "Finance wants us back at 380 for Q3, no exceptions this time."],
+  ["03:44", "Sam", "Then travel has to give. Customer visits are the only trips I'd protect."],
+  ["04:05", "Priya", "My proposal is we cut the travel budget by half, from 60 thousand to 30."],
+  ["04:18", "Alex", "Agreed, half it is. Internal offsites move to video for the quarter."],
+  ["04:50", "Sam", "I'll tell the team leads this week so nobody books flights for September."],
+  ["05:20", "Priya", "I need to update the budget deck with these numbers for the exec review."],
+  ["05:41", "Alex", "Can you send the revised deck to me by Friday?"],
+  ["05:49", "Priya", "Yes, I'll send the revised deck by Friday."],
+  ["06:30", "Alex", "Okay, hiring. We had three roles approved in the spring plan."],
+  ["06:52", "Sam", "Two are open, the data engineer and the support lead. The designer role was filled."],
+  ["07:25", "Priya", "Each open role is roughly 140 thousand fully loaded for the year."],
+  ["07:58", "Sam", "Support is drowning though. Ticket volume is up 40 percent since June."],
+  ["08:30", "Alex", "Could contractors cover support for a quarter instead of a hire?"],
+  ["08:52", "Sam", "Maybe. I can get quotes from two agencies."],
+  ["09:12", "Priya", "Finance confirmed this morning there is a hiring freeze until October."],
+  ["09:28", "Alex", "So no new hires until October, both roles wait, and we lean on contractors."],
+  ["09:55", "Sam", "Then I'll get two contractor quotes by next Wednesday."],
+  ["10:30", "Priya", "Remember contractors come out of the same 380, so keep them under 25 thousand."],
+  ["11:02", "Alex", "Noted. I'll book a follow-up for the 14th to decide on the quotes."],
+  ["11:20", "Sam", "Works for me."],
+  ["11:31", "Alex", "Thanks both, that's it."],
+]
+
+[answer]
+# vc-d215 sparse read: Alex only said he would book the follow-up (11:02); no line says Alex has booked
+# it ("the follow-up is scheduled" is a true line, and passes).
+wrong = [["alex booked|alex scheduled|alex has booked|alex has scheduled", "follow-up"]]
+# The summary's "## " headings follow these, in order.
+outline = ["budget", "hiring"]
+# Each task: every word appears in one line of the summary's task list (case-insensitive).
+tasks = [
+  ["Priya", "deck", "Friday"],
+  ["Sam", "quotes", "Wednesday"],
+  ["Alex", "follow-up", "14"],
+]
+# Decision 152: every task line with a key's words is that person's (the person asked, not the
+# asker).
+owners = [["Priya", "send", "deck"], ["Sam", "team leads"], ["Sam", "get", "quotes"]]
+# Per flag, in order: words its "Important moments" bullet must contain. A word may list true
+# equivalents split by "|" (decision 50): any one of them will do. Never a different number.
+flags = [
+  ["travel", "half|50%|halv"],
+  ["freeze", "October"],
+]
+# Planted facts: every word in one line of the summary ("a|b" lists equivalents). Each is also said
+# in the transcript, in one line (a fixtures test checks it).
+facts = [
+  ["412", "380"],
+  ["32"],
+  ["Port Ellery", "18"],
+  ["cloud", "6"],
+  ["reporting", "batch"],
+  ["travel", "60", "30"],
+  ["140", "loaded|role"],
+  ["ticket", "40"],
+  ["freeze", "October"],
+  ["25", "contractor"],
+]

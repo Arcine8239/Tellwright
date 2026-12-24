@@ -1,0 +1,12 @@
+# The sherpa-onnx v2.0.3 DLLs the app ships next to its exe (whisper-core's `speech` feature; planner #40).
+# They come from the manifest entry `sherpa-onnx-lib-v2.0.3` (app/ai/models/manifest.toml), whose archive
+# fetch-models.ps1 hash-checks (sha256 61a0b0371b54554c65068f994c83de482e78928fa9d0b7dfb7c35a451595e7fb)
+# before unpacking it into SHERPA_ONNX_LIB_DIR. These are the unpacked files' own SHA-256, recorded
+# from that checked copy. build.rs refuses any file that doesn't match, and stages the rest
+# into sherpa-libs/ (bundled to the install folder by tauri.windows.conf.json) and next to the dev exe.
+# sherpa-onnx is Apache-2.0 and onnxruntime is MIT; see THIRD-PARTY-NOTICES.md.
+
+[dlls]
+"onnxruntime.dll" = "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25"
+"onnxruntime_providers_shared.dll" = "551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d"
+"sherpa-onnx-c-api.dll" = "db8966222b5304710acc1705665767633afba463d9be327c580e25e71ea603aa"

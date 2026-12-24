@@ -1,0 +1,17 @@
+{
+  "type": "tool_result",
+  "call_id": "1b2c3d4e-5f60-4718-92a3-b4c5d6e7f809",
+  "ok": true,
+  "data": [
+    {
+      "id": 3,
+      "name": "Notes",
+      "position": 0
+    },
+    {
+      "id": 4,
+      "name": "Actions",
+      "position": 1
+    }
+  ]
+}

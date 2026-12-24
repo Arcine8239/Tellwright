@@ -1,0 +1,7 @@
+{
+  "type": "tool_call",
+  "call_id": "1b2c3d4e-5f60-4718-92a3-b4c5d6e7f809",
+  "job": "j1",
+  "tool": "list_tabs",
+  "input": {}
+}

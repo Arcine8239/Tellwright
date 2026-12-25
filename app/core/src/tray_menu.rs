@@ -176,6 +176,7 @@ pub fn notice_label(code: NoticeCode) -> Option<&'static str> {
         NoticeCode::SettingsRepaired => "Some settings were reset. Check…",
         // d217/d225: corrections learned on their own were paused; the notice opens Your words.
         NoticeCode::LearnedWordsPaused => "Learned corrections paused. More…",
+        NoticeCode::SpeechOnThisPc => "Speech runs on this PC now. More…",
         NoticeCode::FileTranscriptionFailed | NoticeCode::FilePostProcessFailed => return None,
     })
 }

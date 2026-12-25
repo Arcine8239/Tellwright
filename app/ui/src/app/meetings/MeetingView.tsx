@@ -459,6 +459,7 @@ export const MeetingView = ({ id, onChanged, onDeleted }: MeetingViewProps) => {
               onTicked={() => void load()}
               status={status}
               markdown={detail.summary}
+              notes={detail.notes}
               failure={failureOf(detail.meeting)}
               onRetry={() => act(() => call(ipc.meeting.meetingSummaryRetry(id)), "retry")}
             />
@@ -618,6 +619,7 @@ const Summary = ({
   onTicked,
   status,
   markdown,
+  notes,
   failure,
   onRetry,
 }: {
@@ -625,13 +627,15 @@ const Summary = ({
   onTicked: () => void;
   status: MeetingStatus;
   markdown: string;
+  /** The user's notes: their headings stay open in the summary. */
+  notes: string;
   /** Why the summary failed, as the core stored it (vc-hunt-L1). */
   failure?: string | null;
   onRetry?: () => Promise<void>;
 }) => {
   const { t } = useTranslation();
   if (markdown.trim()) {
-    const { lead, more, tasks, body } = summaryParts(markdown);
+    const { lead, more, tasks, body, moments, details } = summaryParts(markdown, notes);
     return (
       <div className="meeting-art">
         {lead && (
@@ -644,11 +648,25 @@ const Summary = ({
             <SummaryMarkdown markdown={more} />
           </div>
         )}
-        {tasks.length > 0 && <TaskCard meeting={meeting} tasks={tasks} onWritten={onTicked} />}
         {body && (
           <div className="meeting-summary">
             <SummaryMarkdown markdown={body} />
           </div>
+        )}
+        {tasks.length > 0 && <TaskCard meeting={meeting} tasks={tasks} onWritten={onTicked} />}
+        {moments && (
+          <div className="meeting-summary">
+            <SummaryMarkdown markdown={moments} />
+          </div>
+        )}
+        {/* Closed until asked for; another meeting's starts closed too. */}
+        {details && (
+          <details key={meeting} className="meeting-details">
+            <summary>{t("meetings.allDetails")}</summary>
+            <div className="meeting-summary">
+              <SummaryMarkdown markdown={details} />
+            </div>
+          </details>
         )}
       </div>
     );

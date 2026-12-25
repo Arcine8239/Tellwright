@@ -258,15 +258,26 @@ impl Worker {
         if text.is_empty() {
             bail!("the text model returned no draft");
         }
-        // The steps together may still have lost the words (a step too small to trip its own check).
+        // The steps together may still have lost the words: a step is judged against the parts it was
+        // given, which earlier steps had already shortened, and a part goes through up to three.
         // What is kept is the transcript with its settled self-corrections resolved (VB TC-L1).
         let said = super::prepared(&transcript);
         // Decision 52's Gate L gap: the joined draft gets the aside pass, as a whole call does in
         // `rewrite::draft` (segment mode is light only).
-        let text = if self.guards() && super::lost_words(&said, &text) {
-            super::keep_input(&said)
+        // It is judged before the aside pass, so what that takes out on purpose is no loss here.
+        // Where it fails, that place goes back to the words said; when that is not enough, all of it.
+        let retold = self.guards() && super::reworded_too_much(&self.input, &said, &text);
+        let text = if retold {
+            super::reworded::count_turned_down();
+            super::mended(&self.input, &said, &text)
         } else {
-            super::asides::drop_asides(self.llm.as_ref(), &text, &self.cancel)
+            Some(text)
+        };
+        let text = match text {
+            Some(text) if !(self.guards() && super::lost_words(&said, &text)) => {
+                super::asides::drop_asides(self.llm.as_ref(), &text, &self.cancel)
+            }
+            _ => super::keep_input(&said),
         };
         Ok(self.draft(text, transcript))
     }
@@ -306,11 +317,11 @@ impl Worker {
         match self.run_job(prompt) {
             Ok(reply) => {
                 self.steps += 1;
-                let revised =
-                    parse_parts(&reply, parts.len()).unwrap_or_else(|| vec![prompt::clean(&reply)]);
+                let revised = parse_parts(&reply, parts.len())
+                    .unwrap_or_else(|| vec![joined(&reply, &parts)]);
                 // Window A (p06): a step that answers the words instead of editing them keeps them.
                 let revised = if self.guards() {
-                    guard_step(&parts, revised)
+                    self.said_again(&parts, guard_step(&parts, revised))
                 } else {
                     revised
                 };
@@ -319,6 +330,35 @@ impl Worker {
             }
             Err(e) => self.failed = Some(format!("{e:#}")),
         }
+    }
+
+    /// The revised parts, with the words back where the reply retells them (`super::reworded`). The
+    /// window is judged as one text, since a step may move words between its parts; only then is it
+    /// asked which part it was.
+    fn said_again(&self, parts: &[String], revised: Vec<String>) -> Vec<String> {
+        let retold = |said: &str, out: &str| super::reworded_too_much(&self.input, said, out);
+        let said = parts.join(" ");
+        if !retold(&said, &revised.join(" ")) {
+            return revised;
+        }
+        super::reworded::count_turned_down();
+        if revised.len() == parts.len() {
+            let kept: Vec<String> = parts
+                .iter()
+                .zip(revised)
+                .map(|(p, r)| {
+                    if retold(p, &r) {
+                        super::keep_input(p)
+                    } else {
+                        r
+                    }
+                })
+                .collect();
+            if !retold(&said, &kept.join(" ")) {
+                return kept;
+            }
+        }
+        parts.iter().map(|p| super::keep_input(p)).collect()
     }
 
     /// Runs one job to its end (never cancelled, except by `cancel`) and returns the reply.
@@ -420,6 +460,37 @@ pub(crate) fn parse_parts(reply: &str, n: usize) -> Option<Vec<String>> {
         }
     }
     (parts.len() == n).then_some(parts)
+}
+
+/// A reply that doesn't hold every part, as one text, without the numbers the step gave its parts.
+/// One goes only where it opens a line, in the order the parts were sent: the first number out of that
+/// order starts a list of the edit's own, and from there on all stay. A number the user said at the
+/// start of a part stays too, whether or not the reply has the step's in front of it.
+fn joined(reply: &str, parts: &[String]) -> String {
+    let (mut text, mut last, mut own_list) = (String::new(), 0, false);
+    for line in prompt::clean(reply).lines() {
+        let number = line
+            .trim_start()
+            .strip_prefix('[')
+            .and_then(|rest| rest.split_once(']'))
+            .and_then(|(num, rest)| Some((num.trim().parse::<usize>().ok()?, rest.trim())));
+        let sent = number.filter(|(k, rest)| {
+            let mark = format!("[{k}]");
+            let part = k.checked_sub(1).and_then(|i| parts.get(i));
+            let said = part.is_some_and(|p| p.trim_start().starts_with(&mark));
+            part.is_some() && *k > last && !own_list && (!said || rest.starts_with(&mark))
+        });
+        if let Some((k, _)) = sent {
+            last = k;
+        } else if number.is_some() {
+            own_list = true;
+        }
+        if !text.is_empty() {
+            text.push(if sent.is_some() { ' ' } else { '\n' });
+        }
+        text.push_str(sent.map_or(line, |(_, rest)| rest));
+    }
+    text.trim().to_string()
 }
 
 fn word_count(text: &str) -> usize {
@@ -643,7 +714,7 @@ mod tests {
                         .unwrap();
                 } else {
                     self.whole.lock().unwrap().push(prompt);
-                    tx.send("The whole draft, written out as a single call for this test.".into())
+                    tx.send("First, fix the login page today; ship the release on Friday; then plan the next sprint.".into())
                         .unwrap();
                 }
                 JobHandle::done(rx, Arc::new(AtomicBool::new(false)))
@@ -661,7 +732,7 @@ mod tests {
         let d = s.finish().expect("a failed step falls back to one call");
         assert_eq!(
             d.text,
-            "The whole draft, written out as a single call for this test."
+            "First, fix the login page today; ship the release on Friday; then plan the next sprint."
         );
         assert_eq!(
             *llm.steps.lock().unwrap(),
@@ -814,7 +885,7 @@ mod tests {
             if parts.len() == 1 {
                 numbered(&["First part here, all of it."])
             } else {
-                "Everything in one sentence, no numbers.".to_string()
+                "First part here, all of it; second part now, with more words.".to_string()
             }
         });
         let d = run(
@@ -824,7 +895,10 @@ mod tests {
                 "second part comes now with more words",
             ],
         );
-        assert_eq!(d.text, "Everything in one sentence, no numbers.");
+        assert_eq!(
+            d.text,
+            "First part here, all of it; second part now, with more words."
+        );
     }
 
     #[test]
@@ -845,6 +919,84 @@ mod tests {
             parse_parts("Here is the rewritten text:\n[1] a", 1),
             Some(vec!["a".into()])
         );
+    }
+
+    /// The model joins two parts into one line: the numbers it gave back are not part of the text, in the
+    /// draft or in what the next step is given.
+    #[test]
+    fn a_reply_with_fewer_parts_keeps_no_numbers() {
+        let llm = scripted(|parts| match parts.len() {
+            1 => numbered(&["The train leaves at nine today."]),
+            2 => "[1] The train leaves at nine today. We meet at the front door.".to_string(),
+            _ => panic!("a joined reply is one part"),
+        });
+        let s = Segments::start_with(llm.clone(), input("basic"), 0).unwrap();
+        s.push("the train leaves at nine today");
+        s.push("we meet at the front door");
+        s.wait_idle();
+        let d = s.finish().unwrap();
+        assert_eq!(llm.got.lock().unwrap().len(), 2, "each sentence was a step");
+        assert_eq!(
+            d.text,
+            "The train leaves at nine today. We meet at the front door."
+        );
+    }
+
+    /// Only a number the step sent goes, and only where it opens a part: the user's own "[1]" and a list
+    /// the edit makes stay as they are.
+    #[test]
+    fn only_the_steps_own_numbers_go() {
+        for (parts, reply, want) in [
+            // Three parts given, two lines back.
+            (
+                vec!["one here", "two here", "and three"],
+                "[1] One here.\n[2] Two here,\nand three.",
+                "One here. Two here,\nand three.",
+            ),
+            (vec!["a", "b", "c"], "[1] A.\n[3] C.", "A. C."),
+            // Said by the user: at the start of a part, with and without the step's number, and inside.
+            (
+                vec!["[1] is the note", "b"],
+                "[1] [1] is the note, b.",
+                "[1] is the note, b.",
+            ),
+            (
+                vec!["[1] is the note", "b"],
+                "[1] is the note, b.",
+                "[1] is the note, b.",
+            ),
+            (
+                vec!["see note [2]", "b"],
+                "[1] See note [2], b.",
+                "See note [2], b.",
+            ),
+            // A list the edit makes, with any kind of number.
+            (
+                vec!["we need milk and eggs", "b"],
+                "[1] We need:\n[1] Milk\n[2] Eggs, b.",
+                "We need:\n[1] Milk\n[2] Eggs, b.",
+            ),
+            (
+                vec!["we need milk and eggs", "b"],
+                "[1] We need:\n1. Milk\n2. Eggs, b.",
+                "We need:\n1. Milk\n2. Eggs, b.",
+            ),
+            // Without a number a line stays as it is, its indent and the blank line before it too.
+            (
+                vec!["a", "b"],
+                "[1] A:\n\n- one\n  - two",
+                "A:\n\n- one\n  - two",
+            ),
+            // Never sent: there was no third part.
+            (
+                vec!["a", "b"],
+                "[3] is the note\n- a line",
+                "[3] is the note\n- a line",
+            ),
+        ] {
+            let parts: Vec<String> = parts.iter().map(|p| p.to_string()).collect();
+            assert_eq!(joined(reply, &parts), want, "{reply:?}");
+        }
     }
 
     #[test]
@@ -877,8 +1029,9 @@ mod tests {
     // Decision 47: under the step start, no steps while talking; one whole call at Enter.
     #[test]
     fn short_dictation_is_one_call() {
-        let llm =
-            scripted(|_| "Whole draft in one call, written out in full for this test.".to_string());
+        let llm = scripted(|_| {
+            "First, fix the login page today; ship the release on Friday; then plan the next sprint.".to_string()
+        });
         let s = Segments::start(llm.clone(), input("basic")).unwrap();
         for seg in [
             "um first we fix the login page today",
@@ -896,7 +1049,7 @@ mod tests {
         assert_eq!(d.steps, 0);
         assert_eq!(
             d.text,
-            "Whole draft in one call, written out in full for this test."
+            "First, fix the login page today; ship the release on Friday; then plan the next sprint."
         );
         let got = llm.got.lock().unwrap();
         assert_eq!(got.len(), 1);
@@ -1110,5 +1263,149 @@ mod tests {
         );
         // VB TC-L3: the kept part is tidied (capital, full stop), as the whole call's kept words are.
         assert!(d.text.starts_with("A1 a2 "), "{}", d.text);
+    }
+
+    /// A step whose reply retells the new part, at about its length, keeps it as said; the parts before
+    /// it stay as edited.
+    /// Each step stays under the limit against the part it was given, which was already shortened.
+    #[test]
+    fn small_losses_that_add_up_keep_the_words() {
+        let first = "the caretaker opens the cellar at seven and the painters bring brushes ladders buckets paper tape rollers sheets gloves masks rags lamps hooks wires plugs screws and glue";
+        let steps = [
+            first.replace("brushes ladders buckets paper tape rollers ", ""),
+            first.replace(
+                "brushes ladders buckets paper tape rollers sheets gloves masks rags lamps hooks ",
+                "",
+            ),
+            "the caretaker opens the cellar at seven and the painters bring glue".to_string(),
+        ];
+        for (a, b) in [first.to_string()].iter().chain(&steps).zip(&steps) {
+            assert!(
+                !super::super::reworded_too_much(&input("basic"), a, b),
+                "one step alone is fine"
+            );
+        }
+        let n = Mutex::new(0);
+        let shorter = steps.clone();
+        let llm = scripted(move |parts| {
+            let mut out = parts.to_vec();
+            let mut n = n.lock().unwrap();
+            if let Some(p) = out.iter_mut().find(|p| p.starts_with("the caretaker")) {
+                *p = shorter[*n].clone();
+            }
+            *n += 1;
+            numbered(&out.iter().map(String::as_str).collect::<Vec<_>>())
+        });
+        let rest = [
+            "then the plumber checks both pipes behind the kitchen wall",
+            "and the neighbours keep their bicycles away from the gate",
+        ];
+        let d = run(llm, &[first, rest[0], rest[1]]);
+        assert_eq!(
+            d.text,
+            super::super::tidy(&format!("{first} {} {}", rest[0], rest[1]))
+        );
+    }
+
+    /// Two things rightly taken out next to each other look like one great loss: they stay as said,
+    /// and the rest of the edit stands.
+    #[test]
+    fn a_place_that_fails_goes_back_alone() {
+        let said = [
+            "um the van is booked for friday morning and the boxes are packed and stand by the door",
+            "please bring the long ladder and the spare keys it is a strange story about my uncle and his boat",
+            "not the blue paint that one has dried out completely take the white paint from the shelf in the cellar",
+            "and um tell omar that the neighbours need the gate open until six on saturday",
+            "um the painters start on monday and they need the cellar key before eight in the morning",
+        ];
+        let edits = [
+            "The van is booked for Friday morning and the boxes are packed and stand by the door.",
+            "Please bring the long ladder and the spare keys.",
+            "Take the white paint from the shelf in the cellar.",
+            "Tell Omar that the neighbours need the gate open until six on Saturday.",
+            "The painters start on Monday and they need the cellar key before eight in the morning.",
+        ];
+        let llm = scripted(move |parts| {
+            let edit = |p: &String| said.iter().position(|s| s == p).map(|k| edits[k]);
+            let out: Vec<&str> = parts.iter().map(|p| edit(p).unwrap_or(p)).collect();
+            numbered(&out)
+        });
+        let d = run(llm, &said);
+        assert_eq!(
+            d.text,
+            format!(
+                "{} {} It is a strange story about my uncle and his boat not the blue paint that one has dried out completely. {} {} {}",
+                edits[0], edits[1], edits[2], edits[3], edits[4]
+            )
+        );
+    }
+
+    /// The side remarks go after the last check of the words, so what they take out can't trip it.
+    #[test]
+    fn side_remarks_cut_on_purpose_do_not_trip_the_last_check() {
+        let remarks = "Long story short, how do I put this, what was I going to say, let me think, hold on, bear with me.";
+        let words = "The painters start on Friday and they need the cellar key before eight.";
+        let llm = scripted(|parts| numbered(&parts.iter().map(String::as_str).collect::<Vec<_>>()));
+        *llm.aside_reply.lock().unwrap() = remarks.into();
+        let said = [words, remarks, "Please tell Omar that the ladder is in the shed now and that the neighbours have asked for it twice this week."];
+        let without = format!("{} {}", said[0], said[2]);
+        assert!(
+            super::super::reworded_too_much(&input("basic"), &said.join(" "), &without),
+            "judged after the cut it would be a loss"
+        );
+        let d = run(llm, &said);
+        assert_eq!(d.text, without);
+    }
+
+    #[test]
+    fn a_step_that_retells_a_part_keeps_its_words() {
+        let note = "hi Dana the boiler man came at noon and he said the pump is worn so he ordered a new one";
+        let llm = scripted(move |parts| {
+            let mut out: Vec<String> = parts.to_vec();
+            if let Some(p) = out.iter_mut().find(|p| p.starts_with("hi Dana")) {
+                *p = "The communication reported that the technician visited around midday, that the pump requires replacement.".into();
+            }
+            numbered(&out.iter().map(String::as_str).collect::<Vec<_>>())
+        });
+        let d = run(llm, &["Summarize the note below in two lines.", note]);
+        assert_eq!(
+            d.text,
+            format!(
+                "Summarize the note below in two lines. {}",
+                super::super::tidy(note)
+            )
+        );
+    }
+
+    /// A step may move words between its parts and apply a correction across them.
+    #[test]
+    fn a_step_may_move_words_between_its_parts() {
+        let llm = scripted(|parts| {
+            match parts.len() {
+            1 => "[1] Please book the small room for the team lunch".into(),
+            _ => "[1] Please book the big room for the team lunch on Monday at noon, near the lift.\n[2]".into(),
+        }
+        });
+        let d = run(
+            llm,
+            &[
+                "please book the small room for the team lunch",
+                "no the big room on Monday at noon near the lift",
+            ],
+        );
+        assert_eq!(
+            d.text,
+            "Please book the big room for the team lunch on Monday at noon, near the lift."
+        );
+    }
+
+    /// The reply lost its numbers: the window is judged as one text.
+    #[test]
+    fn a_reply_without_its_parts_is_judged_as_one_text() {
+        let note = "hi Dana the boiler man came at noon and he said the pump is worn so he ordered a new one";
+        let llm = scripted(|_| {
+            "The communication reported that the technician visited around midday and that the pump requires replacement soon.".into()
+        });
+        assert_eq!(run(llm, &[note]).text, super::super::tidy(note));
     }
 }

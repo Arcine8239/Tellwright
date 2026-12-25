@@ -31,11 +31,17 @@ describe("privacy sentences (d319, d321)", () => {
     );
   });
 
-  // The key is read and handed to the agent, which sends it to Anthropic with each request.
+  // The key is read and handed to the agent, which sends it to Anthropic with each request. AI models
+  // has a key box, so no line may say the app never asks for one.
   it("the agent step says what the key is read for", () => {
     expect(en.firstrun.agent.never).toBe(
-      "Tellwright reads the key only to run the agent. It never shows it and never asks you to paste it here.",
+      "Tellwright reads the key only to run the agent and never shows it. You can also save a key later under AI models.",
     );
+  });
+
+  it("neither agent setup line denies the key box in AI models", () => {
+    expect(en.firstrun.agent.checkedAtStart).toContain("save a key later under AI models");
+    expect(JSON.stringify(en.firstrun.agent)).not.toContain("never asks");
   });
 
   // The agent's models are Anthropic's, so "every model" was false.

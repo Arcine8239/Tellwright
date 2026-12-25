@@ -69,6 +69,8 @@ pub enum NoticeSource {
     Settings,
     /// The word list's notice (d217): its own slot.
     Words,
+    /// Speech came back to this PC: its own slot, so it never replaces a repair's notice.
+    SpeechPlace,
 }
 
 /// The frontend maps each code to its text in `src/lib/notices.ts`.
@@ -131,6 +133,9 @@ pub enum NoticeCode {
     /// ordinary English spelling were switched off; the Words screen turns each back on. The detail
     /// is how many: a count, never a word.
     LearnedWordsPaused,
+    /// Once: speech was saved to run on a server or online, which it can't any more, so it is back
+    /// on the built-in models.
+    SpeechOnThisPc,
 }
 
 impl NoticeCode {
@@ -158,7 +163,8 @@ impl NoticeCode {
             | Self::WordsNotLoaded
             | Self::PortableHostMeetings
             | Self::WordsLoadFailing
-            | Self::SettingsRepaired => NoticeLevel::Warning,
+            | Self::SettingsRepaired
+            | Self::SpeechOnThisPc => NoticeLevel::Warning,
             Self::AccuracyModelMissing | Self::LearnedWordsPaused => NoticeLevel::Info,
         }
     }
@@ -194,6 +200,7 @@ impl NoticeCode {
             Self::ClipboardNotRestored => &strings.clipboard_not_restored_title,
             Self::SettingsRepaired => &strings.settings_repaired_title,
             Self::LearnedWordsPaused => &strings.learned_words_paused_title,
+            Self::SpeechOnThisPc => &strings.speech_on_this_pc_title,
         }
     }
 }

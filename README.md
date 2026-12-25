@@ -11,8 +11,10 @@ Your voice is turned into text on your own computer. English only.
   writing (email, chat, notes). Nothing goes into the box until you accept it.
 - **Meeting notes.** A notepad beside your call, then a transcript with the speakers named and a summary built around
   your own notes.
+  Summaries are written by an AI model and can get a detail or a task's owner wrong: check them against the transcript.
 - **Agent.** Spoken or typed jobs done in your browser, asking you before anything that matters, and a dashboard it
   fills in.
+  The agent is an AI and can get facts wrong: check what it tells you before you rely on it.
 
 <p align="center"><img src="pictures/meeting.png" width="700" alt="A finished meeting with its summary and a list of tasks and who has each"></p>
 
@@ -39,7 +41,9 @@ Your voice is turned into text on your own computer. English only.
 
 ## Is my data private?
 
-Dictation, writing and meetings run on your PC.
+With the Full download, dictation, writing and meetings run on your PC. With the Speech download (step 3), your voice
+is still turned into text on your PC, but writing is done by your own server or an online provider you set up: an
+online provider is sent the text it works on.
 
 **The agent does not.** It is set to use Anthropic's online service from the start. It can only do so once your PC has
 an Anthropic API key for it (saved in the app, or in the `WHISPER_ANTHROPIC_API_KEY` environment variable<!-- @@STORED@@ -->). Then each
@@ -51,14 +55,16 @@ Every other feature goes online only if you switch that feature yourself, and th
 ## Before you start
 
 - Windows 11, 64-bit, and a microphone.
-- The app uses about 6 GB of memory while it is working. It has only been tested with built-in AMD graphics and 32 GB of
-  memory. Other hardware is untested.
+- Memory, our estimate: 8 GB for speech only, with little else open. For the full set, 16 GB works for dictation and
+  for meetings with little else open; 32 GB is comfortable, and the only size tested
+  ([what each download needs](#3-choose-where-the-ai-runs)). Only built-in AMD graphics has been tried; other hardware
+  is untested.
 - An internet connection for the downloads, and time: there is no ready-made installer, so you build it yourself.
 
 ## Install it
 
-**You need about 30 GB of free disk.** The models are 10.5 GB and the build folder about 7 GB; the build tools take the
-rest.
+**You need free disk space:** about 30 GB with the Full download, or about 22 GB with the Speech download (step 3), both
+our estimates. The build folder is about 7 GB; the models and the build tools take the rest.
 
 You will type commands into **PowerShell** (press Start, type `powershell`, press Enter). Copy one block at a time and
 wait for it to finish. The list under "What has been run" says which of these commands have been tried.
@@ -102,23 +108,71 @@ git clone https://github.com/Arcine8239/Tellwright.git "$env:USERPROFILE\Tellwri
 cd "$env:USERPROFILE\Tellwright"
 ```
 
-### 3. Download the models
+### 3. Choose where the AI runs
 
-The models are the part that understands you. They are not in the code. This fetches about **10.5 GB** and checks every
-file: about 15 minutes on a 100 Mbit/s line, over an hour on 20 Mbit/s. If it stops, run it again and it carries on.
+The models are the part that understands you. They are not in the code. Turning your voice into text, and telling
+speakers apart in meetings, always happens on your PC, so everyone downloads the models for that. What you choose is
+where **writing** runs: tidied dictation, drafts, the weekly rulesheet and meeting summaries.
+
+| | Speech only | Full (recommended) |
+|---|---|---|
+| Where writing runs | your own server or an online provider | your PC |
+| Download | 1.84 GB | 10.45 GB |
+| Models on disk | 2.06 GB | 10.74 GB |
+| Most memory the app's models use | about 2.5 GB while dictating, 3.8 GB while a finished meeting is turned into text | about 6.5 GB while dictating, 9.4 GB in a meeting, 10.6 GB while a finished meeting is written up (14.6 GB if you dictate at that moment) |
+| What kind of PC (our estimate) | 8 GB of memory, no graphics needed | 16 GB works for dictation and for meetings with little else open; 32 GB is comfortable, and the only size tested. Tried with built-in AMD graphics |
+
+These are the models' own figures, without the app's windows, Windows or your other programs. They were measured on one
+PC: a Ryzen 7 8845HS with its built-in Radeon 780M graphics and 32 GB of memory. The last row is an estimate. A very
+long meeting may need somewhat more. With work mode off, no model stays loaded. Models take a few seconds to load,
+longer right after the PC starts.
+
+Run **one** of these two commands. Each file is checked. If it stops, run it again and it carries on.
+
+**Full (recommended).** Writing runs on your PC too. About 15 minutes on a 100 Mbit/s line, over an hour on 20 Mbit/s.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1
 ```
 
-They go to `Whisper-models` in your user folder, or the folder the `WHISPER_MODELS` environment variable names. <!-- @@STORED@@ -->
+**Speech only.** The minimum for everyone. Writing runs on your own server or with an online provider, which you set up
+in the app:
 
-| Used for | Size | Model and terms |
-|---|---|---|
-| Writing and summaries | 8.6 GB | Gemma 4 (Apache-2.0) |
-| Live words | 0.5 GB | NVIDIA Nemotron Speech Streaming (NVIDIA Open Model License) |
-| Final transcript | 1.3 GB | NVIDIA Parakeet TDT 0.6B v2 and v3 (CC-BY-4.0) |
-| Speech detection, speakers, and the programs that run the models | 0.1 GB | Silero VAD (MIT), pyannote and CAM++ (Apache-2.0), llama.cpp (MIT), sherpa-onnx (Apache-2.0) |
+- **Your own model** through Ollama, LM Studio or another server that speaks OpenAI's format: see
+  [Using your own model](#using-your-own-model-ollama-lm-studio).
+- **An online provider** with your key: see [Adding a key](#adding-a-key). It charges you for use.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1 -Set Speech
+```
+
+Gemma 4 E4B is our recommended model and the baseline we built Tellwright around. For the best results use it, or a
+model rated higher. Weaker models make more mistakes in drafts and summaries. The larger Gemma 4 26B is in neither
+download; it would need about 15 GB of memory (an estimate from the size of its files, not measured).
+
+We built and used Tellwright with the Full download. We have not tried the Speech download with a real server or
+provider account. To move from Speech to Full later, run the first command: only what is missing is downloaded, about
+8.6 GB. In the app, **Settings**, **AI models** says where each writing feature runs.
+
+#### What each model costs
+
+| Model (licence) | What it does | Downloaded with | Download | Memory loaded, most at work | Graphics |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron Speech Streaming (NVIDIA Open Model License) | live words as you speak | both | 0.46 GB | 0.72, 0.81 GB | not used |
+| NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0) | final text of a dictation | both | 0.66 GB | 0.71, 1.76 GB | not used |
+| NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0) | meeting transcript | both | 0.67 GB | 0.73, 1.28 GB | not used |
+| Silero VAD and pyannote (MIT), CAM++ (Apache-2.0) | hears when someone speaks, tells speakers apart | both | 0.04 GB | 0.15, 0.41 GB | not used |
+| sherpa-onnx (Apache-2.0) | runs the speech models | both | 0.01 GB | in the rows above | not used |
+| Gemma 4 E2B (Apache-2.0) | tidies dictation, writes drafts | Full | 3.35 GB | 3.93, 4.00 GB | used (Vulkan) |
+| Gemma 4 E4B with its draft model (Apache-2.0) | meeting summaries, weekly rulesheet | Full | 5.22 GB | 6.26, 6.83 GB | used (Vulkan) |
+| llama.cpp (MIT) | runs the Gemma models | Full | 0.04 GB | in the two rows above | used (Vulkan) |
+
+Only the Gemma models use the graphics chip. Built-in graphics use the PC's normal memory, so what they take there is
+already in the memory figures: don't add it on top. A PC with its own graphics card splits this differently; that was
+not measured. The figures in the first table are these rows added up, not
+measured together.
+
+They go to `Whisper-models` in your user folder, or the folder the `WHISPER_MODELS` environment variable names. <!-- @@STORED@@ -->
 
 The final-transcript files come from the sherpa-onnx author's int8 copies on Hugging Face, each at one fixed version:
 [v2](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8) and
@@ -202,7 +256,8 @@ A short setup asks you to:
 2. choose the keys that start dictation,
 3. see how to ask for changes by voice: while dictating, say “hey whisper” and then what you want changed, <!-- @@STORED@@ -->
 4. choose when work mode turns off (work mode is what loads the models),
-5. let it check the models,
+5. let it check the models. If the writing model is not there, choose where writing runs: on this PC (recommended),
+   your own server, online, or decide later,
 6. add a key for the agent (you can skip this).
 
 Then the app sits by the clock in the taskbar.
@@ -251,8 +306,8 @@ A local model keeps everything on your PC and costs nothing per use.
 4. Pick **Ollama** (`http://localhost:11434/v1`) or **LM Studio** (`http://localhost:1234/v1`), press **Load models**,
    choose one, press **Test**, then **Save**.
 
-This is for writing drafts, the weekly rulesheet, meeting summaries and the agent. The two speech features need a server
-that transcribes audio in OpenAI's format. **We have not tested any of this against a real server.** A small local model
+This is for writing drafts, the weekly rulesheet, meeting summaries and the agent. Turning speech into text always runs
+on your PC. **We have not tested any of this against a real server.** A small local model
 will do the agent's jobs much worse than the online one, or not at all.
 
 For a server on another computer in your home, choose **Another address** and type its address. The app warns you that an
@@ -284,7 +339,7 @@ if you want them gone:
 |---|---|
 | "running scripts is disabled on this system" | Type `npm.cmd`, not `npm`. Start a script the way this page does, with `-ExecutionPolicy Bypass`. |
 | `git`, `node` or `cargo` "is not recognized" | Close PowerShell and open it again. |
-| The build asks for `SHERPA_ONNX_LIB_DIR` | Do step 3, then use `scripts/setup.ps1`, or set the variable (step 4) in the same window. |
+| The build asks for `SHERPA_ONNX_LIB_DIR` | Do step 3 (either command), then use `scripts/setup.ps1`, or set the variable (step 4) in the same window. |
 | The build cannot find CMake or a compiler | Use `scripts/setup.ps1`, or run the three C++ tools lines in step 4 and build again. |
 | `'vswhere.exe' is not recognized` while switching on the C++ tools | Nothing: the tools still switch on. |
 | Windows blocks the installer or the app and offers no "Run anyway" | Smart App Control is on. It blocks unsigned programs. |
@@ -314,7 +369,7 @@ if you want them gone:
 | The speech libraries variable (step 4) | Yes, on the test PC |
 | `scripts/setup.ps1` (step 4), which runs `npm.cmd ... tauri build` | Yes, on the test PC: the whole build from a fresh copy of the code, with empty download caches |
 | `explorer` and the installer (step 5) | Not yet |
-| `fetch-models.ps1` (step 3) | Yes, into an empty folder: every download but the three Gemma files, which the test PC already had |
+| `fetch-models.ps1` (step 3) | Yes, into an empty folder: every download but the three Gemma files, which the test PC already had. `-Set Speech` takes part of that same list; it has not been run as a download of its own |
 | `winget` (step 1) | No |
 | `git clone` and `git pull` (steps 2 and Updating) | Not yet with the finished code |
 | `cargo test` and `npm.cmd ... test` (For developers) | Not from a clean copy |

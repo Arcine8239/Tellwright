@@ -20,6 +20,8 @@ import { micLabel } from "@/lib/microphone";
 import { IDLE_CHOICES, useFirstRun, type IdleChoice, type MicCheck, type TryState } from "./firstrunStore";
 import { NavBar, Stage } from "./Stage";
 import { callOptional, optionalCommand } from "./optionalCommands";
+import { PlaceChoice } from "./PlaceChoice";
+import { notHere, useAiConfig, type NotHere } from "@/components/settings/ai/place";
 import { takeSteps, usePractice, type PracticeState } from "./practice";
 import { describeError } from "@/overlay/errors";
 import {
@@ -483,8 +485,23 @@ export function WorkModeStep({ next, back }: StepProps) {
 }
 
 /* 6 · Models: present or missing only when the core says so (models_info); otherwise "not checked yet" */
-function ModelRow({ state, title, body, missingBody, onRecheck }: { state: ModelState; title: string; body: string; missingBody: string; onRecheck: () => void }) {
+function ModelRow({ state, away, title, body, missingBody, onRecheck }: { state: ModelState; away?: NotHere | null; title: string; body: string; missingBody: string; onRecheck: () => void }) {
   const { t } = useTranslation();
+  // Writing done elsewhere, or live words off: there is no model to look for.
+  if (away)
+    return (
+      <div className="fr-row">
+        <Tick tone="idle" />
+        <div className="fr-row-text">
+          <strong>{title}</strong>
+          <span>
+            {away.off
+              ? t("dictationSettings.models.liveOff")
+              : `${t("dictationSettings.models.runsAt", { name: away.names })}. ${t("dictationSettings.models.nothingToDownload")}`}
+          </span>
+        </div>
+      </div>
+    );
   return (
     <div className="fr-row">
       {state === "checking" ? (
@@ -513,11 +530,19 @@ function ModelRow({ state, title, body, missingBody, onRecheck }: { state: Model
 export function ModelsStep({ next, back }: StepProps) {
   const { t } = useTranslation();
   const models = useModels();
+  // Writing may run elsewhere, and live words may be off; the rest of speech always runs here.
+  const [config, reload] = useAiConfig();
+  const liveOff = notHere(config, "live_speech");
+  const writingAway = notHere(config, "writing");
   // d165: a final pass its settings turn off needs no model, so it has no row and counts as there.
   const passShown = models.finalPass !== "off";
-  const states = [models.speech, models.writer, models.meetingSpeech, ...(passShown ? [models.finalPass] : [])];
+  const speech = [...(liveOff ? [] : [models.speech]), models.meetingSpeech, ...(passShown ? [models.finalPass] : [])];
+  const states = [...speech, ...(writingAway ? [] : [models.writer])];
   const allThere = states.every((s) => s === "present");
-  const anyMissing = states.some((s) => s === "missing");
+  // A missing speech model is a fault; a missing writing model is a choice, offered once it is known
+  // where writing runs.
+  const speechMissing = speech.some((s) => s === "missing");
+  const chooseWriting = config !== undefined && !writingAway && models.writer === "missing";
   // vc-hunt-M16: Check again goes while it checks, and for good once the model is found; say what
   // the check found.
   const [rechecked, setRechecked] = useState(false);
@@ -536,19 +561,23 @@ export function ModelsStep({ next, back }: StepProps) {
   const places = usePlaces(...SPEECH);
   return (
     <Stage
-      title={allThere ? t("firstrun.models.title") : anyMissing ? t("firstrun.models.titleMissing") : t("firstrun.models.titleUnchecked")}
+      title={allThere ? t("firstrun.models.title") : speechMissing ? t("firstrun.models.titleMissing") : chooseWriting ? t("firstrun.place.title") : t("firstrun.models.titleUnchecked")}
       lede={
-        places
+        chooseWriting && !speechMissing
+          ? t("firstrun.place.lede")
+          : places
           ? t(allThere ? "firstrun.models.ledeAway" : "firstrun.models.ledeUncheckedAway", { places })
           : t(allThere ? "firstrun.models.lede" : "firstrun.models.ledeUnchecked")
       }
       announce={said}
       actions={<NavBar back={back} next={next} />}
     >
-      <section className="fr-card" aria-label={t("firstrun.models.label")}>
+      <PlaceChoice config={config} offer={chooseWriting} speechMissing={speechMissing} reload={reload} />
+      <section aria-label={t("firstrun.models.label")}>
         <div className="fr-rows">
           <ModelRow
             state={models.speech}
+            away={liveOff}
             title={t("firstrun.models.speechTitle")}
             body={t("firstrun.models.speechBody")}
             missingBody={t("firstrun.models.speechMissing")}
@@ -556,6 +585,7 @@ export function ModelsStep({ next, back }: StepProps) {
           />
           <ModelRow
             state={models.writer}
+            away={writingAway}
             title={t("firstrun.models.writingTitle")}
             body={t("firstrun.models.writingBody")}
             missingBody={t("firstrun.models.writingMissing")}
@@ -586,7 +616,6 @@ export function ModelsStep({ next, back }: StepProps) {
           </div>
         </div>
       </section>
-      <Callout tone="info">{t("firstrun.models.why")}</Callout>
     </Stage>
   );
 }
@@ -851,6 +880,8 @@ export function summaryRows(s: {
   tryState: TryState;
   /** Windows refused the dictation keybind (the core's KeybindUnavailable notice is active). */
   keybindRefused?: boolean;
+  /** Writing runs on a server or online: no writing model is needed here. */
+  writingAway?: boolean;
 }): {
   mic: Tone;
   micKey: string;
@@ -877,7 +908,7 @@ export function summaryRows(s: {
   // d165: the accuracy model counts while the final pass is on (off needs no model), and meeting
   // transcription's model always; each has its own missing words, as the Models step's rows do.
   const others: [ModelState | PassModelState, string][] = [
-    [s.writer, "modelsWriterMissing"],
+    ...(s.writingAway ? [] : [[s.writer, "modelsWriterMissing"] as [ModelState, string]]),
     ...(s.finalPass === "off" ? [] : [[s.finalPass, "modelsFinalPassMissing"] as [PassModelState, string]]),
     [s.meetingSpeech, "modelsMeetingSpeechMissing"],
   ];
@@ -889,7 +920,9 @@ export function summaryRows(s: {
   // so only a missing speech model blocks it, and the row says that first. Two or more others missing
   // can't each be named in one row: it says some are, and the Models step says which.
   const modelsKey = all
-    ? "modelsAllBody"
+    ? s.writingAway
+      ? "modelsWritingAwayBody"
+      : "modelsAllBody"
     : s.speech === "missing"
       ? "modelsMissing"
       : othersMissing.length > 1
@@ -983,6 +1016,8 @@ export function DoneStep({ back, onFinish, saving, saveFailed }: StepProps & { o
   const keybindRefused = useKeybindRefused();
   // Any feature: the models row must not read as if they all run here.
   const places = usePlaces();
+  const [config] = useAiConfig();
+  const writingAway = notHere(config, "writing");
   const rows = summaryRows({
     access,
     micCheck,
@@ -994,6 +1029,7 @@ export function DoneStep({ back, onFinish, saving, saveFailed }: StepProps & { o
     agentKey: agent.state,
     tryState,
     keybindRefused,
+    writingAway: writingAway !== null,
   });
   const trying = tryState === "on";
   return (
@@ -1094,7 +1130,7 @@ export function DoneStep({ back, onFinish, saving, saveFailed }: StepProps & { o
               <span>
                 {places && (rows.modelsKey === "modelsBody" || rows.modelsKey === "modelsAllBody")
                   ? t("firstrun.done.modelsAway", { places })
-                  : t(`firstrun.done.${rows.modelsKey}`)}
+                  : t(`firstrun.done.${rows.modelsKey}`, { name: writingAway?.names })}
               </span>
             </div>
           </div>

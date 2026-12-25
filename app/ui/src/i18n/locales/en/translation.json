@@ -413,6 +413,8 @@
     "learnedWordsPaused_one": "Tellwright paused {{count}} correction it had learned on its own. It won't change your words until you turn it back on in Your words.",
     "learnedWordsPaused_other": "Tellwright paused {{count}} corrections it had learned on its own. They won't change your words until you turn them back on in Your words.",
     "learnedWordsPausedOpen": "Open Your words",
+    "speechOnThisPcTitle": "Speech runs on this PC now",
+    "speechOnThisPc": "Dictation and meeting speech can't run on a server or online any more, so they're back on the built-in models. Your audio no longer leaves this PC.",
     "keybindUnavailableTitle": "Dictation keybind unavailable",
     "keybindUnavailable": "Another app already uses this key combination, so pressing it doesn't start dictation. Choose a different one in Dictation › Keybinds.",
     "agentKeybindUnavailableTitle": "Agent keybind unavailable",
@@ -682,6 +684,7 @@
         "undoFailed": "Couldn't bring that chat back.",
         "renameFailed": "Couldn't rename that chat.",
         "saveFailed": "Couldn't start the save.",
+        "revealFailed": "Couldn't show that file. It may have been moved or deleted.",
         "deleted": "Chat deleted. Press Ctrl+Z in the list to undo.",
         "undo": "Undo",
         "busy": "That chat is still working on your last message.",
@@ -1440,6 +1443,7 @@
     }
   },
   "meetings": {
+    "allDetails": "All details",
     "title": "Meetings",
     "runsOn": {
       "speech": "Speech: {{where}}",
@@ -1814,7 +1818,7 @@
       "elsewhere": "Some features are set to run at {{places}}, not on the models below. Change this under AI models.",
       "speechLocal": "Runs on this PC. Tellwright never uploads your audio on its own.",
       "writer": "Writing model",
-      "writerAbout": "Gemma 4 E4B. Rewrites drafts for each mode, condenses the weekly rulesheet, writes meeting summaries.",
+      "writerAbout": "Gemma 4 E2B rewrites drafts for each mode. The larger Gemma 4 E4B condenses the weekly rulesheet and writes meeting summaries.",
       "writerChosen": "Chosen from published benchmarks to leave room for your other apps.",
       "writerNeeds": "Needs {{gb}} GB loaded, with a {{ctx}}-token context.",
       "dictationModel": "Dictation model",
@@ -1848,7 +1852,11 @@
       "finalPassAbout": "Parakeet. Listens to each dictation again before it goes in, for fewer wrong words.",
       "meetingSpeech": "Meeting transcription",
       "meetingSpeechAbout": "Parakeet, with Silero to find where people speak. Turns what's said in a meeting into its transcript.",
-      "onPc": "On this PC"
+      "onPc": "On this PC",
+      "runsAt": "Runs at {{name}}",
+      "nothingToDownload": "Nothing to download for this.",
+      "liveOff": "Off. There are no live words and no “hey whisper”.",
+      "missingElsewhere": "Or choose your own server or an online service under AI models."
     },
     "notes": {
       "title": "Notes folder",
@@ -2179,7 +2187,7 @@
       "onTitle": "Work mode on",
       "on1": "Dictation, meeting notes and the agent are ready",
       "on2": "The speech and writing models are loaded",
-      "on3": "Uses about 6 GB of memory",
+      "on3": "Uses about 6.5 GB of memory while dictating and up to about 11 GB after a long meeting, less if writing runs elsewhere",
       "offTitle": "Work mode off",
       "off1": "Only the tray icon and your keybinds run",
       "off2": "Pressing the keybind asks to turn work mode on",
@@ -2200,9 +2208,9 @@
       "speechTitle": "Speech to text",
       "speechBody": "Turns your voice into words as you speak, and hears “hey whisper”.",
       "speechMissing": "Not found in the Whisper-models folder. Put the speech model back there, then check again.",
-      "writingTitle": "Writing model: Gemma 4 E4B",
-      "writingBody": "Tidies drafts for each app, follows “hey whisper”, writes meeting summaries. About 5 GB.",
-      "writingMissing": "Not found in the Whisper-models folder. Until it's back, drafts go in exactly as you said them.",
+      "writingTitle": "Writing model: Gemma 4 E2B",
+      "writingBody": "Tidies drafts for each app and follows “hey whisper”. A 3.4 GB download that uses about 4 GB of memory. Meeting summaries use the larger Gemma 4 E4B.",
+      "writingMissing": "Not on this PC yet. Until a writing model is set up, drafts go in exactly as you said them.",
       "finalPassTitle": "Accuracy model: Parakeet",
       "finalPassBody": "Listens to each dictation again before it goes in, for fewer wrong words.",
       "finalPassMissing": "Not found in the Whisper-models folder. Until it's back, dictation uses the live words.",
@@ -2216,7 +2224,6 @@
       "checkingAnnounce": "Checking for the models again…",
       "foundAnnounce": "All the models are on this PC.",
       "missingAnnounce": "Some models are still missing.",
-      "why": "The writing model was picked from published benchmarks to leave room for your other apps.",
       "unknown": "Not checked yet",
       "titleMissing": "A model is missing",
       "titleUnchecked": "Your models",
@@ -2224,6 +2231,27 @@
       "folderBody": "Whisper-models in your user folder, or the folder the WHISPER_MODELS variable names.",
       "ledeAway": "Tellwright's own models are in place. Your settings send audio to {{places}} to be turned into text. You can change that under AI models.",
       "ledeUncheckedAway": "Your settings send audio to {{places}} to be turned into text. Tellwright checks its own models here, and again each time work mode turns on."
+    },
+    "place": {
+      "title": "Choose where writing runs",
+      "lede": "Drafts, your style rulesheet and meeting summaries need a writing model. Speech always runs on this PC.",
+      "pcTitle": "On this PC (recommended)",
+      "pcBody": "Drafts and summaries are written here, on your PC.",
+      "pcModel": "The full set has two writing models: a small one, Gemma 4 E2B, that tidies dictation, and Gemma 4 E4B for summaries and the rulesheet. E4B is our recommended model and the baseline we built Tellwright around: for the best results use it, or a model rated higher. Weaker models make more mistakes.",
+      "pcCommand": "Run this in the Tellwright folder, then check again:",
+      "serverTitle": "Your own server",
+      "serverBody": "Ollama, LM Studio or another server of yours does the writing.",
+      "onlineTitle": "Online",
+      "onlineBody": "A service you choose does the writing.",
+      "done": "Writing and summaries now run at {{name}}.",
+      "otherWays": "Use your own server or an online service for writing",
+      "later": "Decide later",
+      "laterNote": "Until a writing model is set up, drafts go in exactly as you said them. Meeting summaries and the style rulesheet need one too.",
+      "pcCost": "About 8.6 GB more to download",
+      "pcCostAll": "About 10.5 GB to download",
+      "serverCost": "Your own computer or network",
+      "onlineCost": "Needs a key, the provider charges you",
+      "stillAt": "Writing still runs at {{name}}. Nothing was changed; you can try again."
     },
     "agent": {
       "title": "The agent needs an Anthropic API key",
@@ -2238,8 +2266,8 @@
       "copyFailed": "Couldn't copy. Select the name and copy it yourself.",
       "found": "Key found",
       "missing": "No key found yet",
-      "never": "Tellwright reads the key only to run the agent. It never shows it and never asks you to paste it here.",
-      "checkedAtStart": "Tellwright looks for the key each time it starts. It never shows it or asks you to paste it here.",
+      "never": "Tellwright reads the key only to run the agent and never shows it. You can also save a key later under AI models.",
+      "checkedAtStart": "Tellwright looks for the key each time it starts and never shows it. You can also save a key later under AI models.",
       "cost": "Anthropic charges the account that owns the key for each request the agent makes."
     },
     "done": {
@@ -2252,7 +2280,7 @@
       "workOff": "Off until you turn it on; then turns off after {{idle}} with nothing to do",
       "workOnNever": "On now, and stays on",
       "workOffNever": "Off until you turn it on; then stays on",
-      "modelsBody": "Speech to text and Gemma 4 E4B, both on this PC",
+      "modelsBody": "Speech to text and Gemma 4 E2B, both on this PC",
       "agentSkipped": "Skipped. You can set the key any time, then restart Tellwright.",
       "agentRead": "Not set up yet. Set WHISPER_ANTHROPIC_API_KEY, then restart Tellwright.",
       "bootTitle": "Start Tellwright with Windows",
@@ -2270,7 +2298,7 @@
       "micBlocked": "Windows is blocking the microphone. Turn it on in Windows settings before you dictate.",
       "micUnchecked": "{{name}}. Not checked: Windows didn't say whether Tellwright may use it.",
       "modelsMissing": "The speech model is missing from the Whisper-models folder. Dictation needs it.",
-      "modelsWriterMissing": "The writing model is missing from the Whisper-models folder. Until it's back, drafts go in exactly as you said them.",
+      "modelsWriterMissing": "There's no writing model yet. Until one is set up, drafts go in exactly as you said them.",
       "modelsUnknown": "Not checked yet. Tellwright checks them when work mode turns on.",
       "modelsAllBody": "The speech and writing models are all on this PC",
       "modelsFinalPassMissing": "The accuracy model is missing from the Whisper-models folder. Until it's back, dictation uses the live words.",
@@ -2312,7 +2340,8 @@
           "cancelled": "Cancelled. Nothing was typed. Press {{keys}} to try again."
         }
       },
-      "modelsAway": "Some features run at {{places}} instead of on these models."
+      "modelsAway": "Some features run at {{places}} instead of on these models.",
+      "modelsWritingAwayBody": "The speech models are on this PC. Writing runs at {{name}}."
     }
   },
   "states": {
@@ -2467,6 +2496,12 @@
     "notTested": "Your server, not tested by us",
     "saveAndTest": "Save and test",
     "saveAndLoad": "Save and load models",
-    "retypeKey": "Type the key again."
+    "retypeKey": "Type the key again.",
+    "on": "On",
+    "nothingChanged": "Nothing was changed about where writing runs. You can try again.",
+    "checkKey": "Check the key and test again.",
+    "serverRunning": "Is the server running?",
+    "whereWriting": "Where writing runs",
+    "whereWritingAbout": "Drafts, your style rulesheet and meeting summaries"
   }
 }

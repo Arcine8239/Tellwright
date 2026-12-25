@@ -7,7 +7,7 @@ import { Button, PenTitle } from "@/design/primitives";
 import { AiPanel } from "./AiPanel";
 import { aiApi, toAiError } from "./api";
 import { isAiConfig, type AiConfig, type AiError, type AiFeature, type AiFeatureInfo } from "./contract";
-import { FEATURES, OTHER_TEXT_FEATURES, addressOf, hostOf, isRemote, leavesPc, plainHttpElsewhere } from "./logic";
+import { FEATURES, OTHER_TEXT_FEATURES, addressOf, hostOf, isRemote, leavesPc, plainHttpElsewhere, hasNoChoice } from "./logic";
 import "./aiModels.css";
 
 // What each feature runs on when built in (ai/models/recorded.toml and ai/src/speech). Names, not copy.
@@ -76,11 +76,8 @@ export function AiModelsSettings() {
       if (!writing) return;
       setAllError(null);
       try {
-        for (const f of OTHER_TEXT_FEATURES) {
-          // The dialog has just said what each of these will send.
-          await aiApi.setFeature(f, writing.choice, leavesPc(providers, writing.choice));
-          if (writing.has_key && isRemote(writing.choice.source)) await aiApi.copyKey("writing", f);
-        }
+        // One call: all three or none, with Writing's key. The dialog has just said what each sends.
+        await aiApi.setWriting(writing.choice, leavesPc(providers, writing.choice));
         setAskingAll(false);
       } catch (e) {
         setAllError(toAiError(e));
@@ -140,14 +137,21 @@ export function AiModelsSettings() {
                 {i.not_tested ? `. ${t("aiModels.notTested")}` : ""}
               </span>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label={t("aiModels.changeNamed", { feature: t(`aiModels.feature.${i.feature}.name`) })}
-              onClick={() => setOpen(i.feature)}
-            >
-              {t("aiModels.change")}
-            </Button>
+            {/* Speech that only runs here has nothing to change; the button's column stays. */}
+            {hasNoChoice(i) ? (
+              <Button variant="secondary" size="sm" className="ai-nochange" disabled aria-hidden="true">
+                {t("aiModels.change")}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t("aiModels.changeNamed", { feature: t(`aiModels.feature.${i.feature}.name`) })}
+                onClick={() => setOpen(i.feature)}
+              >
+                {t("aiModels.change")}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -192,6 +196,7 @@ export function AiModelsSettings() {
             {allError && (
               <p className="w-field__error" role="alert">
                 {t(`aiModels.error.${allError.code}`)}
+                <span className="block">{t("aiModels.nothingChanged")}</span>
               </p>
             )}
             <div className="ai-actions ai-actions--end">

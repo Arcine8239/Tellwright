@@ -27,7 +27,9 @@ const api = vi.hoisted(() => ({
   jobStop: vi.fn(),
   jobContinue: vi.fn(),
   requestDecide: vi.fn(),
+  reveal: vi.fn(),
 }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: api.reveal }));
 vi.mock("./chatApi", () => ({
   chatSend: api.chatSend,
   threadsList: api.threadsList,
@@ -432,6 +434,38 @@ describe("a Save card in the chat", () => {
     expect(el.textContent).toContain("Saved to");
     await click(btn(/^Done$/));
     expect(el.querySelector(".cs")).toBeNull();
+  });
+  const saved = async () => {
+    chat();
+    api.requestDecide.mockResolvedValue(ok(null));
+    await mount({ requests: [SAVE] });
+    await click(btn(/^Save file$/));
+    await mount({ requests: [] });
+  };
+  it("Show in folder opens the folder on the file core wrote", async () => {
+    api.reveal.mockResolvedValue(undefined);
+    await saved();
+    expect(api.reveal).not.toHaveBeenCalled();
+    await click(btn(/^Show in folder$/));
+    expect(api.reveal).toHaveBeenCalledExactlyOnceWith("C:/Users/me/Desktop/laptops.csv");
+  });
+  // A note card's path is the note's name (core's free_note_name), not a file: nothing to show.
+  it("a saved note has no Show in folder", async () => {
+    chat();
+    api.requestDecide.mockResolvedValue(ok(null));
+    const { save } = SAVE as unknown as { save: object };
+    const note = { ...SAVE, action: "save_note", save: { ...save, kind: "note", path: "Saved table 1" } } as unknown as typeof SAVE;
+    await mount({ requests: [note] });
+    await click(btn(/^Save note$/));
+    await mount({ requests: [] });
+    expect(el.textContent).toContain("Saved to");
+    expect(btn(/Show in folder/)).toBeUndefined();
+  });
+  it("a file that can't be shown is said on the page", async () => {
+    api.reveal.mockRejectedValue("not found");
+    await saved();
+    await click(btn(/^Show in folder$/));
+    expect(el.textContent).toContain(en.agent.chat.page.revealFailed);
   });
   it("a write that fails is said on the card", async () => {
     chat();

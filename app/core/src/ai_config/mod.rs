@@ -348,6 +348,22 @@ impl Ai {
         }
     }
 
+    /// First run: Writing, the rulesheet and meeting summaries run at one place. All three are
+    /// saved or none, one yes covers them, and Writing's saved key for that address goes with them.
+    /// With `key_from`, that feature's key for the address goes to all three instead.
+    pub fn choose_writing(
+        &self,
+        choice: &AiChoice,
+        confirmed: bool,
+        key_from: Option<AiFeature>,
+        keep_yes: impl FnMut(&str, &str) -> anyhow::Result<()>,
+        save: impl FnOnce(AiSettings) -> Result<(), String>,
+    ) -> Result<(), AiError> {
+        use AiFeature::{MeetingSummary, Rulesheet, Writing};
+        let three = [Writing, Rulesheet, MeetingSummary];
+        self.choose_for(&three, key_from, choice, confirmed, keep_yes, save)
+    }
+
     /// Saves `choice` for `feature`. Nothing is sent. The first time it leaves this PC for an
     /// address it needs the user's yes, which `keep_yes` stores before the choice is saved.
     pub fn choose(
@@ -355,24 +371,48 @@ impl Ai {
         feature: AiFeature,
         choice: &AiChoice,
         confirmed: bool,
-        keep_yes: impl FnOnce(&str, &str) -> anyhow::Result<()>,
+        keep_yes: impl FnMut(&str, &str) -> anyhow::Result<()>,
         save: impl FnOnce(AiSettings) -> Result<(), String>,
     ) -> Result<(), AiError> {
-        let mut choice = choice.checked(feature)?;
+        self.choose_for(&[feature], None, choice, confirmed, keep_yes, save)
+    }
+
+    /// `choose` for every one of `features`. The others get the key of `key_from`, or of the
+    /// first of them.
+    fn choose_for(
+        &self,
+        features: &[AiFeature],
+        key_from: Option<AiFeature>,
+        choice: &AiChoice,
+        confirmed: bool,
+        mut keep_yes: impl FnMut(&str, &str) -> anyhow::Result<()>,
+        save: impl FnOnce(AiSettings) -> Result<(), String>,
+    ) -> Result<(), AiError> {
+        // Every choice is checked, and every yes asked for, before anything is kept.
+        let choices = features
+            .iter()
+            .map(|&f| Ok((f, choice.checked(f)?)))
+            .collect::<Result<Vec<_>, AiError>>()?;
         let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         // One choice is saved with all the others: never with ones that weren't read.
         let mut settings = self.lock().saved.clone().ok_or_else(not_loaded)?;
-        if let Some(file) = &choice.gguf_path {
-            whisper_ai::llm::read_gguf(std::path::Path::new(file))
-                .map_err(|e| AiError::new(AiErrorCode::Unsupported, format!("{e:#}")))?;
-        }
-        if Self::needs_yes(feature, &choice) && !self.has_yes(feature, &choice) {
-            if !confirmed {
-                return Err(AiError::new(
-                    AiErrorCode::NotConfirmed,
-                    choice.service_name(),
-                ));
+        for (_, choice) in &choices {
+            if let Some(file) = &choice.gguf_path {
+                whisper_ai::llm::read_gguf(std::path::Path::new(file))
+                    .map_err(|e| AiError::new(AiErrorCode::Unsupported, format!("{e:#}")))?;
             }
+        }
+        let unasked: Vec<_> = choices
+            .iter()
+            .filter(|(f, c)| Self::needs_yes(*f, c) && !self.has_yes(*f, c))
+            .collect();
+        if let Some((_, choice)) = unasked.first().filter(|_| !confirmed) {
+            return Err(AiError::new(
+                AiErrorCode::NotConfirmed,
+                choice.service_name(),
+            ));
+        }
+        for &(feature, ref choice) in unasked {
             let origin = choice.origin().unwrap_or_default();
             let mut origins: Vec<String> = {
                 let st = self.lock();
@@ -387,19 +427,74 @@ impl Ai {
             })?;
             self.lock().yes.insert((feature, origin));
         }
-        let home = choice.place() == Some(Place::HomeNetwork);
-        choice.allow_http = home && choice.address().starts_with("http:");
-        settings.set(feature, choice);
-        save(settings.clone()).map_err(|e| {
-            AiError::new(
-                AiErrorCode::Unsupported,
-                format!("the choice wasn't saved: {e}"),
-            )
-        })?;
+        let origin = choices[0].1.origin().unwrap_or_default();
+        for (feature, mut choice) in choices {
+            let home = choice.place() == Some(Place::HomeNetwork);
+            choice.allow_http = home && choice.address().starts_with("http:");
+            settings.set(feature, choice);
+        }
+        // The settings write can't undo a key write, so the copies are put back by hand.
+        let mut before = Vec::new();
+        let done = self
+            .copy_to_the_others(features, key_from, &origin, &mut before)
+            .and_then(|()| {
+                save(settings.clone()).map_err(|e| {
+                    AiError::new(
+                        AiErrorCode::Unsupported,
+                        format!("the choice wasn't saved: {e}"),
+                    )
+                })
+            });
+        if let Err(e) = done {
+            self.put_back(&origin, before);
+            return Err(e);
+        }
         let mut st = self.lock();
         st.saved = Some(settings);
-        st.down.remove(&feature);
+        st.down.retain(|f| !features.contains(f));
         Ok(())
+    }
+
+    /// Gives `features` the key for `origin` of `key_from`, which must have one, or of the first
+    /// of them, if it has one. Notes in `before` what each had there.
+    fn copy_to_the_others(
+        &self,
+        features: &[AiFeature],
+        key_from: Option<AiFeature>,
+        origin: &str,
+        before: &mut Vec<(AiFeature, Option<ApiKey>)>,
+    ) -> Result<(), AiError> {
+        let from = key_from.unwrap_or(features[0]);
+        let others: Vec<_> = features.iter().copied().filter(|&f| f != from).collect();
+        if others.is_empty() || origin.is_empty() {
+            return Ok(());
+        }
+        let Some(key) = self.keys.get(from, origin).map_err(store_failed)? else {
+            return match key_from {
+                Some(_) => Err(AiError::new(
+                    AiErrorCode::NoKey,
+                    "there is no key for that address",
+                )),
+                None => Ok(()),
+            };
+        };
+        for other in others {
+            before.push((other, self.keys.get(other, origin).map_err(store_failed)?));
+            self.keys.set(other, origin, &key).map_err(store_failed)?;
+        }
+        Ok(())
+    }
+
+    fn put_back(&self, origin: &str, before: Vec<(AiFeature, Option<ApiKey>)>) {
+        for (feature, had) in before {
+            let back = match had {
+                Some(key) => self.keys.set(feature, origin, &key),
+                None => self.keys.remove(feature, origin),
+            };
+            if back.is_err() {
+                log::warn!("ai: the key of {} wasn't put back", feature.id());
+            }
+        }
     }
 
     /// Keeps `typed` for `choice`'s address; the choice itself isn't saved. K1c: only when
@@ -759,6 +854,11 @@ pub fn start(app: &AppHandle, db: &Db) {
     };
     ai().load(saved);
     changed(app);
+    if crate::settings::take_speech_back() {
+        use crate::notices::{Notice, NoticeCode, NoticeSource};
+        let notice = Notice::new(NoticeCode::SpeechOnThisPc, NoticeSource::SpeechPlace);
+        crate::notices::raise_without_overlay(app, notice);
+    }
     crate::settings::clean_kept_copies_once(db);
 }
 

@@ -1056,6 +1056,28 @@ fn d157_a_right_credit_passes() {
     assert!(miss.is_empty(), "{miss:?}");
 }
 
+/// A passive proposal ("was suggested") credits the name after "by", else the
+/// name the line opens with as "Name:", else no one. Planted wrong credits are still caught.
+#[test]
+fn d157_a_passive_proposal_is_credited_to_who_the_line_says() {
+    for wrong in [
+        "- [06:15] Alex suggested a $5k signing bonus.",
+        "- [06:15] A $5k signing bonus was suggested by Alex.",
+        "- [06:15] The signing bonus had been proposed as a fix by Alex, not the base.",
+        "- [06:15] Alex was suggesting a $5k signing bonus.",
+        "- [06:15] Alex: a $5k signing bonus was also suggested to close the gap.",
+    ] {
+        let miss = credit_misses(&format!("## Important moments\n{wrong}\n"));
+        assert_eq!(miss.len(), 1, "{wrong} {miss:?}");
+        assert!(miss[0].contains("credited to Alex"), "{wrong} {miss:?}");
+    }
+    // The long review's run 5 on 7b2dd679: Alex speaks of the band; no one is said to propose.
+    let miss = credit_misses(
+        "## Important moments\n- Alex determined that the company band tops at $140k, so a $5k signing bonus was suggested to close the gap with the recruiter's sought $145k, which Priya approved for cost absorption (Lena, Priya).\n",
+    );
+    assert!(miss.is_empty(), "{miss:?}");
+}
+
 /// The keys: both bonus meetings credit Lena (the dense one also keys the credits vc-d215-dense-9c86-prose-M1 added).
 #[test]
 fn d157_the_bonus_meetings_have_the_credit_key() {

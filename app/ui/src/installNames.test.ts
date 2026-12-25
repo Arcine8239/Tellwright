@@ -28,3 +28,11 @@ describe("the installed name", () => {
     expect(hooks).not.toMatch(/\$(LOCALAPPDATA|PROFILE)\\[A-Za-z]/);
   });
 });
+
+// A window's title is shown text (the taskbar, Alt+Tab, screen readers), so it says the shown name.
+describe("the window titles", () => {
+  it("say Tellwright, never the old name", () => {
+    const windows: { title?: string }[] = JSON.parse(read("core/tauri.conf.json")).app.windows;
+    expect(windows.map((w) => w.title).filter((t) => !t?.startsWith("Tellwright"))).toEqual([]);
+  });
+});

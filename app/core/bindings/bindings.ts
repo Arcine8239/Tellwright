@@ -1134,6 +1134,18 @@ async setAiFeature(feature: AiFeature, choice: AiChoice, confirmed: boolean) : P
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * First run's save: Writing, the rulesheet and meeting summaries together, with one yes.
+ * `key_from` is a feature whose saved key for the address all three are to use.
+ */
+async setAiWriting(choice: AiChoice, confirmed: boolean, keyFrom: AiFeature | null) : Promise<Result<AiConfig, AiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_ai_writing", { choice, confirmed, keyFrom }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async setAiKey(feature: AiFeature, choice: AiChoice, key: string, typedFor: string) : Promise<Result<AiFeatureInfo, AiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_ai_key", { feature, choice, key, typedFor }) };
@@ -2520,7 +2532,11 @@ models_dir: string;
 /**
  * The model files are on disk (else settings shows "Not downloaded" and the fix).
  */
-speech_present: boolean; writer_present: boolean; speech_loaded: boolean; writer_loaded: boolean; ctx_size: number | null; need_bytes: number | null; 
+speech_present: boolean; 
+/**
+ * `None` when Writing runs elsewhere, so no writing model is needed here.
+ */
+writer_present: boolean | null; speech_loaded: boolean; writer_loaded: boolean; ctx_size: number | null; need_bytes: number | null; 
 /**
  * Live memory of the writer (`llama-server`) plus Whisper's own process (speech runs in it).
  */
@@ -2649,7 +2665,12 @@ export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedEl
  * ordinary English spelling were switched off; the Words screen turns each back on. The detail
  * is how many: a count, never a word.
  */
-"LearnedWordsPaused"
+"LearnedWordsPaused" | 
+/**
+ * Once: speech was saved to run on a server or online, which it can't any more, so it is back
+ * on the built-in models.
+ */
+"SpeechOnThisPc"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Whisper can't do its job.
@@ -2721,7 +2742,11 @@ export type NoticeSource = "dictation" | "file" | "model" | "speech" | "keybind"
 /**
  * The word list's notice (d217): its own slot.
  */
-"words"
+"words" | 
+/**
+ * Speech came back to this PC: its own slot, so it never replaces a repair's notice.
+ */
+"speechplace"
 export type NoticesChanged = { 
 /**
  * Every active notice, newest first.
@@ -3125,9 +3150,9 @@ export type TextModelInfo = {
  */
 model: string; 
 /**
- * The file is in the models folder.
+ * The file is in the models folder; `None` when its work runs elsewhere, so none is needed.
  */
-present: boolean; ctx_size: number; need_bytes: number; 
+present: boolean | null; ctx_size: number; need_bytes: number; 
 /**
  * Both roles name the same model, so one server serves both (rule 9).
  */

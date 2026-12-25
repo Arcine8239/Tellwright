@@ -14,6 +14,9 @@ export const aiApi = {
   /** `confirmed`: the user has just said yes to what leaves the PC. */
   setFeature: (feature: AiFeature, choice: AiChoice, confirmed: boolean) =>
     invoke<AiFeatureInfo>("set_ai_feature", { feature, choice, confirmed }),
+  /** First run: Writing, the rulesheet and meeting summaries together, all three or none. */
+  setWriting: (choice: AiChoice, confirmed: boolean, keyFrom?: AiFeature) =>
+    invoke<AiConfig>("set_ai_writing", { choice, confirmed, keyFrom }),
   /** `typedFor`: the address shown while the key was typed; the core refuses any other origin (K1c). */
   setKey: (feature: AiFeature, choice: AiChoice, key: string, typedFor: string) =>
     invoke<AiFeatureInfo>("set_ai_key", { feature, choice, key, typedFor }),

@@ -21,7 +21,9 @@
 //! longer clause ("Hold on to the receipt", "What else is on the agenda?") is the message, so a
 //! user's own question, request or fact is never taken for an aside however the model lists it.
 //!
-//! The pass can only fail toward the draft: a failed, cancelled, cut or runaway reply keeps it.
+//! The pass can only fail toward the draft: a failed, cancelled, cut or runaway reply keeps it. A
+//! reply that copies the message out line by line is stopped early (`left_the_list`); the phrases it
+//! had named by then are judged like any others.
 
 use super::meaning::{check_meaning, is_negation};
 use super::prompt::lf;
@@ -64,6 +66,12 @@ pub(crate) fn drop_asides(llm: &dyn Llm, draft: &str, cancel: &AtomicBool) -> St
                 if raw.len() > limit {
                     job.cancel();
                     return draft.to_string();
+                }
+                if token.contains('\n') {
+                    if let Some(lines) = left_the_list(draft, &raw) {
+                        job.cancel();
+                        return without(draft, &listed(lines));
+                    }
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -134,6 +142,20 @@ const REMARKS: &[&str] = &[
 
 /// How far past the draft's length a reply may run (list marks, quotes, a "NONE" for a short draft).
 const RUNAWAY_SLACK: usize = 40;
+
+/// How many finished lines that name nothing to cut a reply may have before it is stopped. One is
+/// common (a complaint the closed lists don't hold) and a right phrase may follow it.
+const WRONG_LINES: usize = 2;
+
+/// The finished lines of `reply`, once enough of them are wrong that the model is copying the message
+/// out instead of listing side remarks. A line is wrong when `without` would cut nothing for it.
+fn left_the_list<'a>(draft: &str, reply: &'a str) -> Option<&'a str> {
+    let (finished, _) = reply.rsplit_once('\n')?;
+    let wrong = listed(finished)
+        .into_iter()
+        .filter(|line| without(draft, std::slice::from_ref(line)) == draft);
+    (wrong.count() >= WRONG_LINES).then_some(finished)
+}
 
 /// The phrases in the model's reply, one per line, without list marks or quotes; none for NONE.
 pub(crate) fn listed(reply: &str) -> Vec<String> {
@@ -1058,6 +1080,34 @@ mod tests {
         let llm = Replies::new(&[(long.as_str(), Outcome::Done)]);
         assert_eq!(drop_asides(&llm, DRAFT, &AtomicBool::new(false)), DRAFT);
         assert!(llm.cancels.lock().unwrap()[0].load(Ordering::SeqCst));
+    }
+
+    /// The model copies the message out line by line: the second line that names nothing to cut ends the
+    /// reply, long before it is as long as the draft. What it named rightly by then still goes.
+    #[test]
+    fn a_reply_that_leaves_the_list_is_stopped_at_its_second_wrong_line() {
+        const LONG: &str = "The boiler man comes at 9, classic, so leave the side gate open. \
+            The spare key is under the blue pot. Ring me when he has gone.";
+        const CUT: &str = "The boiler man comes at 9, so leave the side gate open. \
+            The spare key is under the blue pot. Ring me when he has gone.";
+        let (first, second) = (
+            "The spare key is under the blue pot.",
+            "Ring me when he has gone.",
+        );
+        for (lines, want, stopped) in [
+            (vec![first, second, "The boiler"], LONG, true),
+            (vec!["classic", first, second, "The boiler"], CUT, true),
+            (vec![first, "classic", second, "The boiler"], CUT, true),
+            // One wrong line is no reason to stop: a right one may follow.
+            (vec![first, "", "classic", "The boiler"], CUT, false),
+        ] {
+            let reply = lines.join("\n");
+            assert!(reply.len() < LONG.len() + RUNAWAY_SLACK, "{reply}");
+            let llm = Replies::new(&[(reply.as_str(), Outcome::Done)]);
+            let out = drop_asides(&llm, LONG, &AtomicBool::new(false));
+            let cancelled = llm.cancels.lock().unwrap()[0].load(Ordering::SeqCst);
+            assert_eq!((out.as_str(), cancelled), (want, stopped), "{reply}");
+        }
     }
 
     #[test]

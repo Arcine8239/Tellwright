@@ -9,6 +9,9 @@ export const menuPill = (page: Page): Locator => page.locator(".shell-menu__pill
 export async function openMenu(page: Page): Promise<Locator> {
   const pill = menuPill(page);
   if ((await pill.getAttribute("aria-expanded")) !== "true") await pill.click();
+  // Not before the box has grown: a row still outside it gets scrolled to by the click itself, and
+  // the box growing between press and release then moves the row from under the release.
+  await page.locator(".shell-menu").evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
   return page.getByRole("navigation", { name: "Sections" });
 }
 

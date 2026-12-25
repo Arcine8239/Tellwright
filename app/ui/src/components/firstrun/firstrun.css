@@ -54,6 +54,26 @@
 .fr-hint { color: var(--w-ink-faint); font-size: var(--w-text-label); }
 
 .fr-card { border-block: 1px solid var(--w-edge); }
+.fr-note { margin: 0; font-size: var(--w-text-small); line-height: var(--w-leading-body); }
+
+/* Where writing runs: three short rows, the picked one's details under it. */
+.fr-places { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.fr-places > .w-btn { align-self: flex-start; }
+.fr-place { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 10px 16px; text-align: start; font: inherit; color: var(--w-ink); background: var(--w-sunken); border: 1px solid var(--w-edge); border-radius: var(--w-radius-lg); cursor: pointer; }
+.fr-place:disabled { cursor: default; color: var(--w-ink-soft); }
+.fr-place[data-on] { border-color: var(--w-ink); box-shadow: inset 0 0 0 1px var(--w-ink); }
+.fr-place strong { grid-column: 1; font-size: var(--w-text-small); font-weight: 600; }
+.fr-place-cost, .fr-place-body { color: var(--w-ink-soft); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+.fr-place-cost { grid-column: 2; }
+.fr-place-body { grid-column: 1 / -1; }
+.fr-place-details { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 8px; font-size: var(--w-text-small); line-height: var(--w-leading-body); }
+.fr-place-details p { margin: 0; }
+.fr-command { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 12px; background: var(--w-sunken); border-radius: var(--w-radius-lg); }
+.fr-command code { align-self: stretch; font-family: var(--w-font-mono); font-size: var(--w-text-label); user-select: all; }
+.fr-command code span { white-space: nowrap; }
+@media (forced-colors: active) {
+  .fr-place[data-on] { border: 2px solid Highlight; }
+}
 .fr-soft { color: var(--w-ink-soft); }
 .fr-meta { margin: 0; color: var(--w-ink-faint); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
 .fr-mono { font-family: var(--w-font-mono); font-size: var(--w-text-label); }

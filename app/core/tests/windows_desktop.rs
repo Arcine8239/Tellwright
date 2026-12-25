@@ -136,6 +136,62 @@ fn testtarget_anywhere() -> Option<(Proc, HWND)> {
     Some((p, hwnd))
 }
 
+/// libtest can't skip a test at run time (it reports ok), so this line says it checked nothing. It
+/// goes to stderr itself, which libtest doesn't capture, and keeps the "skipped: " that
+/// app-check.ps1 and user-session.ps1 count.
+fn not_run(reason: &str) {
+    use std::io::Write;
+    let test = std::thread::current();
+    let _ = writeln!(
+        std::io::stderr(),
+        "\nskipped: not run: {reason} [{}]",
+        test.name().unwrap_or("unnamed test")
+    );
+}
+
+/// One bare F24 (no app acts on it, d302), said to the run's watcher (d313).
+fn tap_f24() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        VK_F24,
+    };
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VK_F24,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let before = whisper_core::input::focus::input_tick();
+    // SAFETY: two fully initialised INPUTs. A blocked tap needs no check of its own: what follows
+    // it then fails or says it did not run.
+    unsafe {
+        SendInput(
+            &[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)],
+            std::mem::size_of::<INPUT>() as i32,
+        )
+    };
+    whisper_core::input::focus::report_own_input(before);
+}
+
+/// Asks Windows to bring the test's own window forward; refused, one F24 makes this process the one
+/// that sent the last input and it asks once more (d311, as input_desktop's `ask_front`). No click,
+/// no input attachment, and no other window is moved or closed.
+fn ask_front(hwnd: HWND) -> bool {
+    if !common::bring_to_front(hwnd) {
+        tap_f24();
+        common::bring_to_front(hwnd);
+    }
+    pump(300);
+    // SAFETY: a plain read.
+    unsafe { GetForegroundWindow() == hwnd }
+}
+
 /// A testtarget window in front, or `None` (with a note) when the test must skip: a Whisper is
 /// already running, Windows refused this process DPI awareness, or Windows won't bring testtarget
 /// forward (rule 7: no injection to force it).
@@ -148,7 +204,7 @@ fn testtarget() -> Option<(Proc, HWND)> {
     let hwnd =
         window(p.0.id(), "WhisperTestTarget", Duration::from_secs(10)).expect("no testtarget");
     if !common::bring_to_front(hwnd) {
-        eprintln!("skipped: Windows kept another window in front of testtarget");
+        not_run("Windows kept another window in front of testtarget");
         return None;
     }
     std::thread::sleep(Duration::from_millis(300));
@@ -187,8 +243,8 @@ fn app_with_overlay_env(
         .env("WHISPER_TEST_THEN", then)
         .envs(env.iter().copied());
     let app = Proc(cmd.spawn().unwrap());
-    let overlay =
-        window(app.0.id(), "Whisper overlay", Duration::from_secs(15)).expect("no overlay window");
+    let overlay = window(app.0.id(), "Tellwright overlay", Duration::from_secs(15))
+        .expect("no overlay window");
     std::thread::sleep(Duration::from_millis(500 * u64::from(times) + 1500));
     (app, overlay)
 }
@@ -524,7 +580,7 @@ fn reported_rects_catch_clicks() {
                 .spawn()
                 .unwrap(),
         );
-        let overlay = window(app.0.id(), "Whisper overlay", Duration::from_secs(15))
+        let overlay = window(app.0.id(), "Tellwright overlay", Duration::from_secs(15))
             .expect("no overlay window");
         let (style, moved) = if wait_clear {
             let moved = std::cell::Cell::new(false);
@@ -645,7 +701,7 @@ fn hide_hides_but_keeps_the_window() {
         "still visible"
     );
     assert!(
-        window(app.0.id(), "Whisper overlay", Duration::from_secs(1)).is_some(),
+        window(app.0.id(), "Tellwright overlay", Duration::from_secs(1)).is_some(),
         "the window was destroyed, not hidden"
     );
 }
@@ -707,7 +763,8 @@ fn agent_icon_clicks_pass_through_outside_rects() {
             .spawn()
             .unwrap(),
     );
-    let icon = window(app.0.id(), "Whisper agent", Duration::from_secs(15)).expect("no agent icon");
+    let icon =
+        window(app.0.id(), "Tellwright agent", Duration::from_secs(15)).expect("no agent icon");
     std::thread::sleep(Duration::from_millis(1500));
     let got = rect_of(icon);
     let scale = f64::from(unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(icon) }) / 96.0;
@@ -793,7 +850,8 @@ fn agent_icon_never_catches_clicks_and_idles_cheaply() {
             .spawn()
             .unwrap(),
     );
-    let icon = window(app.0.id(), "Whisper agent", Duration::from_secs(15)).expect("no agent icon");
+    let icon =
+        window(app.0.id(), "Tellwright agent", Duration::from_secs(15)).expect("no agent icon");
     std::thread::sleep(Duration::from_secs(7));
     let got = rect_of(icon);
     let scale = f64::from(unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(icon) }) / 96.0;
@@ -821,7 +879,7 @@ fn agent_icon_never_catches_clicks_and_idles_cheaply() {
         .unwrap();
     }
     if !common::bring_to_front(target) {
-        eprintln!("skipped: Windows kept another window in front of testtarget");
+        not_run("Windows kept another window in front of testtarget");
         return;
     }
     std::thread::sleep(Duration::from_millis(500));
@@ -1003,7 +1061,7 @@ fn agent_icon_can_take_focus_under_the_pointer_and_hovering_takes_none() {
                 .unwrap(),
         );
         let icon =
-            window(app.0.id(), "Whisper agent", Duration::from_secs(15)).expect("no agent icon");
+            window(app.0.id(), "Tellwright agent", Duration::from_secs(15)).expect("no agent icon");
         let had_focus = std::cell::Cell::new(false);
         let moved = std::cell::Cell::new(false);
         let look = || {
@@ -1061,7 +1119,8 @@ fn agent_wheel_takes_focus_and_gives_it_back() {
             .spawn()
             .unwrap(),
     );
-    let icon = window(app.0.id(), "Whisper agent", Duration::from_secs(15)).expect("no agent icon");
+    let icon =
+        window(app.0.id(), "Tellwright agent", Duration::from_secs(15)).expect("no agent icon");
     // The hook opens the wheel 1.5 s after showing the icon and closes it 3 s later: wait for
     // each state instead of guessing the clock (VA vf-112).
     let wait_for = |want: HWND, within: Duration| {
@@ -1109,7 +1168,7 @@ fn overlay_reused_while_on() {
     );
     let mut f = Find {
         pid: app.0.id(),
-        title: "Whisper overlay",
+        title: "Tellwright overlay",
         hwnd: 0,
     };
     unsafe {
@@ -1130,15 +1189,64 @@ fn last_input() -> u32 {
     i.dwTime
 }
 
+/// A testtarget started with pipes, so the test can ask it what it has received.
+struct Asked {
+    proc: Proc,
+    to: std::process::ChildStdin,
+    from: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl Asked {
+    fn start() -> Asked {
+        let mut child = Command::new(common::testtarget_exe())
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let to = child.stdin.take().unwrap();
+        let from = std::io::BufReader::new(child.stdout.take().unwrap());
+        Asked {
+            proc: Proc(child),
+            to,
+            from,
+        }
+    }
+
+    /// How many F24 releases the window has received.
+    fn f24_seen(&mut self) -> u32 {
+        use std::io::{BufRead, Write};
+        self.to.write_all(b"f24\n").unwrap();
+        self.to.flush().unwrap();
+        let mut line = String::new();
+        self.from.read_line(&mut line).unwrap();
+        line.trim()
+            .strip_prefix("f24 ")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("testtarget answered f24 with {line:?}"))
+    }
+}
+
 /// Opened behind another app's window, the main window is shown with no key from us: the crate's
-/// focus call taps Alt when Windows refuses, and the tap lands in the app in front. Leave the PC
-/// alone for this one.
+/// focus call taps Alt when Windows refuses, and the tap lands in the app in front. The refusal is
+/// forced: testtarget is in front and has just received the last input. Leave the PC alone for this
+/// one.
 #[test]
 #[serial]
 fn opening_the_main_window_behind_another_sends_no_key() {
-    let Some((_t, target)) = testtarget() else {
+    if !dpi_aware() || common::another_whisper_running() {
         return;
-    };
+    }
+    let mut testtarget = Asked::start();
+    let target = window(
+        testtarget.proc.0.id(),
+        "WhisperTestTarget",
+        Duration::from_secs(10),
+    )
+    .expect("no testtarget");
+    if !ask_front(target) {
+        not_run("Windows kept another window in front of testtarget");
+        return;
+    }
     let dir = tempfile::tempdir().unwrap();
     let exe = portable_app(dir.path());
     // The app starts in the tray by default; this one opens its window at launch.
@@ -1147,10 +1255,28 @@ fn opening_the_main_window_behind_another_sends_no_key() {
         r#"{"settings":{"onboarding_completed":true,"start_hidden":false}}"#,
     )
     .unwrap();
+    // The test's own tap is over, and testtarget has it, before the watch for keys starts.
+    let seen = testtarget.f24_seen();
+    // d300: the tap goes to testtarget or nowhere, and the copy above took a while.
+    // SAFETY: a plain read.
+    if unsafe { GetForegroundWindow() } != target {
+        not_run("testtarget lost the front before the test's own F24");
+        return;
+    }
+    tap_f24();
+    let t = Instant::now();
+    while testtarget.f24_seen() == seen {
+        if t.elapsed() > Duration::from_secs(5) {
+            not_run("testtarget never received the test's own F24");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(100)); // past the tick the tap is stamped with
     let before = last_input();
     std::thread::sleep(Duration::from_secs(3));
     if last_input() != before {
-        eprintln!("skipped: someone is using the PC; this run checked nothing");
+        not_run("someone is using the PC");
         return;
     }
     let app = Proc(
@@ -1181,13 +1307,72 @@ fn opening_the_main_window_behind_another_sends_no_key() {
     );
     assert_eq!(
         after, before,
-        "input arrived while the app showed its window (its own Alt tap)"
+        "input arrived while the app showed its window (a key of its own)"
     );
     if front == main {
-        eprintln!(
-            "skipped: not refused, nothing proven: Windows gave the new window the foreground"
-        );
+        not_run("Windows gave the new window the foreground, so nothing was refused");
     }
+}
+
+/// An app this test did not spawn itself, ended on drop through the handle taken when it was
+/// found, so only that process is ever ended.
+struct Running {
+    pid: u32,
+    handle: windows::Win32::Foundation::HANDLE,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Threading::{TerminateProcess, WaitForSingleObject};
+        // SAFETY: the handle opened in `child_of`, closed here once.
+        unsafe {
+            let _ = TerminateProcess(self.handle, 1);
+            let _ = WaitForSingleObject(self.handle, 5000);
+            let _ = CloseHandle(self.handle);
+        }
+    }
+}
+
+/// The first child of `parent` running a program named `name`, waiting up to `within`.
+fn child_of(parent: u32, name: &std::ffi::OsStr, within: Duration) -> Option<Running> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE};
+    let name = name.to_string_lossy().to_lowercase();
+    let t = Instant::now();
+    while t.elapsed() < within {
+        let mut found = None;
+        // SAFETY: a process snapshot read and closed here.
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).unwrap();
+            let mut e = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut ok = Process32FirstW(snap, &mut e).is_ok();
+            while ok && found.is_none() {
+                let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(0);
+                let exe = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
+                if e.th32ParentProcessID == parent && exe == name {
+                    found = Some(e.th32ProcessID);
+                }
+                ok = Process32NextW(snap, &mut e).is_ok();
+            }
+            let _ = CloseHandle(snap);
+        }
+        if let Some(pid) = found {
+            // SAFETY: a handle to the process just found, owned by the returned value.
+            let access = PROCESS_TERMINATE | PROCESS_SYNCHRONIZE;
+            let handle = unsafe { OpenProcess(access, false, pid) }.expect("the app's process");
+            return Some(Running { pid, handle });
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    None
 }
 
 /// Reads this thread's messages for `ms`, so a window of the test's own answers while it waits.
@@ -1243,8 +1428,22 @@ fn a_second_launch_brings_the_window_to_the_front() {
                 .unwrap(),
         )
     };
-    let app = launch();
-    let main = window(app.0.id(), "Tellwright", Duration::from_secs(30)).expect("no main window");
+    // Started through cmd. Windows lets a child of the process in front take the foreground, and
+    // this test owns the window in front below: started by the test itself, the running copy needs
+    // no right handed to it, and the test passed without the app handing one over.
+    let shell = Proc(
+        Command::new("cmd")
+            .arg("/c")
+            .arg(&exe)
+            .env("WHISPER_TEST_INSTANCE", "1")
+            .env("WHISPER_TEST_SINGLE", &name)
+            .spawn()
+            .unwrap(),
+    );
+    let name_of_exe = exe.file_name().unwrap();
+    let app = child_of(shell.0.id(), name_of_exe, Duration::from_secs(10))
+        .expect("the app did not start");
+    let main = window(app.pid, "Tellwright", Duration::from_secs(30)).expect("no main window");
     let t = Instant::now();
     // SAFETY: reads on the app's own window.
     while !unsafe { IsWindowVisible(main) }.as_bool() {
@@ -1273,12 +1472,15 @@ fn a_second_launch_brings_the_window_to_the_front() {
         )
     }
     .unwrap();
-    if !common::bring_to_front(front) {
-        eprintln!("skipped: Windows kept another window in front of the test's own");
+    if !ask_front(front) {
+        not_run("Windows kept another window in front of the test's own");
         // SAFETY: the window made above.
         let _ = unsafe { DestroyWindow(front) };
         return;
     }
+    // The last input is this test's, and new: the running copy cannot take the foreground on its
+    // own, however long the PC has been idle.
+    tap_f24();
     pump(1000);
     let before = last_input();
     let _second = launch();

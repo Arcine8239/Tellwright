@@ -15,7 +15,9 @@ import {
   addressOf,
   addressProblem,
   hostOf,
+  hasNoChoice,
   isRemote,
+  offeredSources,
   needsConsent,
   plainHttpElsewhere,
   presetOf,
@@ -31,17 +33,24 @@ type Props = {
   others: AiFeatureInfo[];
   onClose: () => void;
   onSaved: () => void;
+  /** What the panel opens on, when that isn't yet the saved choice; the yes is still asked. */
+  start?: AiChoice;
+  /** No Save until a model is named, for a flow that goes on to say the feature runs there. */
+  modelRequired?: boolean;
+  /** First run: the rulesheet and summaries, saved with Writing by the core's one call. The one
+   * question says what each of the three sends. */
+  also?: AiFeatureInfo[];
 };
 
 const NO_KEY = { text: "", for: "" };
 
-export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
+export function AiPanel({ info, providers, others, onClose, onSaved, start, modelRequired, also = [] }: Props) {
   const { t } = useTranslation();
   const feature = info.feature;
   const rule = RULES[feature];
   const listId = useId();
 
-  const [draft, setDraft] = useState<AiChoice>(info.choice);
+  const [draft, setDraft] = useState<AiChoice>(start ?? info.choice);
   // The typed key, and the address the page showed as it was typed: the core checks the two match.
   const [typed, setTyped] = useState(NO_KEY);
   const key = typed.text;
@@ -59,6 +68,8 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
   const [error, setError] = useState<AiError | null>(null);
   /** The core refused to store the typed key: the box is emptied and the error asks for it again. */
   const [retype, setRetype] = useState(false);
+  /** The one call for all three failed, so none of them was saved. */
+  const [unchanged, setUnchanged] = useState(false);
   /** What the yes being asked for will do. */
   const [asking, setAsking] = useState<"save" | "test" | "models" | null>(null);
   // The choice the core holds: it changes while the panel is open when a yes saves before a test.
@@ -99,6 +110,7 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
   };
 
   const remote = isRemote(draft.source);
+  const whereLabel = feature === "live_speech" ? t("aiModels.feature.live_speech.name") : t("aiModels.where");
   const host = hostOf(addressOf(providers, draft));
   const preset = presetOf(providers, draft);
   const problem = addressProblem(providers, draft);
@@ -124,6 +136,10 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
     : FEATURES.map((f) => keySources.find((o) => o.feature === f)).find(Boolean);
   const name = preset && preset.id !== "custom" ? preset.name : host.replace(/^https?:\/\//, "");
 
+  // A refused key and a server that doesn't answer are said at the box to look at.
+  const keyRefused = error?.code === "bad_key";
+  const noAnswer = error?.code === "unreachable" && draft.source === "local_server";
+  const atField = keyRefused || noAnswer;
   const priceValue = (): AiChoice["price"] | "bad" => {
     if (!ownPrice || (!price.input.trim() && !price.output.trim())) return null;
     const [input, output] = [price.input, price.output].map((v) => (v.trim() ? Number(v) : NaN));
@@ -138,6 +154,7 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
     setBusy(true);
     setError(null);
     setRetype(false);
+    setUnchanged(false);
     try {
       await work();
     } catch (e) {
@@ -165,16 +182,24 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
 
   /** Stores the typed key, saves the choice, and copies another feature's key if asked to. */
   const commit = async (agreed: boolean) => {
-    await storeKey();
     const choice = { ...draft, price: priceValue() as AiChoice["price"] };
-    await aiApi.setFeature(feature, choice, agreed);
+    try {
+      await storeKey();
+      // The core also hands Writing's saved key, or the one reused, to all three.
+      if (also.length > 0) await aiApi.setWriting(choice, agreed, reuse && !key.trim() ? reuse : undefined);
+      else await aiApi.setFeature(feature, choice, agreed);
+    } catch (e) {
+      // A yes still to be asked for is not a failed save.
+      if (also.length > 0 && (agreed || toAiError(e).code !== "not_confirmed")) setUnchanged(true);
+      throw e;
+    }
     setSaved({ ...choice, allow_http: insecure && agreed });
-    if (reuse && !key.trim()) await aiApi.copyKey(reuse, feature);
+    if (also.length === 0 && reuse && !key.trim()) await aiApi.copyKey(reuse, feature);
   };
 
   const save = async (agreed: boolean) => {
     if (problem || badPrice || editing) return;
-    if (!agreed && needsConsent(providers, saved, draft)) {
+    if (!agreed && [saved, ...also.map((i) => i.choice)].some((c) => needsConsent(providers, c, draft))) {
       setAsking("save");
       return;
     }
@@ -235,7 +260,14 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
           spellCheck={false}
           autoComplete="off"
           error={
-            problem && (addressTyped || draft.base_url.trim()) ? t(`aiModels.addressProblem.${problem}`) : undefined
+            problem && (addressTyped || draft.base_url.trim()) ? (
+              t(`aiModels.addressProblem.${problem}`)
+            ) : noAnswer ? (
+              <span role="alert">
+                {`${t("aiModels.error.unreachable")} ${t("aiModels.serverRunning")}`}
+                {error?.detail && <span dir="auto"> {error.detail}</span>}
+              </span>
+            ) : undefined
           }
           onChange={(e) => {
             setEditing(true);
@@ -261,29 +293,33 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t(`aiModels.feature.${feature}.name`)}
-      description={t(`aiModels.feature.${feature}.about`)}
+      // First run saves all three writing features from here, so it isn't titled for one.
+      title={also.length > 0 ? t("aiModels.whereWriting") : t(`aiModels.feature.${feature}.name`)}
+      description={also.length > 0 ? t("aiModels.whereWritingAbout") : t(`aiModels.feature.${feature}.about`)}
       closeLabel={t("aiModels.close")}
       className="ai-panel"
       contentFades={false}
     >
       <form className="ai-form" onSubmit={submit} noValidate>
-        <div className="w-field">
-          <span className="w-label" aria-hidden="true">
-            {t("aiModels.where")}
-          </span>
-          <Segmented<AiChoice["source"]>
-            className="ai-runs"
-            label={t("aiModels.where")}
-            value={draft.source}
-            options={info.sources.map((s) => ({
-              value: s,
-              label: t(`aiModels.source.${s}`),
-              hint: s === "local_server" || s === "online" ? t(`aiModels.sourceHint.${s}`) : undefined,
-            }))}
-            onChange={(s) => change(withSource(providers, feature, draft, s))}
-          />
-        </div>
+        {!hasNoChoice({ ...info, choice: draft }) && (
+          <div className="w-field">
+            <span className="w-label" aria-hidden="true">
+              {whereLabel}
+            </span>
+            <Segmented<AiChoice["source"]>
+              className="ai-runs"
+              label={whereLabel}
+              value={draft.source}
+              options={offeredSources(info).map((s) => ({
+                value: s,
+                // Live words only run here: the choice is whether there are any.
+                label: feature === "live_speech" && s === "builtin" ? t("aiModels.on") : t(`aiModels.source.${s}`),
+                hint: s === "local_server" || s === "online" ? t(`aiModels.sourceHint.${s}`) : undefined,
+              }))}
+              onChange={(s) => change(withSource(providers, feature, draft, s))}
+            />
+          </div>
+        )}
 
         {draft.source === "off" && <p className="w-hint">{t("aiModels.liveOff")}</p>}
 
@@ -345,7 +381,16 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
               dir="ltr"
               autoComplete="off"
               spellCheck={false}
-              placeholder={hasKey ? t("aiModels.keySaved") : undefined}
+              placeholder={hasKey && !keyRefused ? t("aiModels.keySaved") : undefined}
+              error={
+                keyRefused ? (
+                  <span role="alert">
+                    {/* The retype sentence is whole: the core's detail would say it twice. */}
+                    {retype ? t("aiModels.retypeKey") : `${t("aiModels.error.bad_key")} ${t("aiModels.checkKey")}`}
+                    {!retype && error?.detail && <span dir="auto"> {error.detail}</span>}
+                  </span>
+                ) : undefined
+              }
               hint={
                 info.key_from_env && !hasKey
                   ? t("aiModels.keyFromEnv")
@@ -358,7 +403,7 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
             <div className="ai-actions">
               {hasKey && (
                 <>
-                  <span className="ai-saved">{t("aiModels.keySaved")}</span>
+                  {!keyRefused && <span className="ai-saved">{t("aiModels.keySaved")}</span>}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -486,18 +531,22 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
             </p>
           )}
         </div>
-        {error && (
+        {error && (!atField || unchanged) && (
           <p className="w-field__error" role="alert">
-            {t(retype && error.code === "bad_key" ? "aiModels.retypeKey" : `aiModels.error.${error.code}`)}
-            {/* A refused key has its own whole sentence: the core's detail would say it twice. */}
-            {!(retype && error.code === "bad_key") && error.detail && <span dir="auto"> {error.detail}</span>}
+            {!atField && t(`aiModels.error.${error.code}`)}
+            {!atField && error.detail && <span dir="auto"> {error.detail}</span>}
+            {unchanged && <span className="block">{t("aiModels.nothingChanged")}</span>}
           </p>
         )}
 
         {asking ? (
           <div className="ai-consent" role="group" aria-label={t("aiModels.consentLabel")}>
             <p role="alert">
-              {t(`aiModels.sends.${feature}`, { name, host })}
+              {[feature, ...also.map((i) => i.feature)].map((f) => (
+                <span key={f} className="block">
+                  {t(`aiModels.sends.${f}`, { name, host })}
+                </span>
+              ))}
               {insecure && ` ${t("aiModels.unencrypted")}`}
             </p>
             <div className="ai-actions">
@@ -521,7 +570,7 @@ export function AiPanel({ info, providers, others, onClose, onSaved }: Props) {
             <Button variant="ghost" type="button" onClick={onClose}>
               {t("aiModels.cancel")}
             </Button>
-            <Button variant="primary" type="submit" disabled={busy || editing || Boolean(problem) || badPrice}>
+            <Button variant="primary" type="submit" disabled={busy || editing || Boolean(problem) || badPrice || (modelRequired && remote && !draft.model.trim())}>
               {t("aiModels.save")}
             </Button>
           </div>

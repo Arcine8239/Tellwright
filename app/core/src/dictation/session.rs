@@ -2226,6 +2226,12 @@ impl Session {
                 }
             }
             DraftEv::Done(Ok(text)) => {
+                match rewrite::take_turned_down() {
+                    0 => {}
+                    n => log::info!(
+                        "dictation: {n} light edit(s) retold the words; they stay as said"
+                    ),
+                }
                 // What gets inserted is the finished reply; the overlay shows it if it differs.
                 // Over an offer it always does, with the offer's guard anew.
                 let now = self.env.now();

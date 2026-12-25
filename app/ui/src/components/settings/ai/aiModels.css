@@ -67,6 +67,11 @@
 .ai-where--net::before {
   border-top-style: dotted;
 }
+/* Holds the button's column on a row with nothing to change; not seen, pressed or read. */
+.ai-row > .ai-nochange {
+  visibility: hidden;
+}
+
 @media (max-width: 960px) {
   .ai-row {
     grid-template-columns: minmax(0, 1fr) auto;

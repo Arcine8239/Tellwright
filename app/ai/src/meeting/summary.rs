@@ -1079,7 +1079,10 @@ pub fn finish_with(
             count("unsure:")
         );
     }
-    // Decision 134 (d): every task the code holds reaches the summary whole (`put_back_held`).
+    // Decision 134 (d): every task the code holds reaches the summary whole (`put_back_held`). The
+    // held ones get the same owner check first, so a task it moved isn't put back under its old owner
+    // (take-back run on 7b2dd679: the chair task listed for Farid and again for Tom).
+    let held = fix_owners(held.clone(), &held, named, &mut people);
     put_back_held(&mut kept, held);
     mark_unshown(&mut kept, named, &mut people);
     let all: Vec<String> = kept
@@ -2838,12 +2841,37 @@ fn has_fact(md: &str, fact: &str) -> bool {
         .into_iter()
         .filter(|w| !NOT_NAMES.contains(&w.as_str()))
         .collect();
+    // Two names or two figures could have changed places ("Sam pays Alex", "Alex pays Sam"): the
+    // line must then have them in the fact's order. One name and one figure have no one to change
+    // with.
+    let two = |of: &[String]| of.iter().any(|w| *w != of[0]);
+    let order: Vec<String> = if two(&named) || two(&figures) {
+        in_order(fact_body(fact))
+            .filter(|w| named.contains(w) || figures.contains(w))
+            .collect()
+    } else {
+        Vec::new()
+    };
     md.lines().filter(|l| !l.starts_with('#')).any(|l| {
         let have = numbers(l);
         let said = keywords(l);
+        let mut left = in_order(l);
         figures.iter().all(|n| have.contains(n))
             && named.iter().all(|w| said.contains(w))
             && share(&words, &said) >= FACT_WORDS
+            && order.iter().all(|w| left.any(|x| x == *w))
+    })
+}
+
+/// `text` word by word: a figure as `numbers` reads it, else the word as `keywords` does.
+fn in_order(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split_whitespace().flat_map(|w| {
+        let figures = numbers(w);
+        if figures.is_empty() {
+            keywords(w)
+        } else {
+            figures
+        }
     })
 }
 
@@ -8058,6 +8086,67 @@ mod mfsum_tests {
         ] {
             let gaps = task_gaps(md, &[], &speakers, &[line.to_string()]);
             assert!(gaps.is_empty(), "{line}: {gaps:?}");
+        }
+    }
+
+    /// No added fact is left out because another is worded like it. A rule
+    /// on the words alone can't tell these pairs apart, and a lost fact is worse than a repeat.
+    #[test]
+    fn mfsum_doubles_no_added_fact_is_left_out_for_another() {
+        for (a, b) in [
+            ("Sam pays Alex (Mei)", "Alex pays Sam (Mei)"),
+            (
+                "The order is 3 chairs and 5 tables (Sam)",
+                "The order is 5 chairs and 3 tables (Sam)",
+            ),
+            (
+                "The team approved the budget (Sam)",
+                "The team approved cutting the budget (Sam)",
+            ),
+            (
+                "The team approved the budget (Sam)",
+                "The team approved the budget cut (Sam)",
+            ),
+        ] {
+            let facts = vec![a.to_string(), b.to_string()];
+            let (out, added) = add_missing_facts("## Overview\n- The fete.", &facts);
+            assert_eq!(added, 2, "{a} / {b}: {out}");
+        }
+    }
+
+    /// Names or figures that have changed places say another thing, so the fact is not in the
+    /// summary by that line.
+    #[test]
+    fn mfsum_order_swapped_roles_are_not_already_there() {
+        for (line, fact) in [
+            ("Alex pays Sam.", "Sam pays Alex (Mei)"),
+            (
+                "Priya has 60 and Jordan has 40.",
+                "Priya has 40 and Jordan has 60 (Mei)",
+            ),
+            (
+                "The order is 5 chairs and 3 tables.",
+                "The order is 3 chairs and 5 tables (Sam)",
+            ),
+        ] {
+            let md = format!("## Other points\n- {line}");
+            assert!(!has_fact(&md, fact), "{fact} / {line}");
+        }
+        for (line, fact) in [
+            ("Sam pays Alex on Friday (Mei)", "Sam pays Alex (Mei)"),
+            (
+                "Mei said that Priya has 40 and Jordan has 60.",
+                "Priya has 40 and Jordan has 60 (Mei)",
+            ),
+            (
+                "Alex pays Sam back after Sam pays Alex.",
+                "Sam pays Alex (Mei)",
+            ),
+            // One name and one figure have no one to change places with.
+            ("40 chairs: Priya has them.", "Priya has 40 chairs (Mei)"),
+        ] {
+            let md = format!("## Other points\n- {line}");
+            assert!(has_fact(&md, fact), "{fact} / {line}");
         }
     }
 

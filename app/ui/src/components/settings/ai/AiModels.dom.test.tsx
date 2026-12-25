@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   calls: [] as unknown[][],
   testError: null as unknown,
   keyError: null as unknown,
+  saveError: null as unknown,
   config: null as unknown,
 }));
 
@@ -30,6 +31,10 @@ vi.mock("./api", async (actual) => {
     aiApi: {
       getConfig: async () => h.config,
       setFeature: note("setFeature", () => null),
+      setWriting: note("setWriting", () => {
+        if (h.saveError) throw h.saveError;
+        return h.config;
+      }),
       setKey: note("setKey", () => {
         if (h.keyError) throw h.keyError;
         return null;
@@ -92,6 +97,7 @@ beforeEach(async () => {
   h.calls = [];
   h.testError = null;
   h.keyError = null;
+  h.saveError = null;
   h.config = CONFIG;
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -313,5 +319,48 @@ describe("AI models page", () => {
     await click(A.test);
     expect(document.body.textContent).toContain(A.error.bad_reply);
     expect(document.body.innerHTML).not.toContain(KEY);
+  });
+});
+
+describe("Speech on the AI models page", () => {
+  it("runs on this PC only: no server or online choice, whatever the core offers", async () => {
+    h.config = { ...CONFIG, features: [info("final_speech"), info("meeting_speech"), info("live_speech", builtin, { sources: ["builtin", "off"] })] };
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<AiModelsSettings />));
+    for (const f of ["final_speech", "meeting_speech"] as const) {
+      expect(document.querySelector(`[aria-label="${A.changeNamed.replace("{{feature}}", A.feature[f].name)}"]`), f).toBeNull();
+    }
+    await click(A.changeNamed.replace("{{feature}}", A.feature.live_speech.name));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect([...dialog.querySelectorAll(".w-segmented__item")].map((b) => b.textContent)).toEqual([A.on, A.source.off]);
+  });
+});
+
+// Writing's choice for the other two writing features: all three or none, so it can't stop halfway.
+describe("Use for all", () => {
+  const online: AiChoice = { ...builtin, source: "online", provider: "openai", model: "some-model" };
+  beforeEach(async () => {
+    const away = info("writing", online, { has_key: true, runs_on: { local: false, name: "OpenAI" } });
+    h.config = { ...CONFIG, features: [away, info("rulesheet"), info("meeting_summary")] };
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<AiModelsSettings />));
+    await click(A.useForAll);
+  });
+
+  it("saves them with one call, carrying the yes the dialog asked for", async () => {
+    await click(A.useForAllYes);
+    expect(h.calls).toEqual([["setWriting", online, true]]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("a save that fails says nothing was changed, and can be tried again", async () => {
+    h.saveError = { code: "key_store", detail: null };
+    await click(A.useForAllYes);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(A.nothingChanged);
+    h.saveError = null;
+    await click(A.useForAllYes);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

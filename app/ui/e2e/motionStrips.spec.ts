@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openMeetings, mockIpc } from "./support/meetingsMock";
-import { openMenu } from "./support/menu";
+import { menuPill } from "./support/menu";
 import { richMeetings } from "./support/richMeetings";
 import { mockTauri } from "./support/tauri";
 
@@ -111,7 +111,8 @@ for (const scheme of ["light", "dark"] as const) {
     await mockTauri(page, { work_mode_get: true });
     await page.goto("/");
     await page.waitForTimeout(700);
-    await strip(page, `menu-open-${scheme}`, 550, () => openMenu(page));
+    // The pill itself: openMenu waits for the box to finish growing, and this films the growing.
+    await strip(page, `menu-open-${scheme}`, 550, () => menuPill(page).click());
     await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
   });
 

@@ -44,18 +44,47 @@ pub async fn set_ai_feature(
             Some(db) => db.set_setting(key, list),
             None => anyhow::bail!("whisper.db isn't open"),
         };
-        let save = |ai| -> Result<(), String> {
-            let all = settings::read_settings(&app);
-            let mut all = all.ok_or_else(|| "the settings file couldn't be read".to_string())?;
-            all.ai = ai;
-            settings::write_settings_and_wait(&app, all, SAVE_WAIT)
-        };
-        ai().choose(feature, &choice, confirmed, keep_yes, save)?;
+        ai().choose(feature, &choice, confirmed, keep_yes, |ai| {
+            save_ai(&app, ai)
+        })?;
         log::info!("ai: {} now runs as {:?}", feature.id(), choice.source);
         ai_config::changed(&app);
         Ok(ai_config::info(feature))
     })
     .await
+}
+
+/// First run's save: Writing, the rulesheet and meeting summaries together, with one yes.
+/// `key_from` is a feature whose saved key for the address all three are to use.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_ai_writing(
+    app: AppHandle,
+    choice: AiChoice,
+    confirmed: bool,
+    key_from: Option<AiFeature>,
+) -> Result<AiConfig, AiError> {
+    off_main(move || {
+        let store = app.state::<StoreState>();
+        let keep_yes = |key: &str, list: &str| match store.0.get() {
+            Some(db) => db.set_setting(key, list),
+            None => anyhow::bail!("whisper.db isn't open"),
+        };
+        ai().choose_writing(&choice, confirmed, key_from, keep_yes, |ai| {
+            save_ai(&app, ai)
+        })?;
+        log::info!("ai: writing now runs as {:?}", choice.source);
+        ai_config::changed(&app);
+        Ok(ai_config::config())
+    })
+    .await
+}
+
+fn save_ai(app: &AppHandle, ai: ai_config::AiSettings) -> Result<(), String> {
+    let all = settings::read_settings(app);
+    let mut all = all.ok_or_else(|| "the settings file couldn't be read".to_string())?;
+    all.ai = ai;
+    settings::write_settings_and_wait(app, all, SAVE_WAIT)
 }
 
 #[tauri::command]

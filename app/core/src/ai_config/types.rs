@@ -205,7 +205,9 @@ impl AiFeature {
 
     pub fn sources(self) -> Vec<AiSource> {
         match self {
+            // Speech runs on this PC only: audio is never sent anywhere.
             AiFeature::LiveSpeech => vec![AiSource::Builtin, AiSource::Off],
+            AiFeature::FinalSpeech | AiFeature::MeetingSpeech => vec![AiSource::Builtin],
             AiFeature::Agent => vec![AiSource::LocalServer, AiSource::Online],
             _ => vec![AiSource::Builtin, AiSource::LocalServer, AiSource::Online],
         }
@@ -437,6 +439,17 @@ impl<'de> Deserialize<'de> for AiSettings {
             }
         }))
     }
+}
+
+/// Whether `stored`, a settings file's `ai` block, has a speech feature at an address.
+pub fn speech_was_elsewhere(stored: &serde_json::Value) -> bool {
+    AiFeature::ALL.iter().filter(|f| f.is_speech()).any(|f| {
+        let source = stored.get(f.id()).and_then(|block| block.get("source"));
+        matches!(
+            source.and_then(|s| s.as_str()),
+            Some("local_server" | "online")
+        )
+    })
 }
 
 /// The services Whisper knows. The page shows these and holds no address of its own.

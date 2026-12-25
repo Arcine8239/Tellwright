@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Whisper",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "identifier": "local.whisper.app",
   "build": {
     "beforeDevCommand": "npm --prefix ui run dev",
@@ -22,7 +22,7 @@
       },
       {
         "label": "overlay",
-        "title": "Whisper overlay",
+        "title": "Tellwright overlay",
         "url": "overlay.html",
         "width": 520,
         "height": 200,
@@ -52,7 +52,7 @@
       },
       {
         "label": "hud",
-        "title": "Whisper HUD",
+        "title": "Tellwright HUD",
         "url": "index.html",
         "width": 320,
         "height": 480,
@@ -68,7 +68,7 @@
       },
       {
         "label": "agent-icon",
-        "title": "Whisper agent",
+        "title": "Tellwright agent",
         "url": "agent-icon.html",
         "width": 420,
         "height": 600,

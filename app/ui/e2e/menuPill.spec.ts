@@ -51,3 +51,16 @@ test("the list stays where it is while the menu opens", async ({ page }) => {
   expect(most).toEqual({ menu: 0, list: 0 });
   await expect((await openMenu(page)).getByRole("button", { name: /^Settings/ })).toBeFocused();
 });
+
+// A pick made while the box is still growing is lost: the test tool scrolls the short box's list to
+// reach a lower row, and the box grows between its press and release.
+test("openMenu gives the list once every row is inside the box", async ({ page }) => {
+  await mockTauri(page, { get_app_settings: { onboarding_completed: true, selected_model: "", bindings: {} } });
+  await page.goto("/");
+  const nav = await openMenu(page);
+  const outside = await nav.evaluate((el) => {
+    const bottom = el.closest(".shell-menu")!.getBoundingClientRect().bottom;
+    return [...el.querySelectorAll(".sidebar-item")].filter((row) => row.getBoundingClientRect().bottom > bottom).length;
+  });
+  expect(outside).toBe(0);
+});

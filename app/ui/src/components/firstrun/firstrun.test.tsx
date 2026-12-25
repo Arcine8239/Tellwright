@@ -24,6 +24,11 @@ const core = vi.hoisted(() => ({
   finalPass: "unknown" as string,
   meetingSpeech: "unknown" as string,
 }));
+// A static render runs no effects: the AI choices are read as "can't say".
+vi.mock("@/components/settings/ai/place", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/settings/ai/place")>()),
+  useAiConfig: () => [null, async () => {}],
+}));
 vi.mock("./useFirstRunBackend", async (importOriginal) => {
   const real = await importOriginal<typeof import("./useFirstRunBackend")>();
   return {
@@ -177,7 +182,7 @@ describe("FirstRun", () => {
   it("models without a check say so, and never claim to be on this PC", () => {
     useFirstRun.getState().go("models");
     const out = render();
-    expect(out).toContain("Gemma 4 E4B");
+    expect(out).toContain("Writing model: Gemma 4 E2B");
     expect(out).toContain("Not checked yet");
     // A check that couldn't run can be tried again from here.
     expect(out).toContain("Check again");
@@ -192,8 +197,9 @@ describe("FirstRun", () => {
     expect(render()).toContain("Your models are already on this PC");
     Object.assign(core, { writer: "missing" });
     const out = render();
-    expect(out).toContain("A model is missing");
-    expect(out).toContain("Not found in the Whisper-models folder");
+    expect(out).toContain("Choose where writing runs");
+    expect(out).toContain("Not on this PC yet. Until a writing model is set up, drafts go in exactly as you said them.");
+    expect(out).toContain("Whisper-models in your user folder, or the folder the WHISPER_MODELS variable names.");
     expect(out).toContain("Check again");
   });
 

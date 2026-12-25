@@ -1,4 +1,5 @@
 import { useElsewhere } from "./elsewhere";
+import { notHere, useAiConfig, type NotHere } from "@/components/settings/ai/place";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
@@ -19,7 +20,8 @@ type IdleChoice = "15" | "30" | "60" | "never";
 interface ModelsInfo {
   /** False when the model's files aren't in the models folder. */
   speech_present: boolean;
-  writer_present: boolean;
+  /** Null: Writing runs elsewhere, so no writing model is needed here. */
+  writer_present: boolean | null;
   speech_loaded: boolean;
   writer_loaded: boolean;
   /** From recorded.toml: the text model's context window, in tokens (null: not recorded yet). */
@@ -49,8 +51,8 @@ type TextModelState =
 interface TextModelInfo {
   /** The file recorded.toml names for the role. */
   model: string;
-  /** The file is in the models folder. */
-  present: boolean;
+  /** The file is in the models folder; null: its work runs elsewhere. */
+  present: boolean | null;
   ctx_size: number;
   need_bytes: number;
   /** Both roles name the same file, so one server serves both. */
@@ -107,6 +109,9 @@ const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 export function Models() {
   const { t } = useTranslation();
   const away = useElsewhere();
+  const [config] = useAiConfig();
+  // No model is called missing until it is known what runs here.
+  const settled = config !== undefined;
   // vc-hunt-M10: work-mode events are counted; a work_mode_get answer applies only if no event came
   // after it was asked, else the event's state stands (the answer is older than the event).
   const workEvents = useRef(0);
@@ -370,8 +375,9 @@ export function Models() {
           about={t("dictationSettings.models.speechAbout")}
           // "Never uploads" is only true while the final text is made here.
           meta={away.some((f) => f.feature === "final_speech") ? "" : t("dictationSettings.models.speechLocal")}
-          loading={info.load.state === "loading"}
-          present={m?.speech_present}
+          loading={info.load.state === "loading" || !settled}
+          present={settled ? m?.speech_present : undefined}
+          away={notHere(config, "live_speech")}
           loaded={m?.speech_loaded}
           dir={m?.models_dir}
         />
@@ -385,7 +391,7 @@ export function Models() {
           />
         )}
         {/* t6-vf-200: no text model card until the read is in; a failed read shows its error above. */}
-        {info.load.state !== "ready" ? null : byRole ? (
+        {info.load.state !== "ready" || !settled ? null : byRole ? (
           <>
             <RoleCard
               id="ds-m-dictation"
@@ -396,6 +402,7 @@ export function Models() {
                 workOn === true ? t("dictationSettings.models.notLoaded") : t("dictationSettings.models.inWorkMode")
               }
               info={m.dictation_model ?? null}
+              away={notHere(config, "writing")}
               dir={m.models_dir}
             />
             <RoleCard
@@ -404,6 +411,7 @@ export function Models() {
               about={t("dictationSettings.models.meetingAbout")}
               unloaded={t("dictationSettings.models.meetingUnloaded")}
               info={m.meeting_model ?? null}
+              away={notHere(config, "meeting_summary", "rulesheet")}
               dir={m.models_dir}
               showShared
             />
@@ -419,7 +427,9 @@ export function Models() {
                 : t("dictationSettings.models.writerChosen")
             }
             loading={false}
-            present={m?.writer_present}
+            present={m?.writer_present ?? undefined}
+            away={notHere(config, "writing", "rulesheet", "meeting_summary")}
+            elsewhere
             loaded={m?.writer_loaded}
             dir={m?.models_dir}
           />
@@ -499,11 +509,13 @@ function RoleCard(props: {
   unloaded: string;
   info: TextModelInfo | null;
   dir?: string | null;
+  away?: NotHere | null;
   /** Say when one copy serves both roles (once, on the notes row). */
   showShared?: boolean;
 }) {
   const { t } = useTranslation();
-  const { id, title, about, unloaded, info, dir, showShared } = props;
+  const { id, title, about, unloaded, info, dir, showShared, away } = props;
+  if (away) return <ModelCard id={id} title={title} about={about} meta="" loading={false} away={away} />;
   if (!info)
     return (
       <ModelCard
@@ -544,8 +556,9 @@ function RoleCard(props: {
       about={about}
       meta={showShared && info.shared ? `${needs} ${t("dictationSettings.models.shared")}` : needs}
       loading={false}
-      present={info.present}
+      present={info.present ?? undefined}
       dir={dir}
+      elsewhere
       status={status}
       said={said}
       problem={
@@ -612,16 +625,27 @@ function ModelCard(props: {
   said?: string;
   /** The card's error, under its meta. */
   problem?: string;
+  /** Writing done elsewhere, or live words off: there is no model to look for. */
+  away?: NotHere | null;
+  /** A writing model: when missing, writing can run elsewhere instead. */
+  elsewhere?: boolean;
 }) {
   const { t } = useTranslation();
-  const { id, title, about, meta, loading, present, loaded, dir, problem } = props;
+  const { id, title, about, loading, loaded, dir, problem, away, elsewhere } = props;
+  const present = away ? undefined : props.present;
+  const meta = !away
+    ? props.meta
+    : away.off
+      ? t("dictationSettings.models.liveOff")
+      : `${t("dictationSettings.models.runsAt", { name: away.names })}. ${t("dictationSettings.models.nothingToDownload")}`;
   let status: ReactNode;
   let said = "";
   const dot = (text: string, hue?: "coral" | "foam") => {
     said = text;
     return <StatusDot hue={hue}>{text}</StatusDot>;
   };
-  if (props.status !== undefined) {
+  if (away) status = null;
+  else if (props.status !== undefined) {
     status = props.status;
     said = props.said ?? "";
   } else if (loading) status = <Spinner label={t("dictationSettings.loading")} />;
@@ -650,6 +674,7 @@ function ModelCard(props: {
       {present === false ? (
         <p className="ds-error">
           {dir ? t("dictationSettings.models.missingFixAt", { dir }) : t("dictationSettings.models.missingFix")}
+          {elsewhere && ` ${t("dictationSettings.models.missingElsewhere")}`}
         </p>
       ) : (
         <p className="ds-meta">{meta}</p>

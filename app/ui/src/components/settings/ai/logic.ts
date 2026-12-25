@@ -28,6 +28,16 @@ export const OTHER_TEXT_FEATURES: readonly AiFeature[] = ["rulesheet", "meeting_
 
 export const isRemote = (source: AiSource) => source === "online" || source === "local_server";
 
+/** Where the page offers to run a feature. Speech always runs on this PC, whatever the core lists. */
+export const offeredSources = (info: { feature: AiFeature; sources: AiSource[] }) =>
+  info.sources.filter((s) => RULES[info.feature].kind !== "speech" || !isRemote(s));
+
+/** Nothing to choose: one place, and the feature is already there. */
+export const hasNoChoice = (info: { feature: AiFeature; sources: AiSource[]; choice: AiChoice }) => {
+  const offered = offeredSources(info);
+  return offered.length < 2 && offered.includes(info.choice.source);
+};
+
 export function providersFor(all: AiProvider[], feature: AiFeature, source: AiSource): AiProvider[] {
   const speech = RULES[feature].kind === "speech";
   return all.filter(

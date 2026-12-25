@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft } from "lucide-react";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { RequestRow } from "@/bindings";
 import { Button, Toast } from "../../design/primitives";
 import { MAX_JOB_CHARS } from "../jobLimit";
@@ -299,6 +300,11 @@ export function ChatPage({ requests, renderAsk, stepTick, blocked, onOpenSetting
     else focusSave.current = r.data?.request ?? null;
   };
 
+  // The folder of the file core wrote, on that file; it may have been moved since. CSV only: a note
+  // card's path is the note's name, not a file.
+  const showSaved = (path: string) =>
+    revealItemInDir(path).catch(() => setNotice(t("agent.chat.page.revealFailed")));
+
   const put = (ask: RequestRow, phase: Saving["phase"], error?: string) => setSaves((all) => ({ ...all, [ask.id]: { ask, phase, error } }));
   const allowSave = async (ask: RequestRow) => {
     put(ask, "saving");
@@ -331,6 +337,7 @@ export function ChatPage({ requests, renderAsk, stepTick, blocked, onOpenSetting
           error={s?.error}
           onAllow={() => void allowSave(ask)}
           onCancel={() => void cancelSave(ask)}
+          onShow={info.kind === "csv" ? () => void showSaved(info.path) : undefined}
           onDone={() => put(ask, "gone")}
         />
       </li>

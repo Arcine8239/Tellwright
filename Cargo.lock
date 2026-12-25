@@ -7609,7 +7609,7 @@ dependencies = [
 
 [[package]]
 name = "whisper-core"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

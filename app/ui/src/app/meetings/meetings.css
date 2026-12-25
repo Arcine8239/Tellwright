@@ -20,6 +20,16 @@
 .meeting-summary > * + * {
   margin-top: var(--w-space-3);
 }
+/* The topics and other points, folded until asked for. */
+.meeting-details > summary {
+  cursor: pointer;
+  font-family: var(--w-font-display);
+  font-size: var(--w-text-title-s);
+  color: var(--w-ink);
+}
+.meeting-details > .meeting-summary {
+  margin-top: var(--w-space-4);
+}
 .meeting-summary h1,
 .meeting-summary h2,
 .meeting-summary h3 {

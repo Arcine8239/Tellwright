@@ -28,6 +28,13 @@ impl KeyStore for Memory {
         keys.insert((feature, origin.to_string()), key.clone());
         Ok(())
     }
+    fn remove(&self, feature: AiFeature, origin: &str) -> Result<(), StoreFailed> {
+        self.0
+            .lock()
+            .unwrap()
+            .remove(&(feature, origin.to_string()));
+        Ok(())
+    }
     fn clear(&self, feature: AiFeature) -> Result<(), StoreFailed> {
         self.0.lock().unwrap().retain(|(f, _), _| *f != feature);
         Ok(())
@@ -128,10 +135,9 @@ fn ai() -> Ai {
     ai
 }
 
-const ASKS: [(AiFeature, AiApi); 5] = [
+const ASKS: [(AiFeature, AiApi); 4] = [
     (AiFeature::Writing, AiApi::Openai),
     (AiFeature::MeetingSummary, AiApi::Anthropic),
-    (AiFeature::FinalSpeech, AiApi::Openai),
     (AiFeature::Agent, AiApi::Openai),
     (AiFeature::Agent, AiApi::Anthropic),
 ];

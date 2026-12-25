@@ -8615,3 +8615,44 @@ fn d243_a_can_we_ask_to_a_silent_name_leaves_the_asker_unsure() {
         );
     }
 }
+
+/// Real-model take-back run on 7b2dd679: the notes gave one task to two people, the list's check moved
+/// the wrong copy to the one who said it, and the put-back guard then added the old copy again.
+#[test]
+fn d230_a_moved_task_is_not_put_back_under_its_old_owner() {
+    let s = people_case(
+        &[
+            ("Farid", "I'll order 40 folding chairs by Friday."),
+            ("Tom", "I'll book the hall on Monday."),
+        ],
+        &[
+            "Farid | order 40 folding chairs | Friday",
+            "Tom | order 40 folding chairs | Friday",
+            "Tom | book the hall | Monday",
+        ],
+        "## Overview\n- The fete needs chairs and a hall.\n## Tasks\n\
+         - Farid: order 40 folding chairs (Friday)\n- Tom: book the hall (Monday)",
+    );
+    assert!(
+        !s.tasks
+            .iter()
+            .any(|t| t.starts_with("Tom") && t.contains("chairs")),
+        "{:?} {:?}",
+        s.tasks,
+        s.people
+    );
+    // The one who said it keeps it, and the old owner's own task is still there.
+    assert!(
+        s.tasks
+            .iter()
+            .any(|t| t.starts_with("Farid: order 40 folding chairs")),
+        "{:?}",
+        s.tasks
+    );
+    assert!(
+        s.tasks.iter().any(|t| t.starts_with("Tom: book the hall")),
+        "{:?}",
+        s.tasks
+    );
+    assert_eq!(s.tasks.len(), 2, "{:?} {:?}", s.tasks, s.people);
+}

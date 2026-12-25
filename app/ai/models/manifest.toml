@@ -7,6 +7,8 @@
 #
 # group = "chosen"   downloaded by fetch-models.ps1 with no -Only (the user's "Yes, for building").
 # group = "fallback" only after the user's D1 choice, fetched only when named with -Only.
+# set = "speech"     in both download choices (fetch-models.ps1 -Set): every install needs it, and so does the
+#                    build. A chosen entry without it is in Full only.
 # A model with [[model.part]] tables is pinned file by file: url is the repo at its revision, file is
 # the folder the files go in, under <name>/, and each part has its own size and sha256.
 # sha256 = "pin-after-first-download" means the host gives no hash: fetch records it on the
@@ -43,6 +45,7 @@ source_page = "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF/blob/7
 [[model]]
 name = "nemotron-speech-streaming-en-560ms-int8"
 group = "chosen"
+set = "speech"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25.tar.bz2"
 file = "sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25.tar.bz2"
 bytes = 463945051
@@ -56,6 +59,7 @@ source_page = "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b"
 [[model]]
 name = "parakeet-tdt-0.6b-v3-int8"
 group = "chosen"
+set = "speech"
 url = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8"
 file = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 licence = "CC-BY-4.0"
@@ -86,6 +90,7 @@ sha256 = "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
 [[model]]
 name = "parakeet-tdt-0.6b-v2-int8"
 group = "chosen"
+set = "speech"
 url = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114"
 file = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 licence = "CC-BY-4.0"
@@ -114,6 +119,7 @@ sha256 = "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
 [[model]]
 name = "silero-vad"
 group = "chosen"
+set = "speech"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
 file = "silero_vad.onnx"
 bytes = 643854
@@ -126,6 +132,7 @@ source_page = "https://github.com/snakers4/silero-vad"
 [[model]]
 name = "pyannote-segmentation-3-0"
 group = "chosen"
+set = "speech"
 url = "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx"
 file = "pyannote-segmentation-3-0.onnx"
 bytes = 5992913
@@ -139,6 +146,7 @@ source_page = "https://huggingface.co/pyannote/segmentation-3.0"
 [[model]]
 name = "speaker-embedding-campplus-en"
 group = "chosen"
+set = "speech"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 file = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 bytes = 29596979
@@ -162,6 +170,7 @@ source_page = "https://github.com/ggml-org/llama.cpp/releases/tag/b12774"
 [[model]]
 name = "sherpa-onnx-lib-v2.0.3"
 group = "chosen"
+set = "speech"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib.tar.bz2"
 file = "sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib.tar.bz2"
 bytes = 8551938

@@ -166,10 +166,10 @@ fn starts_with_no_visible_window() {
     for title in [
         "Tellwright",
         "Recording",
-        "Whisper overlay",
+        "Tellwright overlay",
         "Tellwright notepad",
-        "Whisper HUD",
-        "Whisper agent",
+        "Tellwright HUD",
+        "Tellwright agent",
     ] {
         assert!(
             !search.titles.iter().any(|t| t == title),

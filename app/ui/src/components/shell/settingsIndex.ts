@@ -45,8 +45,6 @@ export const SETTING_NAMES: Record<SettingsPage, readonly string[]> = {
     "settings.about.whatsNewUpdates.label",
     "settings.about.appDataDirectory.title",
     "settings.debug.logDirectory.title",
-    "settings.about.sourceCode.title",
-    "settings.about.supportDevelopment.title",
     "settings.about.licences.title",
   ],
 };

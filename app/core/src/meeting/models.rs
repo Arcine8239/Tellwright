@@ -739,7 +739,7 @@ pub fn text_models_info(
         // `recorded.toml` names the model; manifest.toml gives its file (VC W-M2).
         let file = whisper_ai::llm::Recorded::file(&r.model).ok();
         TextModelInfo {
-            present: text_model_present(r, models_dir),
+            present: Some(text_model_present(r, models_dir)),
             model: file.unwrap_or_else(|| r.model.clone()),
             ctx_size: r.ctx_size,
             need_bytes: r.need_bytes,
@@ -1280,11 +1280,15 @@ mod tests {
         for role in [Role::Dictation, Role::Meeting] {
             let dir = tempfile::TempDir::new().unwrap();
             assert!(
-                !row(&roles, role, dir.path()).present,
+                row(&roles, role, dir.path()).present == Some(false),
                 "{role:?}: an empty folder"
             );
             put(&role_files(&roles, role, dir.path()));
-            assert!(row(&roles, role, dir.path()).present, "{role:?}");
+            assert_eq!(
+                row(&roles, role, dir.path()).present,
+                Some(true),
+                "{role:?}"
+            );
         }
     }
 
@@ -1300,12 +1304,12 @@ mod tests {
                 std::fs::remove_file(&files[gone]).unwrap();
                 let shown = files[gone].display();
                 assert!(
-                    !row(&roles, role, dir.path()).present,
+                    row(&roles, role, dir.path()).present == Some(false),
                     "{role:?} without {shown}"
                 );
                 std::fs::create_dir(&files[gone]).unwrap();
                 assert!(
-                    !row(&roles, role, dir.path()).present,
+                    row(&roles, role, dir.path()).present == Some(false),
                     "{role:?}: a folder at {shown}"
                 );
             }
@@ -1402,20 +1406,24 @@ mod tests {
         };
         let (d, m) = text_models_info(Some(&roles), dir.path(), state);
         let (d, m) = (d.unwrap(), m.unwrap());
-        assert!(!d.present && !m.present, "an empty folder has neither");
+        assert_eq!(
+            (d.present, m.present),
+            (Some(false), Some(false)),
+            "an empty folder"
+        );
         let file = whisper_ai::llm::Recorded::file(&roles.meeting.model).unwrap();
         assert_eq!(m.model, file);
         assert!(file.ends_with(".gguf"), "{file}");
         put(&role_files(&roles, Role::Meeting, dir.path()));
         let (d, m) = text_models_info(Some(&roles), dir.path(), state);
         let (d, m) = (d.unwrap(), m.unwrap());
-        assert!(m.present);
+        assert_eq!(m.present, Some(true));
         assert_eq!(
             (d.status, m.status),
             (TextModelState::Ready, TextModelState::Unloaded)
         );
         assert_eq!(d.shared, roles.dictation.model == roles.meeting.model);
-        assert_eq!(d.present, d.model == m.model);
+        assert_eq!(d.present, Some(d.model == m.model));
         assert_eq!(
             text_models_info(None, dir.path(), |_| TextModelState::Unloaded),
             (None, None)

@@ -17,7 +17,7 @@ mod commands;
 
 #[cfg(windows)]
 fn main() -> windows::core::Result<()> {
-    use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicU64, Ordering};
     use windows::core::w;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -26,6 +26,9 @@ fn main() -> windows::core::Result<()> {
 
     /// The blank strip above the text box, in pixels: no control is in it.
     const STRIP: i32 = 48;
+
+    /// F24 releases the window has received (the `f24` command).
+    static F24_SEEN: AtomicU32 = AtomicU32::new(0);
 
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         match msg {
@@ -225,6 +228,9 @@ fn main() -> windows::core::Result<()> {
             send_key(windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE);
             Ok(())
         }
+        fn f24_seen(&self) -> u32 {
+            F24_SEEN.load(Ordering::Acquire)
+        }
     }
 
     let with_edit = !std::env::args().any(|a| a == "--no-edit");
@@ -313,6 +319,13 @@ fn main() -> windows::core::Result<()> {
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            // Counted here: the keystroke is addressed to whichever control has the focus.
+            if msg.message == WM_KEYUP
+                && msg.wParam.0
+                    == usize::from(windows::Win32::UI::Input::KeyboardAndMouse::VK_F24.0)
+            {
+                F24_SEEN.fetch_add(1, Ordering::AcqRel);
+            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

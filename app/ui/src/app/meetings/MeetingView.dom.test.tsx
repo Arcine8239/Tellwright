@@ -1065,3 +1065,30 @@ describe("the timeline reads the transcript from where it is asked (One line)", 
     expect(document.activeElement?.textContent).toContain("second line");
   });
 });
+
+describe("MeetingView summary order", () => {
+  it("shows the decisions, the tasks and the moments, and keeps the rest closed under All details", async () => {
+    h.summary = [
+      "## Overview",
+      "The launch moves.",
+      "## Payments",
+      "- The retry fires twice.",
+      "## Important moments",
+      "- [04:10] The freeze was announced.",
+      "## Decisions",
+      "- Launch on March 3rd",
+      "## Tasks",
+      "- Mei: fix the retry (Thursday)",
+    ].join("\n");
+    await open();
+    const shown = host.querySelector(".meeting-art")!.textContent!;
+    const at = ["The launch moves.", "Launch on March 3rd", "fix the retry", "The freeze was announced.", "The retry fires twice."].map((s) => shown.indexOf(s));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const details = host.querySelector<HTMLDetailsElement>("details.meeting-details")!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary")!.textContent).toBe("All details");
+    expect(details.textContent).toContain("The retry fires twice.");
+    expect(details.textContent).not.toContain("Launch on March 3rd");
+  });
+});

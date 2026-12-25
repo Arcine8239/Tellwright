@@ -193,7 +193,11 @@ fn list_ai_models_sends_no_key_over_home_http_without_a_yes() {
 fn test_ai_feature_sends_no_key_over_home_http_without_a_yes() {
     let (ai, _) = new();
     let home = remote(AiSource::LocalServer, "custom", HOME);
-    for f in [AiFeature::Writing, AiFeature::FinalSpeech, AiFeature::Agent] {
+    for f in [
+        AiFeature::Writing,
+        AiFeature::MeetingSummary,
+        AiFeature::Agent,
+    ] {
         set_key(&ai, f, &home, "sk-home").unwrap();
         assert_eq!(code(ai.test(f, &home, None)), AiErrorCode::NotConfirmed);
         save(&ai, f, &home, true).unwrap();
@@ -452,7 +456,7 @@ fn before_the_saved_choices_are_loaded_only_built_in_models_answer() {
     // The yeses come first, and a key is there for the asking.
     ai.load_consents(|_| Ok(Some(r#"["https://api.openai.com:443"]"#.into())));
     for f in AiFeature::ALL {
-        if f != AiFeature::LiveSpeech {
+        if !f.is_speech() {
             set_key(&ai, f, &openai(), "sk-saved").unwrap();
             assert_eq!(code(ai.models(f, &openai())), AiErrorCode::NotReady);
             assert_eq!(code(ai.test(f, &openai(), None)), AiErrorCode::NotReady);
@@ -563,8 +567,32 @@ impl KeyStore for Broken {
     fn set(&self, _: AiFeature, _: &str, _: &ApiKey) -> Result<(), StoreFailed> {
         Err(StoreFailed)
     }
+    fn remove(&self, _: AiFeature, _: &str) -> Result<(), StoreFailed> {
+        Err(StoreFailed)
+    }
     fn clear(&self, _: AiFeature) -> Result<(), StoreFailed> {
         Err(StoreFailed)
+    }
+}
+
+/// Memory keys that refuse to write `sk-writing` for one feature.
+struct Refuses(Arc<MemoryKeys>, Option<AiFeature>);
+
+impl KeyStore for Refuses {
+    fn get(&self, f: AiFeature, origin: &str) -> Result<Option<ApiKey>, StoreFailed> {
+        self.0.get(f, origin)
+    }
+    fn set(&self, f: AiFeature, origin: &str, key: &ApiKey) -> Result<(), StoreFailed> {
+        if self.1 == Some(f) && key.expose() == "sk-writing" {
+            return Err(StoreFailed);
+        }
+        self.0.set(f, origin, key)
+    }
+    fn remove(&self, f: AiFeature, origin: &str) -> Result<(), StoreFailed> {
+        self.0.remove(f, origin)
+    }
+    fn clear(&self, f: AiFeature) -> Result<(), StoreFailed> {
+        self.0.clear(f)
     }
 }
 
@@ -684,4 +712,185 @@ fn a_model_file_on_the_network_is_refused() {
 fn the_test_sound_is_whispers_own_and_long_enough() {
     let seconds = test_sound().len() as f32 / 16_000.0;
     assert!((1.0..10.0).contains(&seconds), "{seconds}");
+}
+
+/// Speech runs on this PC only: no source but the built-in model (live words may be off), and a
+/// saved address is dropped at load, so no audio is sent anywhere.
+#[test]
+fn speech_never_leaves_this_pc() {
+    use AiSource::{Builtin, Off};
+    assert_eq!(AiFeature::LiveSpeech.sources(), vec![Builtin, Off]);
+    assert_eq!(AiFeature::FinalSpeech.sources(), vec![Builtin]);
+    assert_eq!(AiFeature::MeetingSpeech.sources(), vec![Builtin]);
+    let own = remote(AiSource::LocalServer, "custom", "http://localhost:9000/v1");
+    let speech = [
+        AiFeature::LiveSpeech,
+        AiFeature::FinalSpeech,
+        AiFeature::MeetingSpeech,
+    ];
+    let (ai, _) = new();
+    for f in speech {
+        for c in [openai(), own.clone()] {
+            let no = AiErrorCode::Unsupported;
+            assert_eq!(code(save(&ai, f, &c, true)), no, "{f:?}");
+            assert_eq!(code(set_key(&ai, f, &c, "sk-x")), no, "{f:?}");
+            assert_eq!(code(ai.models(f, &c)), no, "{f:?}");
+            assert_eq!(code(ai.test(f, &c, None)), no, "{f:?}");
+        }
+    }
+    // Either kind of address, on its own, is noticed.
+    for c in [openai(), own.clone()] {
+        let mut one = AiSettings::default();
+        one.set(AiFeature::MeetingSpeech, c);
+        assert!(speech_was_elsewhere(&serde_json::to_value(&one).unwrap()));
+    }
+    // A settings file from when speech could run at an address.
+    let mut saved = AiSettings::default();
+    saved.set(AiFeature::FinalSpeech, openai());
+    saved.set(AiFeature::MeetingSpeech, own);
+    saved.set(AiFeature::Writing, openai());
+    let stored = serde_json::to_value(&saved).unwrap();
+    assert!(speech_was_elsewhere(&stored));
+    let read: AiSettings = serde_json::from_value(stored).unwrap();
+    for f in speech {
+        assert_eq!(read.get(f), &f.safe_choice(), "{f:?}");
+    }
+    assert_eq!(read.writing.source, AiSource::Online, "writing stays");
+    let again = serde_json::to_value(&read).unwrap();
+    assert!(!speech_was_elsewhere(&again), "told once");
+}
+
+#[test]
+fn one_call_saves_writing_the_rulesheet_and_summaries_together() {
+    use AiFeature::{MeetingSummary, Rulesheet, Writing};
+    let three = [Writing, Rulesheet, MeetingSummary];
+    let (ai, keys) = new();
+    let c = openai();
+    set_key(&ai, Writing, &c, "sk-writing").unwrap();
+
+    // No yes: nothing is saved, and the key goes nowhere.
+    let r = ai.choose_writing(
+        &c,
+        false,
+        None,
+        |_, _| panic!("no yes to keep"),
+        |_| panic!("nothing to save"),
+    );
+    assert_eq!(code(r), AiErrorCode::NotConfirmed);
+    assert_eq!(key_at(&keys, Rulesheet, &c), None);
+
+    // A save that fails changes none of them.
+    let fails = |_| Err("disk full".to_string());
+    assert!(ai
+        .choose_writing(&c, true, None, |_, _| Ok(()), fails)
+        .is_err());
+    assert!(three.iter().all(|&f| !ai.choice(f).is_remote()));
+
+    // One yes covers all three, saved once, with Writing's key.
+    let (ai, keys) = new();
+    set_key(&ai, Writing, &c, "sk-writing").unwrap();
+    let mut kept = Vec::new();
+    let mut saves = Vec::new();
+    let keep = |key: &str, _: &str| {
+        kept.push(key.to_string());
+        Ok(())
+    };
+    ai.choose_writing(&c, true, None, keep, |s| {
+        saves.push(s);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(saves.len(), 1);
+    for f in three {
+        assert_eq!(saves[0].get(f).source, AiSource::Online, "{f:?}");
+        assert_eq!(ai.choice(f).source, AiSource::Online, "{f:?}");
+        assert_eq!(key_at(&keys, f, &c).as_deref(), Some("sk-writing"), "{f:?}");
+        assert!(kept.contains(&format!("ai.consent.{}", f.id())), "{f:?}");
+    }
+    // The agent keeps its own choice.
+    let agent = AiFeature::Agent;
+    assert_eq!(saves[0].get(agent), AiSettings::default().get(agent));
+    assert_eq!(key_at(&keys, AiFeature::Agent, &c), None);
+
+    // A key store that fails saves nothing.
+    let broken = Ai::new(Arc::new(Broken), Arc::new(FakeKeys::default()));
+    broken.load(AiSettings::default());
+    let r = broken.choose_writing(&c, true, None, |_, _| Ok(()), |_| panic!("nothing to save"));
+    assert_eq!(code(r), AiErrorCode::KeyStore);
+
+    // Built in needs no yes.
+    let (ai, _) = new();
+    let builtin = AiFeature::Writing.default_choice();
+    ai.choose_writing(&builtin, false, None, |_, _| panic!("no yes"), |_| Ok(()))
+        .unwrap();
+}
+
+#[test]
+fn a_step_that_fails_partway_leaves_no_new_key_and_loses_no_old_one() {
+    use AiFeature::{MeetingSummary, Rulesheet, Writing};
+    let c = openai();
+    // What fails: the second yes, the second key copy, or the settings write.
+    for step in ["yes", "copy", "save"] {
+        for (older, without) in [(Rulesheet, MeetingSummary), (MeetingSummary, Rulesheet)] {
+            let keys = Arc::new(MemoryKeys::default());
+            let refuses = (step == "copy").then_some(MeetingSummary);
+            let store = Arc::new(Refuses(keys.clone(), refuses));
+            let ai = Ai::new(store, Arc::new(FakeKeys::default()));
+            ai.load(AiSettings::default());
+            set_key(&ai, Writing, &c, "sk-writing").unwrap();
+            set_key(&ai, older, &c, "sk-older").unwrap();
+            let mut asked = 0;
+            let keep = |_: &str, _: &str| {
+                asked += 1;
+                anyhow::ensure!(step != "yes" || asked < 2, "disk full");
+                Ok(())
+            };
+            let save = |_| {
+                assert_eq!(step, "save", "nothing to save");
+                Err("disk full".to_string())
+            };
+            assert!(
+                ai.choose_writing(&c, true, None, keep, save).is_err(),
+                "{step}"
+            );
+            let at = |f| key_at(&keys, f, &c);
+            assert_eq!(at(older).as_deref(), Some("sk-older"), "{step} {older:?}");
+            assert_eq!(at(without), None, "{step} {without:?}");
+            assert_eq!(at(Writing).as_deref(), Some("sk-writing"), "{step}");
+            let three = [Writing, Rulesheet, MeetingSummary];
+            assert!(three.iter().all(|&f| !ai.choice(f).is_remote()), "{step}");
+        }
+    }
+}
+
+#[test]
+fn another_features_key_goes_to_all_three_in_the_same_save() {
+    use AiFeature::{MeetingSummary, Rulesheet, Writing};
+    let c = openai();
+    let three = [Writing, Rulesheet, MeetingSummary];
+    let (ai, keys) = new();
+    // Writing holds an older key for that address: the one chosen is the rulesheet's.
+    set_key(&ai, Writing, &c, "sk-older").unwrap();
+    set_key(&ai, Rulesheet, &c, "sk-chosen").unwrap();
+    let from = Some(Rulesheet);
+    let at = |f| key_at(&keys, f, &c);
+
+    let fails = |_| Err("disk full".to_string());
+    assert!(ai
+        .choose_writing(&c, true, from, |_, _| Ok(()), fails)
+        .is_err());
+    assert_eq!(at(Writing).as_deref(), Some("sk-older"));
+    assert_eq!(at(Rulesheet).as_deref(), Some("sk-chosen"));
+    assert_eq!(at(MeetingSummary), None);
+
+    ai.choose_writing(&c, true, from, |_, _| Ok(()), |_| Ok(()))
+        .unwrap();
+    for f in three {
+        assert_eq!(at(f).as_deref(), Some("sk-chosen"), "{f:?}");
+    }
+
+    // No key there: nothing is saved.
+    let (ai, _) = new();
+    let r = ai.choose_writing(&c, true, from, |_, _| Ok(()), |_| panic!("nothing to save"));
+    assert_eq!(code(r), AiErrorCode::NoKey);
 }

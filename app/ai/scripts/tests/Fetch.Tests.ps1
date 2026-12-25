@@ -395,3 +395,50 @@ Describe 'Assert-DownloadRoute (where a download may come from, offline)' {
         { Assert-DownloadRoute $start (New-Route @{ $start = $start }) } | Should Throw 'too many redirects'
     }
 }
+
+Describe 'fetch-models.ps1 -Set' {
+    # One entry in Speech and one in Full only, both the same tiny file: what matters is which names arrive.
+    function New-SetManifest {
+        $url = ([uri](Join-Path $fixtures 'tiny.bin')).AbsoluteUri
+        $text = foreach ($e in @('voice', 'speech'), @('writer', '')) {
+            '[[model]]'; "name = `"$($e[0])`""; 'group = "chosen"'
+            if ($e[1]) { "set = `"$($e[1])`"" }
+            "url = `"$url`""; "file = `"$($e[0]).bin`""; 'bytes = 1024'; "sha256 = `"$tinyHash`""
+        }
+        $path = Join-Path $TestDrive ("sets-{0}.toml" -f [guid]::NewGuid())
+        Set-Content -Path $path -Value $text
+        $path
+    }
+    function Get-Fetched($dest) { (@(Get-ChildItem $dest -Filter '*.bin' | ForEach-Object { $_.BaseName }) | Sort-Object) -join ' ' }
+
+    It 'fetches the chosen amount and no more' {
+        foreach ($c in @('Speech', 'voice'), @('Full', 'voice writer')) {
+            $dest = New-Dest
+            & $fetch -Set $c[0] -Dest $dest -Manifest (New-SetManifest)
+            "$($c[0]): $(Get-Fetched $dest)" | Should Be "$($c[0]): $($c[1])"
+        }
+    }
+
+    It 'fetches everything chosen when -Set is not given' {
+        $dest = New-Dest
+        & $fetch -Dest $dest -Manifest (New-SetManifest)
+        Get-Fetched $dest | Should Be 'voice writer'
+    }
+
+    It '-VerifyOnly checks only the chosen amount' {
+        $dest = New-Dest
+        & $fetch -Set Speech -Dest $dest -Manifest (New-SetManifest)
+        { & $fetch -VerifyOnly -Set Speech -Dest $dest -Manifest (New-SetManifest) } | Should Not Throw
+        { & $fetch -VerifyOnly -Set Full -Dest $dest -Manifest (New-SetManifest) } | Should Throw 'verify failed'
+    }
+
+    It 'refuses a choice that does not exist' {
+        { & $fetch -Set Online -Dest (New-Dest) -Manifest (New-SetManifest) } | Should Throw 'Online'
+    }
+
+    It 'refuses -Set together with -Only, rather than ignore one of them' {
+        $dest = New-Dest
+        { & $fetch -Set Speech -Only writer -Dest $dest -Manifest (New-SetManifest) } | Should Throw '-Only'
+        Get-Fetched $dest | Should Be ''
+    }
+}

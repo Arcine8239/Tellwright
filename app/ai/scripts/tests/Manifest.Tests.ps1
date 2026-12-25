@@ -101,6 +101,35 @@ Describe 'manifest.toml' {
     }
 }
 
+# The README's two download choices, and the sizes it states for them.
+Describe 'fetch-models.ps1 download choices' {
+    $models = @(Read-Manifest $manifestPath)
+    function Get-Names($set) { (@(Select-Models $models $set | ForEach-Object { $_.name }) | Sort-Object) -join ' ' }
+    function Get-Size($set) { $t = [int64]0; foreach ($m in Select-Models $models $set) { $t += $m.bytes }; $t }
+
+    It 'Speech is what turns a voice into text and tells speakers apart, with no writing model' {
+        $want = 'nemotron-speech-streaming-en-560ms-int8', 'parakeet-tdt-0.6b-v2-int8', 'parakeet-tdt-0.6b-v3-int8',
+            'pyannote-segmentation-3-0', 'sherpa-onnx-lib-v2.0.3', 'silero-vad', 'speaker-embedding-campplus-en'
+        Get-Names 'Speech' | Should Be (($want | Sort-Object) -join ' ')
+    }
+
+    It 'Full is every chosen entry' {
+        Get-Names 'Full' | Should Be ((@($models | Where-Object { $_.group -eq 'chosen' } | ForEach-Object { $_.name }) | Sort-Object) -join ' ')
+    }
+
+    It 'weighs what the README says: 1.8 GB and 10.5 GB' {
+        "speech $([math]::Round((Get-Size 'Speech') / 1e9, 1))" | Should Be 'speech 1.8'
+        "full $([math]::Round((Get-Size 'Full') / 1e9, 1))" | Should Be 'full 10.5'
+    }
+
+    It 'puts a set only on a chosen entry, and only speech' {
+        foreach ($m in $models) {
+            if (-not $m.ContainsKey('set')) { continue }
+            "$($m.name)=$($m.group),$($m.set)" | Should Be "$($m.name)=chosen,speech"
+        }
+    }
+}
+
 Describe 'recorded.toml' {
     $recPath = Join-Path $here '..\..\models\recorded.toml'
     $rec = @{}

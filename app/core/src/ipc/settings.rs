@@ -375,7 +375,8 @@ pub struct ModelsInfo {
     pub models_dir: String,
     /// The model files are on disk (else settings shows "Not downloaded" and the fix).
     pub speech_present: bool,
-    pub writer_present: bool,
+    /// `None` when Writing runs elsewhere, so no writing model is needed here.
+    pub writer_present: Option<bool>,
     pub speech_loaded: bool,
     pub writer_loaded: bool,
     pub ctx_size: Option<u32>,
@@ -434,6 +435,33 @@ pub(crate) fn meeting_speech_present(models: &std::path::Path) -> bool {
         .all(|f| f.is_file())
 }
 
+/// Whether the dictation model and the meeting notes model are needed on this PC.
+pub(crate) fn roles_needed(
+    rulesheet_on: whisper_ai::llm::Role,
+    built_in: impl Fn(crate::ai_config::AiFeature) -> bool,
+) -> (bool, bool) {
+    use crate::ai_config::AiFeature;
+    use whisper_ai::llm::Role;
+    let rulesheet = built_in(AiFeature::Rulesheet);
+    (
+        built_in(AiFeature::Writing) || (rulesheet && rulesheet_on == Role::Dictation),
+        built_in(AiFeature::MeetingSummary) || (rulesheet && rulesheet_on == Role::Meeting),
+    )
+}
+
+/// Null for the text models nothing here needs: their work runs elsewhere.
+pub(crate) fn mark_not_needed(info: &mut ModelsInfo, (dictation, meeting): (bool, bool)) {
+    if !dictation {
+        info.writer_present = None;
+        if let Some(row) = &mut info.dictation_model {
+            row.present = None;
+        }
+    }
+    if let (false, Some(row)) = (meeting, &mut info.meeting_model) {
+        row.present = None;
+    }
+}
+
 /// `writers`: the process ids of the text model servers running (vc-hunt-L5), the writer.
 /// `budget`: the memory those servers need (vc-llm-budget-L1); 0 with none running.
 pub(crate) fn models_info_of(
@@ -448,7 +476,7 @@ pub(crate) fn models_info_of(
             .to_string_lossy()
             .into_owned(),
         speech_present,
-        writer_present,
+        writer_present: Some(writer_present),
         speech_loaded: status.speech_loaded(),
         writer_loaded: !writers.is_empty(),
         ctx_size: recorded.map(|r| r.ctx_size),
@@ -474,6 +502,10 @@ pub async fn models_info(app: tauri::AppHandle) -> Result<ModelsInfo, String> {
         let roles = whisper_ai::llm::Roles::load()
             .ok()
             .map(crate::ai_config::with_files);
+        let rulesheet_on = roles
+            .as_ref()
+            .map_or(whisper_ai::llm::Role::Meeting, |r| r.rulesheet_on);
+        let needed = roles_needed(rulesheet_on, |f| !crate::ai_config::choice(f).is_remote());
         let (dictation_model, meeting_model) = crate::meeting::models::text_models_info(
             roles.as_ref(),
             &dir,
@@ -500,7 +532,7 @@ pub async fn models_info(app: tauri::AppHandle) -> Result<ModelsInfo, String> {
             Ok(model) => (final_pass_present(&dir, model.as_deref()), None),
             Err(e) => (None, Some(e)),
         };
-        Ok(ModelsInfo {
+        let mut info = ModelsInfo {
             dictation_model,
             meeting_model,
             final_pass_present,
@@ -513,7 +545,9 @@ pub async fn models_info(app: tauri::AppHandle) -> Result<ModelsInfo, String> {
                 recorded.as_ref(),
                 present,
             )
-        })
+        };
+        mark_not_needed(&mut info, needed);
+        Ok(info)
     })
     .await
 }
@@ -1349,6 +1383,45 @@ mod tests {
     }
 
     #[test]
+    fn a_model_whose_work_runs_elsewhere_is_not_reported_missing() {
+        use crate::ai_config::AiFeature as F;
+        use whisper_ai::llm::Role;
+        let needed = |on, away: &[F]| roles_needed(on, |f| !away.contains(&f));
+        let text = [F::Writing, F::Rulesheet, F::MeetingSummary];
+        assert_eq!(needed(Role::Meeting, &[]), (true, true));
+        assert_eq!(needed(Role::Meeting, &[F::Writing]), (false, true));
+        let two = [F::Writing, F::MeetingSummary];
+        assert_eq!(needed(Role::Meeting, &two), (false, true), "the rulesheet");
+        assert_eq!(
+            needed(Role::Dictation, &two),
+            (true, false),
+            "the rulesheet"
+        );
+        assert_eq!(needed(Role::Meeting, &text), (false, false));
+
+        let roles = whisper_ai::llm::Roles::load().unwrap();
+        let empty = tempfile::tempdir().unwrap();
+        let shown = |needed| {
+            let mut info = models_info_of(&ModelsStatus::default(), &[], 0, None, (false, false));
+            (info.dictation_model, info.meeting_model) =
+                crate::meeting::models::text_models_info(Some(&roles), empty.path(), |_| {
+                    crate::ipc::meeting::TextModelState::Unloaded
+                });
+            mark_not_needed(&mut info, needed);
+            let row = |r: Option<crate::ipc::meeting::TextModelInfo>| r.unwrap().present;
+            (
+                info.writer_present,
+                row(info.dictation_model),
+                row(info.meeting_model),
+            )
+        };
+        let missing = Some(false);
+        assert_eq!(shown((true, true)), (missing, missing, missing));
+        assert_eq!(shown((false, true)), (None, None, missing));
+        assert_eq!(shown((false, false)), (None, None, None));
+    }
+
+    #[test]
     fn models_info_reports_only_what_was_measured() {
         let status = ModelsStatus::default();
         let none = models_info_of(&status, &[], 0, None, (false, false));
@@ -1379,7 +1452,7 @@ mod tests {
             styled_temperature: None,
         };
         let info = models_info_of(&status, &[], 14_653 << 20, Some(&r), (true, false));
-        assert!(info.speech_present && !info.writer_present);
+        assert!(info.speech_present && info.writer_present == Some(false));
         assert_eq!(
             info.models_dir,
             whisper_ai::models::models_dir().to_string_lossy()

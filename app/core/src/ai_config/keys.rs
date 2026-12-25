@@ -15,6 +15,8 @@ pub trait KeyStore: Send + Sync {
     /// The key saved for `feature` at `origin` (`scheme://host:port`).
     fn get(&self, feature: AiFeature, origin: &str) -> Result<Option<ApiKey>, StoreFailed>;
     fn set(&self, feature: AiFeature, origin: &str, key: &ApiKey) -> Result<(), StoreFailed>;
+    /// Removes the key of `feature` at `origin`, if there is one.
+    fn remove(&self, feature: AiFeature, origin: &str) -> Result<(), StoreFailed>;
     /// Removes every key of `feature`, whatever its address.
     fn clear(&self, feature: AiFeature) -> Result<(), StoreFailed>;
 }
@@ -40,6 +42,10 @@ impl KeyStore for MemoryKeys {
     }
     fn set(&self, feature: AiFeature, origin: &str, key: &ApiKey) -> Result<(), StoreFailed> {
         self.keys().insert((feature, origin.into()), key.clone());
+        Ok(())
+    }
+    fn remove(&self, feature: AiFeature, origin: &str) -> Result<(), StoreFailed> {
+        self.keys().remove(&(feature, origin.to_string()));
         Ok(())
     }
     fn clear(&self, feature: AiFeature) -> Result<(), StoreFailed> {
@@ -133,6 +139,15 @@ mod windows_store {
             };
             // SAFETY: every pointer is to a live local buffer; Windows copies them.
             unsafe { CredWriteW(&credential, 0) }.map_err(|_| StoreFailed)
+        }
+
+        fn remove(&self, feature: AiFeature, origin: &str) -> Result<(), StoreFailed> {
+            let name = wide(&entry(feature, origin));
+            // SAFETY: `name` is nul-terminated and outlives the call.
+            match unsafe { CredDeleteW(PCWSTR(name.as_ptr()), CRED_TYPE_GENERIC, None) } {
+                Err(e) if !missing(&e) => Err(StoreFailed),
+                _ => Ok(()),
+            }
         }
 
         fn clear(&self, feature: AiFeature) -> Result<(), StoreFailed> {

@@ -704,6 +704,14 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     read_settings(app).unwrap_or_else(get_default_settings)
 }
 
+/// A read brought speech back to this PC; the notice waits until the app can show it.
+static SPEECH_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether that happened since the last ask.
+pub fn take_speech_back() -> bool {
+    SPEECH_BACK.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
 /// `get_settings`, but `None` while the settings file is there and can't be read, for a caller that
 /// must not take the defaults for the user's settings.
 pub fn read_settings(app: &AppHandle) -> Option<AppSettings> {
@@ -727,6 +735,7 @@ pub fn read_settings(app: &AppHandle) -> Option<AppSettings> {
         write_back,
         unusable_file,
         reset,
+        speech_back,
     } = repair_read(
         entries.get("settings"),
         found.as_ref().is_some_and(|d| d.cut),
@@ -754,6 +763,9 @@ pub fn read_settings(app: &AppHandle) -> Option<AppSettings> {
         save_settings_file_later(&path, entries);
     }
     drop(file);
+    if speech_back {
+        SPEECH_BACK.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
     if let Some(notice) = notice {
         raise_repair_notice(app, notice);
     }
@@ -772,6 +784,8 @@ struct StoreRead {
     /// d205: the AppSettings fields that went back to their defaults because the file was damaged,
     /// in field order.
     reset: Vec<String>,
+    /// The file had a speech feature at an address, which now runs on this PC.
+    speech_back: bool,
 }
 
 /// The settings a read of the store gives.
@@ -798,6 +812,7 @@ fn settings_from_store(stored: Option<&serde_json::Value>, file_existed: bool) -
             write_back: true,
             unusable_file: file_existed,
             reset,
+            speech_back: false,
         };
     };
     if !settings_value.is_object() {
@@ -808,6 +823,7 @@ fn settings_from_store(stored: Option<&serde_json::Value>, file_existed: bool) -
             write_back: true,
             unusable_file: true,
             reset: settings_field_order().to_vec(),
+            speech_back: false,
         };
     }
     let (mut settings, mut updated, dropped) =
@@ -841,6 +857,7 @@ fn settings_from_store(stored: Option<&serde_json::Value>, file_existed: bool) -
         write_back: updated,
         unusable_file: false,
         reset: in_field_order(&dropped),
+        speech_back: false,
     }
 }
 
@@ -919,6 +936,9 @@ fn repair_read(
             .collect();
         read.reset = lost;
     }
+    // Speech saved at an address reads as built in (`AiSettings`); written back, so it is told once.
+    read.speech_back = ai.is_some_and(crate::ai_config::speech_was_elsewhere);
+    read.write_back |= read.speech_back;
     // Choices that were lost aren't known to be today's: nothing goes online by a repair.
     if ai_lost || read.reset.iter().any(|field| field == "ai") {
         read.settings.ai = AiSettings::from_fn(AiFeature::safe_choice);
@@ -3842,5 +3862,29 @@ mod tests {
         assert!(read.settings.write_numbers_as_digits);
         assert_eq!(read.settings.theme, Theme::Dark);
         assert_eq!(read.reset, ["write_numbers_as_digits"]);
+    }
+
+    #[test]
+    fn a_saved_speech_address_comes_back_to_this_pc_and_is_written() {
+        use crate::ai_config::{AiChoice, AiFeature, AiSource};
+        let online = AiChoice {
+            source: AiSource::Online,
+            provider: "openai".into(),
+            model: "m1".into(),
+            ..AiFeature::Writing.default_choice()
+        };
+        // A file with nothing else to fix: only the speech address may have it written back.
+        let whole = serde_json::to_value(get_default_settings()).unwrap();
+        let whole = repair_read(Some(&whole), false, false, true).settings;
+        let mut stored = serde_json::to_value(whole).unwrap();
+        assert!(!repair_read(Some(&stored), false, false, true).write_back);
+        stored["ai"]["final_speech"] = serde_json::to_value(&online).unwrap();
+        let read = repair_read(Some(&stored), false, false, true);
+        assert!(read.speech_back && read.write_back);
+        let on_this_pc = AiFeature::FinalSpeech.safe_choice();
+        assert_eq!(read.settings.ai.final_speech, on_this_pc);
+        assert!(read.reset.is_empty(), "nothing is told as damaged");
+        let written = serde_json::to_value(&read.settings).unwrap();
+        assert!(!repair_read(Some(&written), false, false, true).speech_back);
     }
 }

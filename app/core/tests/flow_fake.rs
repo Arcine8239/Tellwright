@@ -3636,9 +3636,14 @@ fn basic_enter_before_the_lookup_keeps_the_context() {
     assert_eq!(r.s.state(), State::Rewriting);
     r.settle();
     assert_eq!(r.s.state(), State::Draft, "events: {:?}", r.events());
-    let last = r.steps().pop().expect("a step ran");
+    // The first worker, cancelled at the confirm, may still hand in its step after the new one's, so
+    // the finishing worker's are told by the context: they hold the dictation to its last word.
+    let steps = r.steps();
+    let with_context = |p: &&Prompt| format!("{p:?}").contains("for my boss");
+    let last = steps.iter().rfind(with_context);
+    let last = last.unwrap_or_else(|| panic!("no worker has the context: {steps:?}"));
     assert!(
-        format!("{last:?}").contains("for my boss"),
+        last.suffix.contains("w6x10"),
         "the finishing worker has the context: {last:?}"
     );
 }
@@ -3661,9 +3666,14 @@ fn styled_lookup_drops_the_light_worker() {
     assert!(r.has(&OverlayEvent::Mode {
         label: "email".into()
     }));
-    let last = r.llm.prompts.lock().unwrap().last().cloned().unwrap();
-    assert!(!is_segment_step(&last), "the draft is the styled call");
+    // A step of the dropped worker may still come after the styled call: the draft tells whose it is.
     assert_eq!(r.draft_prompts().len(), 1);
+    r.send(Input::Accept);
+    assert_eq!(
+        r.env.d().inserted,
+        [(42, "Dear boss, the plan is simple.".to_string())],
+        "the draft is the styled call"
+    );
 }
 
 /// M5: a failed call in basic shows the error card, with the words kept for Retry or plain.

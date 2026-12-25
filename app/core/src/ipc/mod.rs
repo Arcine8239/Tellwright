@@ -213,6 +213,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             // where each AI feature runs
             ai_config::get_ai_config,
             ai_config::set_ai_feature,
+            ai_config::set_ai_writing,
             ai_config::set_ai_key,
             ai_config::copy_ai_key,
             ai_config::clear_ai_key,

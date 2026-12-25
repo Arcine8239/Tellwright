@@ -342,6 +342,13 @@ mod tests {
         ) -> Result<(), crate::ai_config::StoreFailed> {
             Ok(())
         }
+        fn remove(
+            &self,
+            _: crate::ai_config::AiFeature,
+            _: &str,
+        ) -> Result<(), crate::ai_config::StoreFailed> {
+            Ok(())
+        }
         fn clear(
             &self,
             _: crate::ai_config::AiFeature,

@@ -121,8 +121,8 @@ pub enum TextModelState {
 pub struct TextModelInfo {
     /// The model file `recorded.toml` names for this role.
     pub model: String,
-    /// The file is in the models folder.
-    pub present: bool,
+    /// The file is in the models folder; `None` when its work runs elsewhere, so none is needed.
+    pub present: Option<bool>,
     pub ctx_size: u32,
     pub need_bytes: u64,
     /// Both roles name the same model, so one server serves both (rule 9).

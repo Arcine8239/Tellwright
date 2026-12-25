@@ -15,8 +15,12 @@ export interface SummaryParts {
   more: string;
   /** The "## Tasks" list, for the card; empty when there is none, or it isn't a plain list. */
   tasks: SummaryTask[];
-  /** Everything else, as it was written. */
+  /** What stays open above the card: the rest of the opening, the user's own headings, the decisions. */
   body: string;
+  /** "## Important moments", under the card. */
+  moments: string;
+  /** The rest, folded under "All details": the topics and "Other points". */
+  details: string;
 }
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -103,10 +107,46 @@ const openingOf = (lines: string[]): { lead: string | null; rest: string[] } => 
   return { lead, rest: [...head, ...lines.slice(end)] };
 };
 
-/** The summary as the meeting's page sets it: the opening, the tasks, then the rest. Every line of
- *  text lands in exactly one of them. */
-export function summaryParts(md: string): SummaryParts {
+const headingText = (line: string) => HEADING.exec(line.trimEnd())?.[2]!.trim().toLowerCase() ?? null;
+
+/** The headings of a Markdown text (not those inside a code fence), as their lower-case words. */
+const headingsOf = (md: string) => {
+  let fenced = false;
+  const found: string[] = [];
+  for (const line of md.replace(/\r\n/g, "\n").split("\n")) {
+    if (FENCE.test(line)) fenced = !fenced;
+    const text = fenced ? null : headingText(line);
+    if (text !== null) found.push(text);
+  }
+  return found;
+};
+
+/**
+ * The lines cut at each heading of level 1 or 2, or one of the user's own. The first may have none.
+ */
+const sectionsOf = (lines: string[], own: Set<string>) => {
+  let fenced = false;
+  const sections: { heading: string | null; lines: string[] }[] = [{ heading: null, lines: [] }];
+  for (const line of lines) {
+    if (FENCE.test(line)) fenced = !fenced;
+    const found = fenced ? null : HEADING.exec(line.trimEnd());
+    const text = found ? headingText(line) : null;
+    if (found && text !== null && (found[1]!.length <= 2 || own.has(text))) sections.push({ heading: text, lines: [] });
+    sections[sections.length - 1]!.lines.push(line);
+  }
+  return sections;
+};
+
+/**
+ * The summary as the meeting's page sets it: the opening, the user's own headings (those of `notes`)
+ * and the decisions, the tasks, the flagged moments, then everything else folded. A summary with no
+ * "## Overview" was made from the user's headings, so only "Other points" folds there. Every line of
+ * text lands in exactly one part.
+ */
+export function summaryParts(md: string, notes = ""): SummaryParts {
   let lines = md.replace(/\r\n/g, "\n").split("\n");
+  const own = new Set(headingsOf(notes));
+  const overview = headingsOf(md).includes("overview");
   let tasks: SummaryTask[] = [];
   const at = tasksAt(lines);
   if (at) {
@@ -118,5 +158,20 @@ export function summaryParts(md: string): SummaryParts {
   }
   const { lead: opening, rest } = openingOf(lines);
   const [lead, more] = opening === null ? [null, ""] : firstSentence(opening);
-  return { lead, more, tasks, body: rest.join("\n").trim() };
+  const above: string[] = [];
+  const decisions: string[] = [];
+  const unlisted: string[] = [];
+  const moments: string[] = [];
+  const details: string[] = [];
+  for (const { heading, lines: section } of sectionsOf(rest, own)) {
+    if (heading === null || heading === "overview") above.push(...section);
+    else if (own.has(heading)) above.push(...section);
+    else if (heading === "decisions") decisions.push(...section);
+    else if (heading === "tasks") unlisted.push(...section);
+    else if (heading === "important moments") moments.push(...section);
+    else if (heading.startsWith("other points") || heading.startsWith("other discussion") || overview) details.push(...section);
+    else above.push(...section);
+  }
+  const text = (part: string[]) => part.join("\n").trim();
+  return { lead, more, tasks, body: text([...above, ...decisions, ...unlisted]), moments: text(moments), details: text(details) };
 }

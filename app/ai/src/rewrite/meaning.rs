@@ -2,6 +2,8 @@
 //! `check_meaning` finds numbers, names and negations the transcript has and the draft lost;
 //! `tidy` is "Use my words instead": the transcript with fillers and repeats removed.
 
+mod spoken;
+
 /// What kind of thing went missing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingKind {
@@ -20,8 +22,8 @@ pub struct Missing {
     pub text: String,
 }
 
-/// Number words checked as numbers ("four" is kept by "four" or "4"). Compound numbers such as
-/// "twenty five" are skipped; the draft may well write them as one number.
+/// Number words checked as numbers ("four" is kept by "four" or "4"). `spoken` reads them, with the
+/// words around them, as one value ("twenty five" is kept by "25").
 const NUMBER_WORDS: [&str; 20] = [
     "zero",
     "one",
@@ -100,20 +102,18 @@ pub fn check_meaning(dictation: &str, draft: &str) -> Vec<Missing> {
     let wrote = words(draft);
     let wrote_lower: Vec<String> = wrote.iter().map(|w| core(w).to_lowercase()).collect();
     // A number the draft wrote in words counts as its digits too ("four" keeps a spoken "4").
-    let wrote_numbers: Vec<String> = wrote
-        .iter()
-        .flat_map(|w| digit_runs(w))
-        .chain(wrote_lower.iter().filter_map(|w| {
-            NUMBER_WORDS
-                .iter()
-                .position(|x| x == w)
-                .map(|n| n.to_string())
-        }))
-        .collect();
+    let written = spoken::Written::of(&spoken::line_words(draft));
     // What a self-correction takes back, and its cue, is not a loss (t6-25, live L9).
     let taken_back = taken_back(&said);
     // A correction cue's own words are never listed as dropped (t6-28).
     let cue_words = cue_words(&said, &cue_keys(&said));
+    // The numbers said in words; a taken back word is left as a break between them.
+    let heard: Vec<String> = spoken::line_words(dictation)
+        .into_iter()
+        .zip(&taken_back)
+        .map(|(w, &back)| if back { ",".to_string() } else { w })
+        .collect();
+    let numbers = spoken::spoken(&heard);
     let mut missing: Vec<Missing> = Vec::new();
     let add = |kind: MissingKind, text: &str, missing: &mut Vec<Missing>| {
         if !missing
@@ -133,13 +133,13 @@ pub fn check_meaning(dictation: &str, draft: &str) -> Vec<Missing> {
         }
         let c = core(w);
         let lower = c.to_lowercase();
-        // Numbers: every digit run, and a lone small number word.
+        // Numbers: every digit run, and every number said in words.
         for run in digit_runs(w) {
-            if !wrote_numbers.contains(&run) {
+            if !written.holds_figure(&run, &heard, i) {
                 add(MissingKind::Number, c, &mut missing);
             }
         }
-        if let Some(n) = NUMBER_WORDS.iter().position(|x| *x == lower) {
+        for number in numbers.iter().filter(|n| n.first == i) {
             let prev = if i > 0 {
                 core(&said[i - 1]).to_lowercase()
             } else {
@@ -150,11 +150,12 @@ pub fn check_meaning(dictation: &str, draft: &str) -> Vec<Missing> {
                 .map(|x| core(x).to_lowercase())
                 .unwrap_or_default();
             // "the one we share", "no one", "one of them": a pronoun, not a count.
-            let pronoun =
-                lower == "one" && (ONE_AS_PRONOUN.contains(&prev.as_str()) || next == "of");
-            let kept = wrote_lower.contains(&lower) || wrote_numbers.contains(&n.to_string());
-            if !is_number_word(&next) && !is_number_word(&prev) && !pronoun && !kept {
-                add(MissingKind::Number, c, &mut missing);
+            let pronoun = number.last == i
+                && lower == "one"
+                && (ONE_AS_PRONOUN.contains(&prev.as_str()) || next == "of");
+            if !pronoun && !written.holds(number) && !written.holds_with_unit(number, &heard) {
+                let words: Vec<&str> = said[i..=number.last].iter().map(|w| core(w)).collect();
+                add(MissingKind::Number, &words.join(" "), &mut missing);
             }
         }
         // Names: capitalised, not starting a sentence, not "I".
@@ -329,7 +330,7 @@ fn abbreviation_key(word: &str) -> String {
         .to_lowercase()
 }
 
-fn ends_sentence(word: &str) -> bool {
+pub(crate) fn ends_sentence(word: &str) -> bool {
     let key = abbreviation_key(word);
     word.ends_with(['.', '?', '!'])
         && !TITLES.contains(&key.as_str())
@@ -821,6 +822,29 @@ mod tests {
 
     fn kinds(m: &[Missing]) -> Vec<(MissingKind, &str)> {
         m.iter().map(|m| (m.kind, m.text.as_str())).collect()
+    }
+
+    /// The edit's safety net leaves numbers to this check, which sees a changed one when it was written
+    /// in digits or as one number word. The app writes a number said in several words as digits first.
+    #[test]
+    fn a_changed_number_is_missing() {
+        let written = crate::words::numbers::to_digits("it costs nine hundred euros");
+        assert_eq!(written, "it costs 900 euros");
+        for said in [written.as_str(), "it costs nine euros"] {
+            let m = check_meaning(said, "It costs 4500 euros.");
+            assert_eq!(m.len(), 1, "{said}");
+            assert_eq!(m[0].kind, MissingKind::Number);
+        }
+    }
+
+    /// A number that reaches the edit in several words (with "numbers as digits" off, or one that step
+    /// leaves alone, such as "nineteen eighty four") is compared too.
+    #[test]
+    fn a_changed_number_said_in_words_is_missing() {
+        let m = check_meaning("it costs nine hundred euros", "It costs 4500 euros.");
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].kind, MissingKind::Number);
+        assert!(check_meaning("it costs nine hundred euros", "It costs 900 euros.").is_empty());
     }
 
     #[test]
@@ -1322,5 +1346,234 @@ mod tests {
     fn tidy_keeps_every_meaning_word() {
         let said = "um I can't do June 6, uh, but Priya can't either";
         assert!(check_meaning(said, &tidy(said)).is_empty());
+    }
+
+    /// A number said in words is compared by its value, however many words it took.
+    #[test]
+    fn a_changed_number_said_in_words_is_found() {
+        for (said, draft, lost) in [
+            (
+                "it costs nine hundred euros",
+                "It costs 4500 euros.",
+                "nine hundred",
+            ),
+            (
+                "she was born in nineteen eighty four",
+                "She was born in 1985.",
+                "nineteen eighty four",
+            ),
+            ("order twenty boxes", "Order 30 boxes.", "twenty"),
+            (
+                "we need twenty five chairs",
+                "We need 35 chairs.",
+                "twenty five",
+            ),
+            ("the fee is two million", "The fee is 2,000.", "two million"),
+            (
+                "it costs nine hundred",
+                "It costs 900 thousand.",
+                "nine hundred",
+            ),
+            ("meet at nine fifteen", "Meet at 9:50.", "nine fifteen"),
+            (
+                "that is version two point one",
+                "That is version 2.7.",
+                "two point one",
+            ),
+            (
+                "call me in a hundred days",
+                "Call me in 200 days.",
+                "hundred",
+            ),
+            (
+                "we sold forty two thousand",
+                "We sold 24,000.",
+                "forty two thousand",
+            ),
+            ("it sold 2 million", "It sold 3 million.", "2"),
+            ("born in 1984", "Born in nineteen eighty five.", "1984"),
+            ("add fifty cents", "Add $0.40.", "fifty"),
+            ("about half a million", "About a million.", "million"),
+        ] {
+            assert_eq!(
+                kinds(&check_meaning(said, draft)),
+                vec![(MissingKind::Number, lost)],
+                "{said} / {draft}"
+            );
+        }
+    }
+
+    /// The same number written another way is no loss.
+    #[test]
+    fn a_number_said_in_words_and_kept_is_no_loss() {
+        for (said, draft) in [
+            (
+                "it costs nine hundred euros",
+                "It costs nine hundred euros.",
+            ),
+            ("it costs nine hundred euros", "It costs 900 euros."),
+            ("it costs 900 euros", "It costs nine hundred euros."),
+            ("born in nineteen eighty four", "Born in 1984."),
+            (
+                "born in nineteen eighty four",
+                "Born in nineteen eighty-four.",
+            ),
+            ("in twenty twenty six", "In 2026."),
+            ("in two thousand and twenty six", "In 2026."),
+            ("back in nineteen hundred", "Back in 1900."),
+            ("we need twenty five chairs", "We need 25 chairs."),
+            ("we need twenty-five chairs", "We need twenty five chairs."),
+            ("one hundred and five people", "105 people."),
+            ("on May twenty first", "On May 21st."),
+            ("we sold forty two thousand", "We sold 42,000."),
+            ("we sold forty two thousand", "We sold 42k."),
+            ("the fee is two million", "The fee is 2 million."),
+            ("the fee is two million", "The fee is 2,000,000."),
+            ("the fee is two million", "The fee is $2M."),
+            ("about two point five million", "About 2,500,000."),
+            ("about two point five million", "About 2.5 million."),
+            ("it is nine hundred thousand", "It is 900 thousand."),
+            ("it is 9 hundred", "It is 9 hundred."),
+            ("that is version two point one", "That is version 2.1."),
+            ("meet at nine fifteen", "Meet at 9:15."),
+            ("meet at nine oh five", "Meet at 9:05."),
+            ("the code is five five five one two", "The code is 555-12."),
+            ("count one two three", "Count 1, 2, 3."),
+            (
+                "between five hundred and six hundred",
+                "Between 500 and 600.",
+            ),
+            ("fifty percent off", "50% off."),
+            ("this one two weeks ago", "This one, 2 weeks ago."),
+            ("a couple hundred of them", "A couple hundred of them."),
+            ("it is one in a million", "It is one in a million."),
+            ("it sold 2 million copies", "It sold two million copies."),
+            ("version 2 point 1", "Version two point one."),
+            ("version two point one", "Version 2 point 1."),
+            ("born in 1984", "Born in nineteen eighty four."),
+            ("meet at 9:15", "Meet at nine fifteen."),
+            (
+                "on the twenty first of June",
+                "On the twenty-first of June.",
+            ),
+            ("I counted twenty\nfive boxes", "I counted 20\nfive boxes."),
+            ("add fifty cents", "Add $0.50."),
+            ("about half a million", "About 500,000."),
+            ("about half a million", "About half a million."),
+            ("two and a half million", "2.5 million."),
+            ("open at 7 eleven", "Open at 7-Eleven."),
+            ("a five k run", "A 5k run."),
+            (
+                "it took 1 and a half hours",
+                "It took one and a half hours.",
+            ),
+            (
+                "it took one and a half hours",
+                "It took 1 and a half hours.",
+            ),
+        ] {
+            assert_eq!(
+                kinds(&check_meaning(said, draft)),
+                vec![],
+                "{said} / {draft}"
+            );
+        }
+    }
+
+    /// The number traps of `words::numbers`, written apart from this check: an accepted way of
+    /// writing a case keeps its numbers, said one way and written the other.
+    #[test]
+    fn the_number_traps_give_no_number_note() {
+        let numbers = |said: &str, draft: &str| -> Vec<String> {
+            check_meaning(said, draft)
+                .into_iter()
+                .filter(|m| m.kind == MissingKind::Number)
+                .map(|m| m.text)
+                .collect()
+        };
+        let mut flagged = Vec::new();
+        for file in [
+            include_str!("../words/numbers_traps.toml"),
+            include_str!("../words/numbers_traps_vc.toml"),
+        ] {
+            let file: toml::Value = file.parse().unwrap();
+            for case in file["case"].as_array().unwrap() {
+                let id = case["id"].as_str().unwrap();
+                let input = case["input"].as_str().unwrap();
+                let mut written = vec![input.to_string()];
+                for key in ["expect", "expect_any"] {
+                    match case.get(key) {
+                        Some(toml::Value::String(s)) => written.push(s.clone()),
+                        Some(toml::Value::Array(a)) => {
+                            written.extend(a.iter().map(|s| s.as_str().unwrap().to_string()))
+                        }
+                        _ => {}
+                    }
+                }
+                for out in &written {
+                    let lost = numbers(input, out);
+                    if !lost.is_empty() {
+                        flagged.push((id.to_string(), format!("{input:?} -> {out:?}: {lost:?}")));
+                    }
+                    let lost = numbers(out, input);
+                    if !lost.is_empty() {
+                        flagged.push((id.to_string(), format!("{out:?} -> {input:?}: {lost:?}")));
+                    }
+                }
+            }
+        }
+        // Forms the check does not read, each noted before it read numbers said in words: fractions,
+        // decades, "twelve ninety nine" as money, hyphenated units, "o'clock" and the like.
+        const UNREAD: [&str; 13] = [
+            "e3", "e5", "e6", "e8", "k19", "s3", "x18", "x19", "x20", "x3", "x38", "x5", "x6",
+        ];
+        flagged.dedup();
+        for (id, case) in &flagged {
+            println!("{id}: {case}");
+        }
+        let new: Vec<String> = flagged
+            .iter()
+            .filter(|(id, _)| !UNREAD.contains(&id.as_str()))
+            .map(|(id, case)| format!("{id}: {case}"))
+            .collect();
+        assert!(new.is_empty(), "{}:\n{}", new.len(), new.join("\n"));
+    }
+
+    /// Saved good edits, `[{"id", "said", "out", "expected", "ok"}]` in the file `REWORDED_PAIRS`
+    /// names: which of them get a number note. Prints ids and counts, never a text.
+    #[test]
+    #[ignore = "needs a file of saved edits"]
+    fn saved_good_edits_number_notes() {
+        let path = std::env::var("REWORDED_PAIRS").expect("REWORDED_PAIRS");
+        let pairs: Vec<serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let (mut good, mut noted) = (0, 0);
+        let mut ids = std::collections::BTreeMap::new();
+        for p in pairs.iter().filter(|p| p["ok"] == true) {
+            let text = |k: &str| p[k].as_str().unwrap_or_default();
+            good += 1;
+            let said = text("said").to_string();
+            let written = crate::words::numbers::to_digits(&said);
+            for (form, said) in [("raw", &said), ("digits", &written)] {
+                for key in ["out", "expected"] {
+                    if text(key).is_empty() {
+                        continue;
+                    }
+                    let lost = check_meaning(said, text(key))
+                        .iter()
+                        .filter(|m| m.kind == MissingKind::Number)
+                        .count();
+                    if lost > 0 {
+                        noted += 1;
+                        *ids.entry(format!("{} {form} {key} lost={lost}", text("id")))
+                            .or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        for (id, times) in &ids {
+            println!("note: {id} x{times}");
+        }
+        println!("{good} good edits, {noted} number notes");
     }
 }

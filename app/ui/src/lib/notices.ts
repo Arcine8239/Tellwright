@@ -103,6 +103,12 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
       target: { section: "dictation", page: "words" },
     },
   },
+  // Once: a saved choice sent speech to an address, which it can't any more.
+  SpeechOnThisPc: {
+    title: "errors.speechOnThisPcTitle",
+    explanation: (t) => t("errors.speechOnThisPc"),
+    staysUntilDismissed: true,
+  },
   KeybindUnavailable: {
     title: "errors.keybindUnavailableTitle",
     explanation: (t) => t("errors.keybindUnavailable"),

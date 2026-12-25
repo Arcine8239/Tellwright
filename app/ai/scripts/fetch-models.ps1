@@ -5,6 +5,9 @@ Default destination: $env:WHISPER_MODELS if set, else %USERPROFILE%\Whisper-mode
 
 .DESCRIPTION
 With no -Only, fetches the "chosen" group only. A "fallback" entry is fetched only when named in -Only.
+-Set Speech takes less of the chosen group: what turns a voice into text and tells speakers apart, without the
+writing models and llama.cpp. Full, the default, is the whole group. The manifest's `set` key says which
+entries are in Speech.
 Each file downloads to <file>.part (BITS for http(s), which resumes on its own and outlives this
 process; a re-run picks up the same BITS job), is hashed, and is renamed on a match. A mismatch deletes
 the file and throws "hash mismatch". A file already in place whose hash matches is skipped.
@@ -21,11 +24,15 @@ Dot-sourcing this file loads Read-Manifest without fetching anything (the tests 
 
 .EXAMPLE
 powershell -NoProfile -File app/ai/scripts/fetch-models.ps1
+powershell -NoProfile -File app/ai/scripts/fetch-models.ps1 -Set Speech
 powershell -NoProfile -File app/ai/scripts/fetch-models.ps1 -Only gemma-4-e4b-q4
 powershell -NoProfile -File app/ai/scripts/fetch-models.ps1 -VerifyOnly
 #>
 param(
     [string[]]$Only,
+    # How much to fetch (README, step 3). Not together with -Only.
+    [ValidateSet('Speech', 'Full')]
+    [string]$Set = 'Full',
     # Never %LOCALAPPDATA%: Claude sessions on this PC write AppData into a private copy that BITS and the app cannot see.
     [string]$Dest = $(if ($env:WHISPER_MODELS) { $env:WHISPER_MODELS } else { Join-Path $env:USERPROFILE 'Whisper-models' }),
     [string]$Manifest = (Join-Path $PSScriptRoot '..\models\manifest.toml'),
@@ -33,6 +40,7 @@ param(
     [switch]$VerifyOnly
 )
 
+$SetGiven = $PSBoundParameters.ContainsKey('Set')
 $PinMarker = 'pin-after-first-download'
 # The hosts a model may come from, and where those two send a download on to.
 $DownloadHosts = 'huggingface.co', 'github.com'
@@ -76,6 +84,11 @@ function Read-Manifest([string]$Path) {
         if ($m.parts) { $m.bytes = [int64]0; foreach ($p in $m.parts) { $m.bytes += $p.bytes } }
     }
     $models
+}
+
+# The "chosen" entries of one download choice: all of them, or those the manifest marks set = "speech".
+function Select-Models($Models, [string]$Set = 'Full') {
+    $Models | Where-Object { $_.group -eq 'chosen' -and ($Set -eq 'Full' -or $_.set -eq 'speech') }
 }
 
 # Where a URL sends a download next, or nothing. Asks for one byte, so no file is fetched here.
@@ -298,6 +311,7 @@ function Invoke-FetchModels {
     $ErrorActionPreference = 'Stop'
     $models = @(Read-Manifest $Manifest)
 
+    if ($Only -and $SetGiven) { throw 'give -Set or -Only, not both' }
     if ($Only) {
         $selected = foreach ($o in $Only) {
             $m = $models | Where-Object { $_.name -eq $o }
@@ -305,7 +319,7 @@ function Invoke-FetchModels {
             $m
         }
     } else {
-        $selected = $models | Where-Object { $_.group -eq 'chosen' }
+        $selected = @(Select-Models $models $Set)
     }
 
     foreach ($m in $selected) { Assert-ManifestEntry $m }

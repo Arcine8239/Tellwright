@@ -1,6 +1,6 @@
 [package]
 name = "whisper-core"
-version = "0.4.0"
+version = "1.0.0"
 description = "Whisper desktop app (Tauri core). See THIRD-PARTY-NOTICES.md for borrowed code."
 edition = "2021"
 publish = false

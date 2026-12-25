@@ -8,6 +8,7 @@ mod asides;
 pub mod capture;
 mod meaning;
 mod prompt;
+mod reworded;
 mod segments;
 
 pub use meaning::{
@@ -18,6 +19,7 @@ pub use prompt::{
     is_light, COMMENT_CAP, CONTEXT_CAP, DICTATION_CHUNK, LIGHT_MODES, PROMPT_CAP,
     RULES_COMMENTS_CAP,
 };
+pub use reworded::take_turned_down;
 pub use segments::{SegmentDraft, Segments, MIN_SEGMENT_WORDS, SEGMENT_START_WORDS, WINDOW};
 
 use crate::llm::{Llm, Outcome, Priority, Prompt, Sampling};
@@ -99,6 +101,7 @@ pub fn draft(
         if i > 0 {
             on_chunk(PART_GAP);
         }
+        let sent = prompt.suffix.clone();
         let job = llm.submit_sampled(prompt, Priority::Dictation, sampling);
         let mut raw = String::new();
         // What the overlay has shown of this part: always the start of what gets inserted (VC R-M3).
@@ -135,7 +138,7 @@ pub fn draft(
         // R-M6: what gets inserted is always clean(finished reply), never the streamed text. When the
         // stream differs (settled() should hold back anything clean() changes), core sees the
         // returned text differ from the chunks and sends the overlay a DraftReplace before Accept.
-        let finished = prompt::clean(&raw);
+        let finished = kept_if_reworded(input, &sent, prompt::clean(&raw));
         show(finished.clone(), &mut shown);
         if finished.is_empty() {
             bail!(
@@ -180,6 +183,36 @@ pub fn has_aside_cue(text: &str) -> bool {
 /// ask for a change (as the fast path's H1 ruling allows), so it is left alone.
 pub(crate) fn light_without_context(input: &RewriteInput) -> bool {
     prompt::light(&input.kind, &input.mode) && input.context.is_none()
+}
+
+/// The reply, or the words it was made from when it is no light edit of them (`reworded`).
+fn kept_if_reworded(input: &RewriteInput, sent: &str, reply: String) -> String {
+    if reply.is_empty() || !light_without_context(input) || !reworded_too_much(input, sent, &reply)
+    {
+        return reply;
+    }
+    reworded::count_turned_down();
+    keep_input(sent)
+}
+
+/// Whether a light edit's reply says something else than the words it was given.
+pub(crate) fn reworded_too_much(input: &RewriteInput, said: &str, reply: &str) -> bool {
+    reworded::change(said, reply, &asked(input)).too_much()
+}
+
+/// The words said put back where a light edit's reply says something else, the rest of it kept; None
+/// when that is not enough and all of them should stay as said.
+pub(crate) fn mended(input: &RewriteInput, said: &str, reply: &str) -> Option<String> {
+    reworded::mended(said, reply, &asked(input)).map(|(text, _)| text)
+}
+
+/// The user's own rules and comments that go with the edit.
+fn asked(input: &RewriteInput) -> String {
+    let comments = input.comments.iter().map(|c| c.text.as_str());
+    let asked: Vec<&str> = std::iter::once(input.rules.as_str())
+        .chain(comments)
+        .collect();
+    asked.join("\n")
 }
 
 /// A light edit's reply with less than `COLLAPSE_PERCENT` of its input's words, for an input over
@@ -1654,5 +1687,227 @@ mod tests {
         assert!(lost_symbols("for $19.99 only", "for 19.99 only"));
         assert!(!lost_symbols("for $19.99 only", "for $19.99 only."));
         assert!(!lost_symbols("for $1,200 only", "for $1200 only"));
+    }
+
+    /// A dictated request, and the text it is about right after it.
+    const REQUEST: &str = "summarize the note below in two lines and keep every name";
+    const NOTE: &str = "hi Dana the boiler man came at noon and he said the pump is worn so he \
+                        ordered a new one and he will fit it next week please leave the cellar key \
+                        with Omar thanks";
+    /// What the model makes of them when it does as the request says: about as long as an edit.
+    const SUMMARY: &str = "The boiler technician visited around midday. The pump requires \
+                           replacement, a new part has been ordered, and installation is planned \
+                           for next week. Action item: provide Omar access to the basement. The \
+                           message closes politely.";
+
+    fn basic(dictation: &str) -> RewriteInput {
+        RewriteInput {
+            mode: "basic".into(),
+            rules: String::new(),
+            comments: Vec::new(),
+            context: None,
+            dictation: dictation.into(),
+            kind: Kind::Basic,
+        }
+    }
+
+    fn drafted(i: &RewriteInput, reply: &str) -> String {
+        let llm = FakeLlm::new(Script::End(vec![reply.into()], Outcome::Done));
+        draft(&llm, i, &AtomicBool::new(false), &mut |_| {}).unwrap()
+    }
+
+    /// More than half of the words are kept, so only the length of the missing stretch tells it.
+    #[test]
+    fn a_dropped_sentence_keeps_the_words() {
+        let said = "the van is booked for friday morning and the boxes are packed the garden gate must stay locked because the neighbour's dog slips out whenever somebody forgets please bring the spare keys and the long ladder along when you come over";
+        let reply = "The van is booked for Friday morning and the boxes are packed. Please bring the spare keys and the long ladder along when you come over.";
+        let c = reworded::change(said, reply, "");
+        assert!(c.kept * 2 > c.said && c.added == 0, "{c:?}");
+        assert_eq!(drafted(&basic(said), reply), tidy(said));
+    }
+
+    /// A known limit: code can't tell a long stretch the user took back from one the model lost, so
+    /// the edit is turned down though it is right, and the words stay as said. Nothing is lost by it.
+    #[test]
+    fn a_long_stretch_taken_back_stays_as_said() {
+        let said = "the spring fair is on saturday and the hall opens early for everybody who helps with the tables ask the florist for yellow tulips on every chair beside the stage and near the doors no wait forget that ask the baker for two trays of plain rolls and send me the bill before the weekend starts";
+        let reply = "The spring fair is on Saturday and the hall opens early for everybody who helps with the tables. Ask the baker for two trays of plain rolls and send me the bill before the weekend starts.";
+        let c = reworded::change(said, reply, "");
+        assert!(c.kept * 2 > c.said && c.added == 0, "{c:?}");
+        assert_eq!(drafted(&basic(said), reply), tidy(said));
+    }
+
+    /// Every said word is still there, so only the words nobody said tell it.
+    #[test]
+    fn a_stretch_nobody_said_keeps_the_words() {
+        let said = "the plumber came this morning and fixed the tap in the kitchen then the team moved the desks to the back room and tested the lights before lunch";
+        let reply = "The plumber came this morning and fixed the tap in the kitchen. Everyone present welcomed this excellent progress. Then the team moved the desks to the back room and tested the lights before lunch.";
+        let c = reworded::change(said, reply, "");
+        assert_eq!((c.lost, c.kept), (0, c.said), "nothing said is missing");
+        assert_eq!(drafted(&basic(said), reply), tidy(said));
+        let plain = reply.replace(" Everyone present welcomed this excellent progress.", "");
+        assert_eq!(drafted(&basic(said), &plain), plain);
+    }
+
+    #[test]
+    fn a_reply_that_does_what_was_dictated_keeps_the_words() {
+        let said = format!("{REQUEST} {NOTE}");
+        assert!(
+            !lost_words(&said, &format!("Summarize the note below. {SUMMARY}")),
+            "no count of words tells it"
+        );
+        assert_eq!(
+            drafted(
+                &basic(&said),
+                &format!("Summarize the note below. {SUMMARY}")
+            ),
+            tidy(&said)
+        );
+        // The note alone, retold.
+        assert_eq!(drafted(&basic(NOTE), SUMMARY), tidy(NOTE));
+    }
+
+    #[test]
+    fn an_email_that_mentions_a_summary_is_edited_as_ever() {
+        let said =
+            "um hi Dana I read the the summary you sent and uh it looks good to me so please \
+                    send the final version to Omar on Thursday no on Friday thanks";
+        let edit = "Hi Dana, I read the summary you sent and it looks good to me. Please send the \
+                    final version to Omar on Friday. Thanks!";
+        assert_eq!(drafted(&basic(said), edit), edit);
+    }
+
+    #[test]
+    fn what_a_light_edit_may_do_stands() {
+        for (said, edit) in [
+            ("um we need uh twenty five chairs and and four tables by nine fifteen", "We need 25 chairs and 4 tables by 9:15."),
+            ("um push it to git hub and open vs code then check the re read page", "Push it to GitHub and open VS Code, then check the reread page."),
+            ("um we should organise the catalogue and it sounds good", "We should organize the catalog, and it sounded good."),
+            ("the kettle is broken again ugh it is always something with that kettle bear with me here whatever can someone buy a new one before the guests come", "The kettle is broken again. Can someone buy a new one before the guests come?"),
+        ] {
+            assert_eq!(drafted(&basic(said), edit), edit);
+        }
+    }
+
+    /// The user's own rules and past comments may ask for new words, never for most of theirs to go.
+    #[test]
+    fn a_rule_may_add_words_but_not_lose_the_dictation() {
+        let mut i =
+            basic("the parcel for Dana is at the front desk and she can fetch it until five today");
+        i.rules = "End every message with a warm regards line from the front office team.".into();
+        let edit = "The parcel for Dana is at the front desk and she can fetch it until five today. Warm regards from the whole front office team.";
+        assert_eq!(drafted(&i, edit), edit);
+        let mut i = basic(&format!("{REQUEST} {NOTE}"));
+        i.rules = "Write short sentences.".into();
+        assert_eq!(
+            drafted(&i, &format!("{SUMMARY} {SUMMARY}")),
+            tidy(&i.dictation)
+        );
+    }
+
+    /// A change the user asked for by voice (a context) or by comment is not a light edit.
+    /// The user's rules are about how the words are written: a sentence nobody said is no part of them.
+    #[test]
+    fn with_rules_an_invented_sentence_still_keeps_the_words() {
+        let said =
+            "um the parcel for Dana is at the front desk and she can fetch it until five today";
+        let edit =
+            "The parcel for Dana is at the front desk and she can fetch it until five today.";
+        let invented = "Management has confirmed that every resident will receive compensation once the ongoing renovation finally reaches completion around early autumn.";
+        let past = comment(1, "shorter sentences please");
+        for (rules, comments) in [("Write short sentences.", vec![]), ("", vec![past])] {
+            let mut i = basic(said);
+            (i.rules, i.comments) = (rules.into(), comments);
+            assert_eq!(drafted(&i, &format!("{edit} {invented}")), tidy(said));
+            assert_eq!(drafted(&i, &format!("{invented} {edit}")), tidy(said));
+            assert_eq!(drafted(&i, edit), edit);
+        }
+    }
+
+    /// "Good" opens a greeting only before a time of day: this claim is made of words that were said.
+    #[test]
+    fn good_only_opens_a_time_of_day() {
+        let mut i = basic(
+            "um tell Omar the news that the old order was cancelled and a new one is on its way",
+        );
+        i.rules = "Write short sentences.".into();
+        let edit =
+            "Tell Omar the news that the old order was cancelled and a new one is on its way.";
+        assert_eq!(
+            drafted(&i, &format!("Good news, order cancelled. {edit}")),
+            tidy(&i.dictation)
+        );
+        let greeted = format!("Good morning all, {edit}");
+        assert_eq!(drafted(&i, &greeted), greeted);
+    }
+
+    /// A rule's words may open or close the message. In the middle they are words nobody said, with
+    /// the room for small substitutions every edit has.
+    #[test]
+    fn a_rule_repeated_in_the_middle_keeps_the_words() {
+        let mut i = basic(
+            "um the customers get the parcel at the front desk and they can fetch it until five today",
+        );
+        i.rules = "Say clients, never customers. Mention our friendly opening hours.".into();
+        let edit =
+            "The clients get the parcel at the front desk and they can fetch it until five today.";
+        assert_eq!(drafted(&i, edit), edit);
+        let echoed = edit.replace(
+            " and they",
+            ". Mention our friendly opening hours. And they",
+        );
+        assert_eq!(drafted(&i, &echoed), tidy(&i.dictation));
+    }
+
+    /// What a rule may add: its own words, and a short greeting and sign-off at the very ends.
+    #[test]
+    fn with_rules_a_greeting_and_a_sign_off_stand() {
+        let mut i =
+            basic("um the parcel is at the front desk and you can fetch it until five on Friday");
+        i.rules = "Write every message as a polite note, signed Clara Voss.".into();
+        let edit = "The parcel is at the front desk and you can fetch it until five on Friday.";
+        for ok in [
+            format!("Good morning everyone, {edit}"),
+            format!("Dear Clara, {edit}"),
+            format!("{edit} Kind regards, Clara Voss"),
+            format!("Hi all, {edit} Many thanks, Clara"),
+        ] {
+            assert_eq!(drafted(&i, &ok), ok);
+        }
+        for no in [
+            format!("Dear Doctor Lee, sadly we failed again. {edit}"),
+            format!("{edit} Kind regards and apologies for yesterday's mess, Clara Voss"),
+            format!("{edit} Somebody already paid everything yesterday."),
+            format!("{edit} Thanks again, many thanks all, and very best wishes"),
+            format!("{edit} Thanks, pay today"),
+            format!("{edit} Best cancel the order"),
+            format!("Good news, it's cancelled. {edit}"),
+            format!("Dear Doctor Lee, {edit}"),
+            edit.replace(" and you", ", thanks dearest Clara Voss, and you"),
+        ] {
+            assert_eq!(drafted(&i, &no), tidy(&i.dictation), "{no}");
+        }
+        // Without a rule nobody asked for a greeting of four new words.
+        let plain = basic(&i.dictation);
+        assert_eq!(
+            drafted(&plain, &format!("{edit} Kind regards, Clara Voss")),
+            tidy(&plain.dictation)
+        );
+    }
+
+    #[test]
+    fn a_change_the_user_asked_for_is_left_alone() {
+        let mut i = basic(NOTE);
+        i.context = Some("Make it a short summary".into());
+        assert_eq!(drafted(&i, SUMMARY), SUMMARY);
+        let mut i = basic(NOTE);
+        i.kind = Kind::Comment {
+            draft: NOTE.into(),
+            comment: "summarize it".into(),
+        };
+        assert_eq!(drafted(&i, SUMMARY), SUMMARY);
+        let mut i = basic(NOTE);
+        (i.kind, i.mode) = (Kind::Mode, "notes".into());
+        assert_eq!(drafted(&i, SUMMARY), SUMMARY);
     }
 }

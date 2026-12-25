@@ -547,7 +547,9 @@ pub fn check_items(m: &Meeting, s: &Summary) -> Vec<(String, String)> {
 
 /// Decision 157: the speaker a summary line credits with a proposal: the last one named before its
 /// first "proposed", "suggested" or "recommended" (any tense), not as a possessive ("Lena's
-/// recruiter"). None when the line credits no proposal or names no speaker before it.
+/// recruiter"). A passive one ("was suggested") is credited to the name after "by" in its clause,
+/// else to the name the line opens with as "Name:". None when the line credits no proposal or names
+/// no speaker so.
 pub fn credited(line: &str, named: &[Named]) -> Option<String> {
     const VERBS: &[&str] = &[
         "proposed",
@@ -568,7 +570,7 @@ pub fn credited(line: &str, named: &[Named]) -> Option<String> {
     let v = toks
         .iter()
         .position(|w| VERBS.contains(&bare(w).as_str()))?;
-    toks[..v].iter().rev().find_map(|w| {
+    let speaker = |w: &&str| {
         if w.ends_with("'s") || w.ends_with("\u{2019}s") {
             return None;
         }
@@ -577,6 +579,29 @@ pub fn credited(line: &str, named: &[Named]) -> Option<String> {
             .iter()
             .find(|n| n.name.to_lowercase() == b)
             .map(|n| n.name.clone())
+    };
+    // "was suggested", "had been also proposed": the one before may not be the one who did it.
+    let helper = |w: &str| ["was", "were", "been"].contains(&bare(w).as_str());
+    let adverb = |w: &str| {
+        let w = bare(w);
+        w.ends_with("ly") || ["also", "then", "later"].contains(&w.as_str())
+    };
+    let passive = bare(toks[v]).ends_with("ed")
+        && (v >= 1 && helper(toks[v - 1]) || v >= 2 && adverb(toks[v - 1]) && helper(toks[v - 2]));
+    if !passive {
+        return toks[..v].iter().rev().find_map(speaker);
+    }
+    let end = (v..toks.len())
+        .find(|&i| toks[i].ends_with([',', ';', '.']))
+        .map_or(toks.len(), |i| i + 1);
+    let by = toks[v..end]
+        .windows(2)
+        .find_map(|w| (bare(w[0]) == "by").then(|| speaker(&w[1])).flatten());
+    by.or_else(|| {
+        toks.iter()
+            .find(|w| w.chars().any(char::is_alphabetic) && !w.starts_with('['))
+            .filter(|w| w.ends_with(':'))
+            .and_then(speaker)
     })
 }
 

@@ -35,7 +35,7 @@ if (-not $vs) { $missing += "Visual Studio Build Tools with the C++ part: $again
 $models = if ($env:WHISPER_MODELS) { $env:WHISPER_MODELS } else { Join-Path $env:USERPROFILE 'Whisper-models' }
 $lib = Join-Path $models 'sherpa-onnx-lib-v2.0.3\sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib\lib'
 if (-not (Test-Path (Join-Path $lib 'sherpa-onnx-c-api.lib'))) {
-    $missing += 'The models (README, step 3): powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1'
+    $missing += 'The models (README, step 3): powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1 (everything), or add -Set Speech for the speech models only'
 }
 
 if ($missing) {

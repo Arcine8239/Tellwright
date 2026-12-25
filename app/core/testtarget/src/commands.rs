@@ -4,6 +4,8 @@
 //! while testtarget's own window is the foreground window, checked right before the key is sent;
 //! d192). A refused `esc` names only the foreground window's process image (`chrome.exe`), never
 //! its title or class: a title can hold the user's private text, and the room reads these replies.
+//! `f24` replies how many F24 releases the window has received, so a desktop test knows its own
+//! tap has arrived.
 
 /// What the commands need from the window; the real one is Win32, the tests' a fake.
 pub trait Window {
@@ -18,6 +20,8 @@ pub trait Window {
     /// One Esc press and release, only if [`esc_allowed`] says so for the foreground window right
     /// now; otherwise nothing is sent and the refusal is returned.
     fn press_esc(&self) -> Result<(), String>;
+    /// How many F24 releases the window has received.
+    fn f24_seen(&self) -> u32;
 }
 
 /// The reply line for one command line.
@@ -48,7 +52,8 @@ pub fn handle(line: &str, w: &impl Window) -> String {
             Ok(()) => "ok esc".into(),
             Err(why) => why,
         },
-        _ => "error: the commands are front, text, enter and esc".into(),
+        "f24" => format!("f24 {}", w.f24_seen()),
+        _ => "error: the commands are front, text, enter, esc and f24".into(),
     }
 }
 
@@ -107,6 +112,7 @@ mod tests {
         text: Option<String>,
         enters: Cell<u32>,
         escs: Cell<u32>,
+        f24s: u32,
         /// The process of the window in front when it isn't testtarget.
         other_process: Option<String>,
     }
@@ -138,6 +144,9 @@ mod tests {
             self.escs.set(self.escs.get() + 1);
             Ok(())
         }
+        fn f24_seen(&self) -> u32 {
+            self.f24s
+        }
     }
 
     fn fake(front: bool, allowed: bool) -> Fake {
@@ -147,6 +156,7 @@ mod tests {
             text: Some("Hello there.\r\nSecond line \\ end".into()),
             enters: Cell::new(0),
             escs: Cell::new(0),
+            f24s: 2,
             other_process: Some("explorer.exe".into()),
         }
     }
@@ -182,6 +192,11 @@ mod tests {
         let mut none = fake(false, false);
         none.text = None;
         assert!(handle("text", &none).starts_with("error:"));
+    }
+
+    #[test]
+    fn f24_replies_with_how_many_arrived() {
+        assert_eq!(handle("f24\r", &fake(false, false)), "f24 2");
     }
 
     #[test]

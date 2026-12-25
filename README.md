@@ -34,14 +34,15 @@ Your voice is turned into text on your own computer. English only.
 </details>
 
 **On this page:** [Is my data private?](#is-my-data-private) · [Before you start](#before-you-start) ·
-[Install it](#install-it) · [The first run](#the-first-run) · [First use](#first-use) · [Adding a key](#adding-a-key) ·
+[Download it](#download-it) ·
+[Build it from the code](#build-it-from-the-code) · [The first run](#the-first-run) · [First use](#first-use) · [Adding a key](#adding-a-key) ·
 [Your own model](#using-your-own-model-ollama-lm-studio) · [Updating](#updating) · [Uninstalling](#uninstalling) ·
 [Common problems](#common-problems) · [For developers](#for-developers) · [What has been run](#what-has-been-run) ·
 [Licence](#licence-and-credits)
 
 ## Is my data private?
 
-With the Full download, dictation, writing and meetings run on your PC. With the Speech download (step 3), your voice
+With the full set of models, dictation, writing and meetings run on your PC. With the speech models only, your voice
 is still turned into text on your PC, but writing is done by your own server or an online provider you set up: an
 online provider is sent the text it works on.
 
@@ -59,9 +60,79 @@ Every other feature goes online only if you switch that feature yourself, and th
   for meetings with little else open; 32 GB is comfortable, and the only size tested
   ([what each download needs](#3-choose-where-the-ai-runs)). Only built-in AMD graphics has been tried; other hardware
   is untested.
-- An internet connection for the downloads, and time: there is no ready-made installer, so you build it yourself.
+- An internet connection for the downloads. There is a ready-made installer ([Download it](#download-it)); you can also
+  [build it from the code](#build-it-from-the-code).
 
-## Install it
+## Download it
+
+There is a ready-made installer for Windows 11, 64-bit. You need no developer tools: it brings the programs it runs on.
+The models are not in it; you download them from inside the app.
+
+**Not yet tried by a person:** dictation and the writing models on a PC set up from this installer.
+
+### 1. Get the installer
+
+On the [Releases page](https://github.com/Arcine8239/Tellwright/releases), download the file ending in `_x64-setup.exe`.
+
+### 2. Check it
+
+The release gives the installer's SHA-256. In PowerShell:
+
+```powershell
+Get-FileHash "$env:USERPROFILE\Downloads\Tellwright_*_x64-setup.exe" -Algorithm SHA256
+```
+
+The `Hash` it prints must match the one on the release page (capital or small letters do not matter). If it does not,
+delete the file and do not run it.
+
+### 3. Run it
+
+Double-click it. It installs for your user only. It is not signed, so Windows may say "Windows protected your PC": press
+**More info**, then **Run anyway**. If there is no **Run anyway**, Smart App Control is on: it blocks unsigned programs.
+
+### 4. Download the models
+
+Nothing is downloaded until you press the button. At the setup's **Models** step (headed **Get the models**), pick where
+writing runs:
+
+| You choose | The button downloads | Size |
+|---|---|---|
+| **On this PC (recommended)** | the speech and writing models | about 10.4 GB |
+| **Your own server**, **Online** or **Decide later** | the speech models | about 1.8 GB |
+
+The app shows the free space on your drive and, under **More about the models**, each model's licence with links. Read
+them before you press: one is not
+open source (see [What each model costs](#what-each-model-costs)). You can **Pause** and **Resume**. If the connection
+drops, the app tries again by itself for a few minutes; if it still cannot, it shows **Paused**: press **Resume** and it
+carries on where it stopped. The models go to `Whisper-models` in your user folder, or
+the folder the `WHISPER_MODELS` environment variable names. <!-- @@STORED@@ --> Later, **Settings**, **AI models** offers what is
+missing.
+
+### 5. The agent's program
+
+The agent runs a program of Anthropic's that is not in the installer. The setup's agent step and the **Agent** page show
+a **Download 188 MB** button, with the package on npm and Anthropic's **Commercial terms** and **Usage policy** linked
+beside it. It takes about 400 MB on disk. The rest of the app works without it. The agent also needs a key or a server of
+your own ([Adding a key](#adding-a-key)).
+
+### Upgrading from 1.0
+
+Run the new installer; do not uninstall first. Version 1.0 is listed in Windows as **Whisper**. <!-- @@STORED@@ --> The installer
+closes it (it asks first), removes it and puts Tellwright in its place. Your settings, history, meetings, notes, models
+and saved keys stay, and if the app started with Windows, it still does. Its folders and saved keys keep the name
+Whisper. <!-- @@STORED@@ -->
+
+If you use the browser extension for meetings, load it again and pair it again, because its folder has moved. In the app
+open **Meetings**, **Meeting settings**, switch **Browser extension** on if it is off, and press **Show folder**. In
+`chrome://extensions`, remove the old one, turn on **Developer mode**, choose **Load unpacked** and pick that folder.
+The extension's pairing page opens: paste in the **port** and **code** shown in Meeting settings and press
+**Save and test**.
+
+To update later or to remove the app, see [Updating](#updating) and [Uninstalling](#uninstalling).
+
+## Build it from the code
+
+You only need this if you do not use the [ready-made installer](#download-it).
 
 **You need free disk space:** about 30 GB with the Full download, or about 22 GB with the Speech download (step 3), both
 our estimates. The build folder is about 7 GB; the models and the build tools take the rest.
@@ -156,6 +227,8 @@ provider account. To move from Speech to Full later, run the first command: only
 
 #### What each model costs
 
+The ready-made installer brings sherpa-onnx and llama.cpp with it, so with it the app downloads neither.
+
 | Model (licence) | What it does | Downloaded with | Download | Memory loaded, most at work | Graphics |
 |---|---|---|---|---|---|
 | NVIDIA Nemotron Speech Streaming (NVIDIA Open Model License) | live words as you speak | both | 0.46 GB | 0.72, 0.81 GB | not used |
@@ -245,20 +318,18 @@ explorer target\release\bundle\nsis
 Double-click the installer. It installs for your user only. It is not signed, so Windows may say "Windows protected your
 PC": press **More info**, then **Run anyway**.
 
-The installer and Windows still use the app's earlier name, **Whisper**: that is what you will find in the Start menu
-and in **Installed apps**. It is Tellwright.
-
 ## The first run
 
 A short setup asks you to:
 
-1. check your microphone,
-2. choose the keys that start dictation,
-3. see how to ask for changes by voice: while dictating, say “hey whisper” and then what you want changed, <!-- @@STORED@@ -->
-4. choose when work mode turns off (work mode is what loads the models),
-5. let it check the models. If the writing model is not there, choose where writing runs: on this PC (recommended),
-   your own server, online, or decide later,
-6. add a key for the agent (you can skip this).
+1. get the models. Choose where writing runs: on this PC (recommended), your own server, online, or decide later, and
+   press **Download**. The download carries on while you finish the setup,
+2. check your microphone,
+3. see the key that starts dictation (**Ctrl+Alt+D**),
+4. see how to ask for changes by voice: while dictating, say “hey whisper” and then what you want changed, <!-- @@STORED@@ -->
+5. choose when work mode turns off (work mode is what loads the models),
+6. set up the agent: paste your Anthropic API key and download its program (you can skip this),
+7. try a first dictation if you like, and choose whether the app starts with Windows (on unless you switch it off).
 
 Then the app sits by the clock in the taskbar.
 
@@ -284,6 +355,11 @@ These are the keys the app starts with. You can change them in **Dictation**, **
 ## Adding a key
 
 Only needed for the agent, or for a feature you choose to run online. The company that owns the key charges you for use.
+
+For the agent, the quickest way is the setup's **Agent** step: paste your key into **Your Anthropic API key** and press
+**Save key**. Saving the key turns the agent on. You get one at console.anthropic.com, under API keys.
+
+Later, or for another feature:
 
 1. Open **Settings**, **AI models**.
 2. Press **Change** beside the feature.
@@ -315,23 +391,31 @@ For a server on another computer in your home, choose **Another address** and ty
 
 ## Updating
 
-There is no automatic update. In PowerShell, in the code folder:
+There is no automatic update.
 
-```powershell
-git pull
-```
+- **Ready-made installer:** download the newer one, check it, and run it over the old one.
+- **Built from the code:** in PowerShell, in the code folder:
 
-Then do step 4 again and run the new installer over the old one. Your settings and notes stay.
+  ```powershell
+  git pull
+  ```
+
+  Then do step 4 again and run the new installer over the old one.
+
+Your settings and notes stay.
 
 ## Uninstalling
 
-Windows **Settings**, **Apps**, **Installed apps**, find Tellwright (it is listed under its earlier name, Whisper,
-for now), **Uninstall**. <!-- @@STORED@@ --> Three things stay; remove them yourself
-if you want them gone:
+Windows **Settings**, **Apps**, **Installed apps**, **Tellwright**, **Uninstall**. These stay:
 
+- your history, settings and meeting audio, unless you tick **Delete the application data** and then confirm,
 - your notes (the uninstaller tells you where they are),
-- the models, in `Whisper-models` in your user folder, <!-- @@STORED@@ -->
-- saved keys: open **Credential Manager**, **Windows Credentials**, and remove the entries starting `Whisper/ai/`. <!-- @@STORED@@ -->
+- the models and the agent's program, in `Whisper-models` in your user folder, <!-- @@STORED@@ -->
+- saved keys: to remove them, open **Credential Manager**, **Windows Credentials**, and remove the entries starting
+  `Whisper/ai/`. <!-- @@STORED@@ -->
+
+If the app made the browser extension's folder, `Tellwright-meet-extension` in your user folder, uninstalling removes
+the files in it that you have not changed, and the folder if nothing is left. Files you changed or added stay.
 
 ## Common problems
 
@@ -345,7 +429,7 @@ if you want them gone:
 | Windows blocks the installer or the app and offers no "Run anyway" | Smart App Control is on. It blocks unsigned programs. |
 | The microphone is silent | Windows **Settings**, **Privacy & security**, **Microphone**: allow desktop apps. |
 | The dictation keys do nothing | Another app uses the same keys. Pick other keys in the app. |
-| The model download stops | Run the same command again. It carries on. |
+| The model download stops | In the app, press **Resume** (or **Try again**, whichever it shows). With the script, run the same command again. Both carry on. |
 
 ## For developers
 
@@ -365,6 +449,8 @@ if you want them gone:
 
 | Commands | Run? |
 |---|---|
+| The ready-made installer: a first install, an upgrade from 1.0 and uninstalling | Yes, by an automated test that runs it silently on a fresh Windows machine at GitHub. Not yet by a person |
+| The `Get-FileHash` command under [Download it](#download-it) | Not yet |
 | The C++ tools lines (step 4) and `npm.cmd ... ci` | Yes, on the test PC, from a clean copy, in a PowerShell with Windows' default script setting, without a network (`--offline`) |
 | The speech libraries variable (step 4) | Yes, on the test PC |
 | `scripts/setup.ps1` (step 4), which runs `npm.cmd ... tauri build` | Yes, on the test PC: the whole build from a fresh copy of the code, with empty download caches |
@@ -376,9 +462,10 @@ if you want them gone:
 
 ## The agent's terms
 
-The agent is built on the Claude Agent SDK, which is not open source: npm downloads it, and its use is under
-[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). Pointing it at any other server is not covered
-by those pages.
+The agent is built on the Claude Agent SDK, which is not open source, and its use is under
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). Neither the SDK's code nor Anthropic's program
+is in the app: when you press the button, the app downloads Anthropic's own packages. If you build from the code, npm
+also downloads the SDK. Pointing the agent at any other server is not covered by those pages.
 
 Using the agent means using Anthropic's service under their
 [terms](https://www.anthropic.com/legal/commercial-terms) and [usage policy](https://www.anthropic.com/legal/aup).

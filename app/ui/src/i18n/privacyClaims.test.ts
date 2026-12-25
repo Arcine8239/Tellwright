@@ -75,7 +75,8 @@ describe("when the agent asks, said as it is (d332)", () => {
     expect(en.agent.jobs.emptyAsks).toBe(
       "It asks you first before things like sending to people, spending money or changing your accounts or settings. It goes by the button’s name and the page, so watch it on anything that matters. It can remove or rewrite a Dashboard block it made, that you haven’t edited or pinned, without asking, and that can’t be undone.",
     );
-    expect(en.firstrun.agent.lede).toContain(
+    // The agent step carries it lower down, under a short intro (the step's test shows it on screen).
+    expect(en.firstrun.agent.dashboard).toBe(
       "It can remove or rewrite a Dashboard block it made, that you haven't edited or pinned, without asking, and that can't be undone.",
     );
     expect(en.firstrun.welcome.agentBody).toContain("asking first before things like sending or paying.");

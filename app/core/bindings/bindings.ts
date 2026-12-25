@@ -1187,6 +1187,50 @@ async testAiFeature(feature: AiFeature, choice: AiChoice) : Promise<Result<AiTes
 }
 },
 /**
+ * Sizes, free space, licences and where a download stands. Reads names and sizes only.
+ */
+async modelsPlan(set: ModelSet) : Promise<Result<ModelsPlan, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("models_plan", { set }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Starts or resumes the download of `set`.
+ */
+async modelsDownloadStart(set: ModelSet) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("models_download_start", { set }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops after the piece in hand; what came stays for `models_download_start`.
+ */
+async modelsDownloadPause() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("models_download_pause") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The folder to load the browser extension from, brought up to date first.
+ */
+async meetExtensionDir() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("meet_extension_dir") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Starts meeting notes; returns the new meeting's id.
  */
 async meetingStart() : Promise<Result<number, string>> {
@@ -1931,6 +1975,7 @@ agent: AgentEvent,
 agentQuick: QuickRead,
 mainSection: MainSection,
 meeting: MeetingEvent,
+modelsDownload: ModelsDownload,
 noticesChanged: NoticesChanged,
 overlay: OverlayEvent
 }>({
@@ -1938,6 +1983,7 @@ agent: "agent",
 agentQuick: "agent-quick",
 mainSection: "main-section",
 meeting: "meeting",
+modelsDownload: "models-download",
 noticesChanged: "notices-changed",
 overlay: "overlay"
 })
@@ -2218,6 +2264,28 @@ copied: string[];
  * App-owned files the new folder already had, left untouched.
  */
 kept: string[] }
+export type DownloadFail = "no_space" | 
+/**
+ * No connection, or it stalled or was cut off.
+ */
+"offline" | 
+/**
+ * The server said no, or sent the download somewhere that isn't the publisher.
+ */
+"refused" | 
+/**
+ * Failed its size or hash check, or would not unpack.
+ */
+"bad_file" | 
+/**
+ * It could not be written.
+ */
+"disk" | 
+/**
+ * Another download is filling the folder.
+ */
+"busy"
+export type DownloadState = "idle" | "running" | "paused" | "checking" | "unpacking" | "done" | "failed"
 /**
  * t6-26 G12: an element on a web page, as its snapshot names it.
  */
@@ -2520,6 +2588,36 @@ export type MissingKind = "Number" | "Name" | "Negation"
  * One row of the app-to-mode table.
  */
 export type ModeRow = { exe: string; title_contains: string; mode: string; priority: number }
+export type ModelPlanRow = { name: string; bytes: number; licence: string; source_page: string; present: boolean }
+export type ModelSet = 
+/**
+ * Dictation and meetings' speech recognition.
+ */
+"speech" | 
+/**
+ * Speech and the writing models.
+ */
+"full" | 
+/**
+ * The agent's program.
+ */
+"agent"
+/**
+ * Where a download stands: the `models-download` event.
+ */
+export type ModelsDownload = { 
+/**
+ * The set being downloaded, or downloaded last.
+ */
+set: ModelSet | null; state: DownloadState; 
+/**
+ * With `failed` only.
+ */
+reason: DownloadFail | null; done_bytes: number; total_bytes: number; 
+/**
+ * Every speech file of this download is in place: dictation works.
+ */
+speech_ready: boolean }
 /**
  * The models' measured state, for the read-only models page. Fields the app hasn't measured
  * (no recorded launch setting yet, no writer running) are `None`.
@@ -2565,6 +2663,38 @@ final_pass_error: string | null;
  * Meeting transcription's Parakeet and Silero are on disk (d165).
  */
 meeting_speech_present: boolean }
+/**
+ * What a download of a set would take.
+ */
+export type ModelsPlan = { set: ModelSet; 
+/**
+ * The whole set.
+ */
+total_bytes: number; 
+/**
+ * Still to download.
+ */
+left_bytes: number; 
+/**
+ * Free space needed to finish, unpacking included.
+ */
+need_bytes: number; 
+/**
+ * `None` when Windows would not say.
+ */
+free_bytes: number | null; 
+/**
+ * The free space covers `need_bytes`, or Windows would not say how much there is.
+ */
+space_enough: boolean; 
+/**
+ * The PC's memory holds the writing models.
+ */
+memory_enough: boolean; folder: string; models: ModelPlanRow[]; 
+/**
+ * Where a download stands, for a panel opened in the middle of one.
+ */
+download: ModelsDownload }
 /**
  * What became of a deleted meeting's notes when they didn't go to the Recycle Bin (vc-hunt-H5,
  * d183, d189).

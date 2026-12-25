@@ -1,60 +1,29 @@
 // First run's three places for writing, one short row each, or decide later. Only the picked one opens:
-// this PC shows the models and the command; a server of your own or an online service opens the AI
+// this PC shows the models and downloads them; a server of your own or an online service opens the AI
 // models panel, whose one yes saves Writing, the rulesheet and the meeting summaries together. This
 // PC is a pick too: while any of the three runs elsewhere it brings all three back before it shows
-// as picked. Speech always runs on this PC.
-import { Fragment, useState } from "react";
+// as picked. Speech always runs on this PC, so its models are offered whichever place is picked.
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiPanel } from "@/components/settings/ai/AiPanel";
+import { DownloadModels, size } from "@/components/settings/ai/DownloadModels";
+import { downloadApi } from "@/components/settings/ai/download";
 import { aiApi } from "@/components/settings/ai/api";
 import type { AiConfig, AiFeature, AiFeatureInfo } from "@/components/settings/ai/contract";
 import { isRemote, withSource } from "@/components/settings/ai/logic";
 import "@/components/settings/ai/aiModels.css";
 import { Button } from "@/design/primitives";
 
-// app/ai/scripts/fetch-models.ps1; a command, not copy.
-const FETCH = "powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1";
-
 type Place = "pc" | "local_server" | "online";
 /** The other writing features, saved with "writing". */
 const REST: readonly AiFeature[] = ["rulesheet", "meeting_summary"];
-
-/** The command in one block: it wraps only at its spaces, never inside "-NoProfile". */
-function Command() {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="fr-command">
-      <code dir="ltr">
-        {FETCH.split(" ").map((word, i) => (
-          <Fragment key={i}>
-            {i > 0 && " "}
-            <span>{word}</span>
-          </Fragment>
-        ))}
-      </code>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() =>
-          // Refused: the command stays there to select.
-          void navigator.clipboard.writeText(FETCH).then(
-            () => setCopied(true),
-            () => {},
-          )
-        }
-      >
-        {copied ? t("firstrun.agent.copied") : t("common.copy")}
-      </Button>
-    </div>
-  );
-}
 
 export function PlaceChoice({
   config,
   offer,
   speechMissing,
   reload,
+  onDownloaded,
 }: {
   config: AiConfig | null | undefined;
   /** The writing model is missing: the places are shown, not one button away. */
@@ -62,6 +31,8 @@ export function PlaceChoice({
   /** A speech model is missing too, so this PC costs the whole download. */
   speechMissing: boolean;
   reload: () => Promise<void>;
+  /** A download has finished: look for the models again. */
+  onDownloaded: () => void;
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
@@ -80,6 +51,40 @@ export function PlaceChoice({
   );
   const done = saved && writing !== undefined && isRemote(writing.choice.source);
   const shown = offer || opened;
+
+  /** What This PC would still fetch, from the same plan its Download button reads. */
+  const [left, setLeft] = useState<number>();
+  /** Why this PC can't take the writing models, once the core has said. */
+  const [short, setShort] = useState<"memory" | "space" | null>(null);
+  // Nothing picked elsewhere yet: then This PC is picked for them, if it can take the writing models.
+  const untouched =
+    offer && writing?.choice.source === "builtin" && rest.every((i) => i.choice.source === "builtin");
+  useEffect(() => {
+    if (!offer) return;
+    let live = true;
+    void downloadApi
+      .plan("full")
+      .then((p) => {
+        if (!live) return;
+        if (p?.left_bytes > 0) setLeft(p.left_bytes);
+        // Nothing is picked for someone who has chosen elsewhere, and no reason is given for it.
+        if (!untouched) return;
+        // A download of this PC's set already going (another step and back, a restart) opens it, with
+        // its Pause.
+        const going = p?.download?.set === "full" && p.download.state !== "idle" && p.download.state !== "done";
+        if (going) setPicked((was) => was ?? "pc");
+        else if (p?.memory_enough === false) setShort("memory");
+        else if (p?.space_enough === false) setShort("space");
+        // Opened only: the choice is already built in, so nothing is saved. Theirs, if made, stays.
+        else if (p?.memory_enough && p.space_enough) setPicked((was) => was ?? "pc");
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [offer, untouched]);
+  // This PC's details hold the full set, which has the speech models in it.
+  const hereOpen = !done && !later && shown && picked === "pc";
 
   const pickHere = async () => {
     const away = [writing, ...rest].filter(
@@ -102,7 +107,7 @@ export function PlaceChoice({
     setPicked("pc");
   };
 
-  const row = (place: Place, title: string, body: string, cost: string | null) => (
+  const row = (place: Place, title: string, body: string | null, cost: string | null) => (
     <button
       type="button"
       className="fr-place"
@@ -110,7 +115,7 @@ export function PlaceChoice({
       data-on={picked === place ? "" : undefined}
       aria-expanded={place === "pc" ? picked === "pc" : undefined}
       aria-haspopup={place === "pc" ? undefined : "dialog"}
-      disabled={busy || (place !== "pc" && !writing)}
+      disabled={busy || !writing}
       onClick={() => {
         setStillAt(null);
         if (place === "pc") return void pickHere();
@@ -118,10 +123,10 @@ export function PlaceChoice({
         setPanel(place);
       }}
     >
-      {/* The cost sits beside the name, so a row is two lines and all three show at the smallest window. */}
+      {/* Short, so all the choices and the Download button show at the smallest window. */}
       <strong>{title}</strong>
       {cost && <span className="fr-place-cost">{cost}</span>}
-      <span className="fr-place-body">{body}</span>
+      {body && <span className="fr-place-body">{body}</span>}
     </button>
   );
 
@@ -141,12 +146,13 @@ export function PlaceChoice({
           ) : (
             shown && (
               <>
+                {offer && short !== null && <p className="fr-note">{t(`firstrun.place.tooBig.${short}`)}</p>}
                 {row(
                   "pc",
                   t("firstrun.place.pcTitle"),
                   t("firstrun.place.pcBody"),
-                  // A cost only while something is left to download.
-                  offer ? t(speechMissing ? "firstrun.place.pcCostAll" : "firstrun.place.pcCost") : null,
+                  // One size on the page: open, the Download button says it.
+                  offer && picked !== "pc" && left !== undefined ? t("firstrun.place.pcCost", { size: size(left) }) : null,
                 )}
                 {stillAt !== null && (
                   <p className="fr-note w-field__error" role="alert">
@@ -156,12 +162,13 @@ export function PlaceChoice({
                 {picked === "pc" && (
                   <div className="fr-place-details">
                     <p>{t("firstrun.place.pcModel")}</p>
-                    <p>{t("firstrun.place.pcCommand")}</p>
-                    <Command />
+                    <DownloadModels set="full" onDone={onDownloaded} compact more={<p className="w-hint">{t("firstrun.place.pcModelMore")}</p>} />
                   </div>
                 )}
-                {row("local_server", t("firstrun.place.serverTitle"), t("firstrun.place.serverBody"), t("firstrun.place.serverCost"))}
-                {row("online", t("firstrun.place.onlineTitle"), t("firstrun.place.onlineBody"), t("firstrun.place.onlineCost"))}
+                <div className="fr-place-pair">
+                  {row("local_server", t("firstrun.place.serverTitle"), null, t("firstrun.place.serverCost"))}
+                  {row("online", t("firstrun.place.onlineTitle"), null, t("firstrun.place.onlineCost"))}
+                </div>
               </>
             )
           )}
@@ -182,6 +189,13 @@ export function PlaceChoice({
               {t("firstrun.place.later")}
             </Button>
           )}
+        </div>
+      )}
+
+      {speechMissing && !hereOpen && (
+        <div className="fr-places">
+          <p className="fr-note">{t("firstrun.place.speechToo")}</p>
+          <DownloadModels set="speech" onDone={onDownloaded} compact />
         </div>
       )}
 

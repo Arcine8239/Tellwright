@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy } from "lucide-react";
-import { resolveResource } from "@tauri-apps/api/path";
+import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { ExtensionState, Pairing } from "@/bindings";
 import { ipc } from "@/ipc";
@@ -54,39 +54,37 @@ const CopyField = ({ label, value }: { label: string; value: string }) => {
   );
 };
 
-/** The browser extension the installer carries (d281). The folder is the manifest's. */
-const EXTENSION_MANIFEST = "resources/meet-extension/manifest.json";
-
-/** Where the shipped extension is and how to load it. Nothing shows until the path is known. */
+/** Where the browser extension is and how to load it. The core keeps a copy in one folder outside the install,
+ *  so an update doesn't break what Chrome has loaded. Nothing shows until the folder is known. */
 const ExtensionFolder = () => {
   const { t } = useTranslation();
-  const [manifest, setManifest] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    resolveResource(EXTENSION_MANIFEST)
+    invoke<string>("meet_extension_dir")
       // Windows can answer with its verbatim `\\?\` prefix, which Chrome's folder dialog doesn't take.
-      .then((p) => live && setManifest(p.replace(/^\\\\\?\\/, "")))
+      .then((p) => live && setFolder(p.replace(/^\\\\\?\\/, "")))
       .catch((e) => logError("extension folder", e));
     return () => {
       live = false;
     };
   }, []);
 
-  if (!manifest) return null;
+  if (!folder) return null;
   return (
     <>
       <p className="w-hint max-w-[60ch]">{t("meetings.prefs.extensionInstall")}</p>
       <Surface className="divide-y divide-w-edge">
-        <CopyField label={t("meetings.prefs.extensionFolder")} value={manifest.replace(/[\\/]manifest\.json$/, "")} />
+        <CopyField label={t("meetings.prefs.extensionFolder")} value={folder} />
       </Surface>
       <div>
         <Button
           size="sm"
           onClick={async () => {
             try {
-              await revealItemInDir(manifest);
+              await revealItemInDir(`${folder}\\manifest.json`);
               setFailed(false);
             } catch (e) {
               logError("show the extension folder", e);

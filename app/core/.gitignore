@@ -13,6 +13,10 @@ resources/meet-extension/
 # to the install root via tauri.windows.conf.json.
 /sherpa-libs/
 
+# llama.cpp and the Visual C++ runtime, staged by scripts/release/build.ps1 for the downloaded installer
+# and bundled by tauri.release.conf.json.
+/shipped/
+
 # Generated before `tauri build` by scripts/licences/third-party-deps.mjs (decision 78 g); a plain
 # cargo build gets a stub from build.rs. Bundled to the install root via tauri.windows.conf.json.
 /THIRD-PARTY-DEPENDENCIES.md

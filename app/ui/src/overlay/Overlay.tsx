@@ -326,7 +326,7 @@ export default function Overlay() {
     takeEnter,
   });
   forgetRects.current = useInteractiveRects(rootRef, state);
-  const still = useNoFrames(state);
+  const still = useNoFrames(state, exiting, localError, workAsk, editing, windowFocused, dismissed, dropped, lineKeys);
 
   if (!state.visible) return <div ref={rootRef} data-testid="overlay-root" data-view="hidden" />;
 
@@ -1306,32 +1306,32 @@ const FRAME_WAIT_MS = 150;
  * must never be what makes something visible: after each change a frame is asked for, and if none
  * comes a plain timer says so and the CSS ends every motion at once (`data-still`).
  */
-function useNoFrames(change: unknown): boolean {
+function useNoFrames(...changes: unknown[]): boolean {
   const [none, setNone] = useState(false);
-  const pending = useRef(0);
+  const waiting = useRef(new Set<number>());
   useEffect(() => {
-    // One check at a time: a stream of changes must not keep putting it off.
-    if (pending.current) return;
+    // Every change has a check of its own, so an earlier one's frame can't answer for it. No check
+    // is cleared by a later change, so a stream of changes can't keep putting one off.
     const timer = window.setTimeout(() => {
-      pending.current = 0;
+      waiting.current.delete(timer);
       setNone(true);
     }, FRAME_WAIT_MS);
-    pending.current = timer;
+    waiting.current.add(timer);
     requestAnimationFrame(() => {
       // A late frame changes nothing: what was ended stays ended until the next change.
-      if (pending.current !== timer) return;
+      if (!waiting.current.delete(timer)) return;
       clearTimeout(timer);
-      pending.current = 0;
       setNone(false);
     });
-  }, [change]);
-  useEffect(
-    () => () => {
-      clearTimeout(pending.current);
-      pending.current = 0;
-    },
-    [],
-  );
+    // The same number of values on every render.
+  }, changes);
+  useEffect(() => {
+    const timers = waiting.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
   return none;
 }
 

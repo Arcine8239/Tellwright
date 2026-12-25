@@ -190,3 +190,28 @@ div:has(> .ai-panel) {
   gap: var(--w-space-3);
   color: var(--w-ink-soft);
 }
+
+/* The model download: what it takes, then how far it is. */
+.ai-download { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ai-download p { margin: 0; }
+.ai-download .w-progress { align-self: stretch; }
+.ai-licences ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+.ai-licences li { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--w-ink-soft); overflow-wrap: anywhere; }
+.ai-link { padding: 0; border: 0; background: none; font: inherit; color: var(--w-ink); text-decoration: underline; cursor: pointer; }
+
+/* The download's line, in setup's rail and the app's top strip. */
+.dl-line { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-top: 12px; font-size: var(--w-text-label); line-height: var(--w-leading-body); text-align: start; }
+.dl-line .ai-link { text-align: start; }
+
+/* Setup at the smallest window: the free space beside the button, the small print behind one line. */
+.ai-download__go { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.ai-more summary { cursor: pointer; color: var(--w-ink-soft); font-size: var(--w-text-label); width: fit-content; }
+.ai-more[open] summary { margin-bottom: 8px; }
+
+/* A download as a card of its own: its title, state, words and button together. */
+.ai-card { box-sizing: border-box; width: 100%; padding: 16px 20px; border: 1px solid transparent; border-radius: var(--w-radius-lg); background: var(--w-sunken); }
+.ai-card h2 { margin: 0 0 4px; font-size: var(--w-text-lead); }
+.ai-card p { margin: 0 0 8px; }
+.ai-page > .ai-card { margin-bottom: 16px; }
+.ai-terms { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--w-text-label); }
+.ai-terms .ai-link { font-size: inherit; }

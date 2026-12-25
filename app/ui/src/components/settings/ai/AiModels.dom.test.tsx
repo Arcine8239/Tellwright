@@ -15,6 +15,21 @@ const h = vi.hoisted(() => ({
   keyError: null as unknown,
   saveError: null as unknown,
   config: null as unknown,
+  planned: [] as string[],
+}));
+vi.mock("./download", () => ({
+  downloadApi: {
+    plan: async (set: string) => {
+      h.planned.push(set);
+      return {
+        set, total_bytes: 10.45e9, left_bytes: 1e9, need_bytes: 1e9, free_bytes: 100e9, folder: "Whisper-models",
+        models: [], download: { set: null, state: "idle", reason: null, done_bytes: 0, total_bytes: 0 },
+      };
+    },
+    start: async () => {},
+    pause: async () => {},
+    onChanged: async () => () => {},
+  },
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: async () => null }));
@@ -99,6 +114,7 @@ beforeEach(async () => {
   h.keyError = null;
   h.saveError = null;
   h.config = CONFIG;
+  h.planned = [];
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -362,5 +378,83 @@ describe("Use for all", () => {
     h.saveError = null;
     await click(A.useForAllYes);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe("A built-in model that isn't here yet", () => {
+  const missing = { state: "not_available" as const };
+  const show = async (features: AiFeatureInfo[]) => {
+    h.config = { ...CONFIG, features };
+    await act(async () => root.render(<AiModelsSettings key="again" />));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  };
+
+  it("a writing model missing offers the full set", async () => {
+    await show([info("writing", builtin, missing), info("final_speech", builtin, missing)]);
+    expect(h.planned).toEqual(["full"]);
+    expect(document.body.textContent).toContain(en.aiModels.download.start.replace("{{size}}", "1 GB"));
+  });
+
+  it("only speech missing offers the speech set", async () => {
+    await show([info("writing"), info("meeting_speech", builtin, missing)]);
+    expect(h.planned).toEqual(["speech"]);
+  });
+
+  it("writing that runs elsewhere doesn't ask for the writing models", async () => {
+    const elsewhere = { ...builtin, source: "online" as const, provider: "openai", model: "m" };
+    await show([info("writing", elsewhere, missing), info("final_speech", builtin, missing)]);
+    expect(h.planned).toEqual(["speech"]);
+  });
+
+  it("a model file of your own that is gone isn't something to download", async () => {
+    await show([info("writing", { ...builtin, gguf_path: "D:\\mine.gguf" }, missing)]);
+    expect(h.planned).toEqual([]);
+  });
+
+  it("with everything here nothing is asked", async () => {
+    await show(CONFIG.features);
+    expect(h.planned).toEqual([]);
+  });
+
+  it("with an agent in use, its program is offered too", async () => {
+    await show([info("writing"), info("agent", { ...builtin, source: "online", provider: "openai" })]);
+    expect(h.planned).toEqual(["agent"]);
+  });
+
+  it("with the agent off, its program isn't asked about", async () => {
+    await show([info("writing"), info("agent", { ...builtin, source: "off" as const })]);
+    expect(h.planned).toEqual([]);
+  });
+});
+
+describe("The agent on a server or model that isn't Anthropic's", () => {
+  it("says Anthropic doesn't support it", async () => {
+    // happy-dom looks the model box's list up with an unescaped selector, which React's ids break.
+    const list = vi.spyOn(HTMLInputElement.prototype, "list", "get").mockReturnValue(null);
+    const own = { ...builtin, source: "local_server" as const, provider: "custom", base_url: "http://127.0.0.1:9/v1" };
+    h.config = { ...CONFIG, features: [info("agent", own, { sources: ["local_server", "online"] })] };
+    await act(async () => root.render(<AiModelsSettings key="agent" />));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    await click(A.changeNamed.replace("{{feature}}", A.feature.agent.name));
+    expect(document.body.textContent).toContain(A.notTested);
+    expect(A.notTested).toContain("Anthropic doesn't support it");
+    list.mockRestore();
+  });
+});
+
+describe("The two downloads", () => {
+  it("stand apart, each a card with its own title", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    h.config = { ...CONFIG, features: [info("writing", builtin, { state: "not_available" }), info("agent")] };
+    await act(async () => root.render(<AiModelsSettings />));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect([...host.querySelectorAll(".ai-card h2")].map((e) => e.textContent)).toEqual([
+      A.download.titleModels,
+      A.download.titleAgent,
+    ]);
+    act(() => root.unmount());
+    host.remove();
   });
 });

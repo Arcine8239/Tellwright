@@ -2,6 +2,8 @@ import React from "react";
 
 import NoticeChip from "./NoticeChip";
 import { KeepDictationsIndicator } from "./KeepDictationsIndicator";
+import { openSection } from "@/app/sectionNav";
+import { DownloadLine } from "@/components/settings/ai/DownloadLine";
 import "../shell/shell.css";
 
 /** The panel's top edge: what needs saying, and nothing at all when nothing does. */
@@ -11,6 +13,7 @@ const Footer: React.FC = () => (
     {/* While the user keeps their last dictations, this says so (CoS ruling, VB LM-M2). */}
     <KeepDictationsIndicator />
     <NoticeChip />
+    <DownloadLine onOpen={() => openSection("aimodels")} />
   </div>
 );
 

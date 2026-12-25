@@ -17,7 +17,8 @@ describe("the extension ships with the app", () => {
 
   it("its build writes the folder Settings points at", () => {
     expect(read("ui/ext-meet/build.mjs")).toMatch(/core["', )]+["']resources["', )]+["']meet-extension/);
-    expect(read("ui/src/app/meetings/MeetingSettings.tsx")).toContain("resources/meet-extension/manifest.json");
+    // Settings asks the core, which copies that folder to a fixed one and answers with it.
+    expect(read("ui/src/app/meetings/MeetingSettings.tsx")).toContain("meet_extension_dir");
   });
 
   it("the built copy is not committed", () => {

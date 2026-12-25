@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "shipped/llama": "llama",
+      "shipped/vc": "."
+    }
+  }
+}

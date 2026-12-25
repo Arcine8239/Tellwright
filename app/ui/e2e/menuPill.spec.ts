@@ -24,11 +24,11 @@ test("scrolled, the pill shrinks to its tile and the page starts beside it", asy
   expect(words.x).toBeGreaterThanOrEqual(tile.x + tile.width);
 });
 
-// The app starts on General, low in the list, and the menu gives its current page the focus as it
+// On General, low in the list, the menu gives its current page the focus as it
 // opens. The box is still a pill then: a list scrolled to show that item slides back as the box grows,
 // and a press on an item that is sliding lands on nothing.
 test("the list stays where it is while the menu opens", async ({ page }) => {
-  await mockTauri(page, { get_app_settings: { onboarding_completed: true, selected_model: "", bindings: {} } });
+  await mockTauri(page, { get_app_settings: { onboarding_completed: true, selected_model: "", bindings: {} }, take_main_section: "general" });
   await page.goto("/");
   await expect(menuPill(page)).toHaveText(/Settings/);
   const most = await page.evaluate(async () => {

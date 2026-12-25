@@ -380,6 +380,9 @@ The agent is built on the Claude Agent SDK, which is not open source: npm downlo
 [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). Pointing it at any other server is not covered
 by those pages.
 
+Using the agent means using Anthropic's service under their
+[terms](https://www.anthropic.com/legal/commercial-terms) and [usage policy](https://www.anthropic.com/legal/aup).
+
 ## Licence and credits
 
 Created by Kshitij Mutyala.

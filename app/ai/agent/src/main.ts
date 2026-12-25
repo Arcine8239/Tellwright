@@ -1,11 +1,12 @@
 // Whisper's agent sidecar: runs each job through the Claude Agent SDK behind the approval gate,
 // talking to the core over newline-delimited JSON on stdin/stdout. Run: node src/main.ts --data <data_dir>
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, realpathSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { query, type CanUseTool, type HookCallback, type Options, type Query, type SDKResultMessage, type SDKSystemMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, HookCallback, Options, Query, SDKResultMessage, SDKSystemMessage } from "@anthropic-ai/claude-agent-sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { quotedName, ALLOWED_MODELS, hashInput, HAIKU, judge, makeGate, needsSignIn, elementWhere, isNewDocument, newCtx, noteRead, pageOf, sessionOf, summarize, shownText, visible, elementLabel, detailOf, isPageRead, MAX_DETAIL, type BlockInfo, type BlockLookup, type Ctx, type NoteLookup, type Pending, type Shortcut } from "./gate.ts";
@@ -36,6 +37,7 @@ const ENV_KEYS = [
   "SYSTEMROOT",
   "ANTHROPIC_API_KEY",
   "CLAUDE_CONFIG_DIR",
+  "LOCALAPPDATA",
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
   "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
   "CLAUDE_CODE_DISABLE_ATTACHMENTS",
@@ -69,6 +71,60 @@ export function baseUrlAllowed(url: string | undefined, testStub = false, own?: 
 }
 const SHUTDOWN_GRACE_MS = 15_000;
 
+// The app hashes claude.exe and sdk.mjs at every start and holds them open (core agent/sidecar.rs).
+// A file added to their folder after that would be loaded when the program next starts, so the folder
+// is listed before each job. The list and the line are the core's.
+export const IN_PROGRAM_FOLDER = ["claude.exe", "sdk.mjs", "program.tgz", "program.tgz.part", "sdk.tgz", "sdk.tgz.part", "claude.exe.tmp", "sdk.mjs.tmp"];
+export const PROGRAM_CHANGED = "The agent's program didn't pass its check. Download it again";
+export function assertProgramFolder(program: string | undefined): void {
+  if (program && readdirSync(dirname(program)).some((n) => !IN_PROGRAM_FOLDER.includes(n.toLowerCase()))) throw new Error(PROGRAM_CHANGED);
+}
+
+// The SDK is proprietary, so the installer leaves it out with the program: the app fetches sdk.mjs
+// (one file, Node's own modules only) beside claude.exe. A dev checkout uses npm's copy.
+export function loadSdk(program: string | undefined): Promise<typeof import("@anthropic-ai/claude-agent-sdk")> {
+  return program ? import(pathToFileURL(join(dirname(program), "sdk.mjs")).href) : import("@anthropic-ai/claude-agent-sdk");
+}
+
+// The program writes its debug logs under LOCALAPPDATA (claude-cli-nodejs). It gets a folder of the app's
+// own, under agent\config so that "Delete the application data" removes it, never the user's, which Claude
+// Code itself may be using. Only the program has this environment: what the agent opens for the user is
+// started by the app.
+const programLocal = (dataDir: string) => join(dataDir, "agent", "config", "local");
+const LOG_DAYS = 14;
+
+// Removes files last written before `before` under `dir`, and the folders that empties. Links are left alone.
+function clearOldLogs(dir: string, before: number): void {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return; // No logs yet.
+  }
+  for (const e of entries) {
+    const path = join(dir, e.name);
+    try {
+      if (e.isDirectory()) {
+        clearOldLogs(path, before);
+        rmdirSync(path); // Refused while anything is left in it.
+      } else if (e.isFile() && statSync(path).mtimeMs < before) rmSync(path);
+    } catch {
+      // In use, or not empty: the next start tries again.
+    }
+  }
+}
+
+// Where those logs are, unless a link stands anywhere below the data folder on the way there: clearing
+// through one would delete someone else's files, so then nothing is cleared.
+function ownLogs(dataDir: string): string | undefined {
+  const logs = join(programLocal(dataDir), "claude-cli-nodejs");
+  try {
+    return realpathSync.native(logs) === join(realpathSync.native(dataDir), relative(dataDir, logs)) ? logs : undefined;
+  } catch {
+    return undefined; // No logs yet.
+  }
+}
+
 // The child's whole environment, built here and never inherited, so the SDK can't use the user's own Claude login, settings or memory.
 export function buildEnv(env: Record<string, string | undefined>, dataDir: string): Record<string, string> {
   const out: Record<string, string> = {
@@ -76,6 +132,7 @@ export function buildEnv(env: Record<string, string | undefined>, dataDir: strin
     SYSTEMROOT: env.SYSTEMROOT ?? "",
     ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY ?? "",
     CLAUDE_CONFIG_DIR: join(dataDir, "agent", "config"),
+    LOCALAPPDATA: programLocal(dataDir),
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     // A job has no file tool, but "@<path>" in its text would still attach that file to the request.
@@ -107,6 +164,8 @@ export function lockedOptions(o: {
   resume?: string;
   // vc-t6-32-M3: the rest of today's spend cap, as the SDK's own limit for this run.
   maxBudgetUsd?: number;
+  // The SDK's native program where the app fetched it; unset, the SDK's own from node_modules.
+  program?: string;
 }): Options {
   return {
     model: o.model,
@@ -125,6 +184,7 @@ export function lockedOptions(o: {
     canUseTool: o.canUseTool,
     hooks: { PreToolUse: [{ hooks: [o.hook] }] },
     ...(o.resume ? { resume: o.resume } : {}),
+    ...(o.program ? { pathToClaudeCodeExecutable: o.program } : {}),
     ...(o.maxBudgetUsd !== undefined ? { maxBudgetUsd: o.maxBudgetUsd } : {}),
     // t6-31 (decision 70): adaptive thinking with its summary shown (the default omits it), at
     // medium effort on both models. Checked against the pinned SDK's types (ThinkingAdaptive.display).
@@ -149,6 +209,7 @@ const LOCKED_KEYS = new Set([
   "resume",
   "abortController",
   "maxBudgetUsd",
+  "pathToClaudeCodeExecutable",
   "thinking",
   "effort",
 ]);
@@ -156,12 +217,13 @@ const isEmpty = (v: unknown) => Array.isArray(v) && v.length === 0;
 
 // The sidecar refuses to run with any locked option changed.
 // `chosen`: the one model the user picked on Anthropic itself, which widens the list to it and no further.
-export function assertLocked(o: Options, dataDir: string, testStub = false, own?: string, chosen?: string): void {
+export function assertLocked(o: Options, dataDir: string, testStub = false, own?: string, chosen?: string, program?: string): void {
   const fail = (what: string): never => {
     throw new Error(`agent config is not locked: ${what}`);
   };
   for (const k of Object.keys(o)) if (!LOCKED_KEYS.has(k)) fail(`unexpected option ${k}`);
   if (chosen ? o.model !== chosen : !ALLOWED_MODELS.includes(o.model ?? "")) fail("model");
+  if (o.pathToClaudeCodeExecutable !== program) fail("program");
   if ("maxBudgetUsd" in o && !(typeof o.maxBudgetUsd === "number" && Number.isFinite(o.maxBudgetUsd) && o.maxBudgetUsd > 0)) fail("maxBudgetUsd");
   if (JSON.stringify(o.thinking) !== JSON.stringify({ type: "adaptive", display: "summarized" })) fail("thinking");
   if (o.effort !== "medium") fail("effort");
@@ -181,6 +243,7 @@ export function assertLocked(o: Options, dataDir: string, testStub = false, own?
   const keys = Object.keys(env).filter((k) => k !== "ANTHROPIC_BASE_URL");
   if (keys.sort().join() !== [...ENV_KEYS].sort().join()) fail("env");
   if (env.CLAUDE_CONFIG_DIR !== join(dataDir, "agent", "config")) fail("CLAUDE_CONFIG_DIR");
+  if (env.LOCALAPPDATA !== programLocal(dataDir)) fail("LOCALAPPDATA");
   if (!baseUrlAllowed(env.ANTHROPIC_BASE_URL, testStub, own)) fail("ANTHROPIC_BASE_URL");
   if (env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC !== "1" || env.CLAUDE_CODE_DISABLE_AUTO_MEMORY !== "1" || env.CLAUDE_CODE_DISABLE_ATTACHMENTS !== "1") fail("env flags");
   if (typeof o.canUseTool !== "function") fail("canUseTool");
@@ -561,6 +624,8 @@ export async function runSidecar(o: {
   const emit = writer(o.output, [o.env.ANTHROPIC_API_KEY, token]);
   mkdirSync(join(o.dataDir, "agent", "work"), { recursive: true });
   mkdirSync(join(o.dataDir, "agent", "config"), { recursive: true });
+  const programLogs = ownLogs(o.dataDir);
+  if (programLogs) clearOldLogs(programLogs, now() - LOG_DAYS * 86_400_000);
   // BrowserOS's MCP endpoint: BROWSEROS_MCP_URL, else the first local port that answers as BrowserOS.
   // Its own settings file isn't read: that's the user's browser data. Until one is found, each job looks
   // again (BrowserOS may start after Whisper); meanwhile calls go to the first candidate (9000) and fail
@@ -575,6 +640,8 @@ export async function runSidecar(o: {
   };
   await findBrowserOSOnce();
   const childEnv = buildEnv(o.env, o.dataDir);
+  const program = o.env.WHISPER_AGENT_PROGRAM || undefined;
+  const { query } = await loadSdk(program);
   // Another address than Anthropic's: the SDK talks to the sidecar's own proxy, which alone holds the key.
   const provider = providerFromEnv(o.env);
   const proxy = provider ? await startProxy(provider) : undefined;
@@ -1396,11 +1463,13 @@ export async function runSidecar(o: {
           canUseTool,
           hook: o.testNoHook ? async () => ({}) : gate.hook,
           resume: job.session,
+          program,
           // With a provider the SDK would price the run as Claude's; the proxy holds the limit instead.
           maxBudgetUsd: paid ? undefined : job.budget,
         });
         options.abortController = job.abort;
-        assertLocked(options, o.dataDir, o.testStub, proxy?.url, chosen);
+        assertLocked(options, o.dataDir, o.testStub, proxy?.url, chosen, program);
+        assertProgramFolder(program);
         // A resume sends no new prompt; the input stays open until the turn ends.
         const q = query({ prompt: prompt === undefined ? (async function* () { await hold; })() : asText(prompt), options });
         job.query = q;

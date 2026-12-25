@@ -1,7 +1,5 @@
-// The installer, its folder and the uninstaller (nsis/hooks.nsh) follow `productName`; the app's data and
-// models folders are literals in Rust. Change one without the others and the uninstaller looks in the
-// wrong place, and the old app's uninstaller can delete the renamed app's data. They move together, with a
-// checked copy of the user's data.
+// The product is Tellwright; the app's data and models folders kept the old name. Where the uninstaller
+// looks for them is checked beside its hook (app/ai/scripts/tests/UninstallHook.Tests.ps1).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,22 +8,15 @@ import { describe, expect, it } from "vitest";
 const app = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (path: string) => readFileSync(join(app, path), "utf8");
 
-const name: string = JSON.parse(read("core/tauri.conf.json")).productName;
-
 describe("the installed name", () => {
-  it("is the data folder's name", () => {
-    expect(read("core/src/store/mod.rs")).toContain(`_ => local_app_data.join("${name}")`);
+  it("is Tellwright, with the identifier it had", () => {
+    const conf: { productName: string; identifier: string } = JSON.parse(read("core/tauri.conf.json"));
+    expect([conf.productName, conf.identifier]).toEqual(["Tellwright", "local.whisper.app"]);
   });
 
-  it("is the models folder's name", () => {
-    expect(read("ai/src/models.rs")).toContain(`_ => home.join("${name}-models")`);
-  });
-
-  it("is what the uninstaller looks under, never a literal", () => {
-    const hooks = read("core/nsis/hooks.nsh");
-    expect(hooks).toContain('StrCpy $HkDataDir "$LOCALAPPDATA\\${PRODUCTNAME}"');
-    expect(hooks).toContain('StrCpy $HkModelsDir "$PROFILE\\${PRODUCTNAME}-models"');
-    expect(hooks).not.toMatch(/\$(LOCALAPPDATA|PROFILE)\\[A-Za-z]/);
+  it("is not the data folder's or the models folder's", () => {
+    expect(read("core/src/store/mod.rs")).toContain('_ => local_app_data.join("Whisper")');
+    expect(read("ai/src/models.rs")).toContain('_ => home.join("Whisper-models")');
   });
 });
 

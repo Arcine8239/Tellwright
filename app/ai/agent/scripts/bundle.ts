@@ -1,20 +1,23 @@
 // Bundles the sidecar for the installer (t6-22). tauri.windows.conf.json ships dist/ as <install>\agent:
 //   main.mjs        the sidecar and every JS package it imports, in one file
 //   prompts/        the system prompt, read at run time beside main.mjs
-//   node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/
-//                   the SDK's native CLI (claude.exe). The SDK finds it by resolving this package
-//                   next to its own module, so it keeps its package layout.
+//   node.exe        the pinned Node, only with TELLWRIGHT_PACK_NODE set (the release build): it is a
+//                   download, so no other build makes one.
 //   NOTICES.md      each bundled package's name, version, licence and licence text, generated from
-//                   esbuild's own list of what went into main.mjs, so it can't drift.
+//                   esbuild's own list of what went into main.mjs, so it can't drift; Node's too.
+// The SDK and its native program (claude.exe) are Anthropic's and are not bundled: the app fetches
+// both on the user's click (program.toml).
 // Run: npm run bundle (the app's beforeBuildCommand runs it before tauri bundles the installer).
 import { build } from "esbuild";
-import { closeSync, cpSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, copyFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const NATIVE = "@anthropic-ai/claude-agent-sdk-win32-x64";
-const NATIVE_FILES = ["package.json", "LICENSE.md", "README.md"];
 const LICENCE_NAMES = /^(licen[cs]e|copying)(\.(md|txt|markdown))?$/i;
 const NOTICE_NAMES = /^notice(\.(md|txt))?$/i;
 // VB's SB-L2: packages whose published build carries another package's code inside it, so the metafile
@@ -54,75 +57,60 @@ export function notices(dirs: Iterable<string>): string {
     });
   if (missing.length) throw new Error(`no licence text found for: ${missing.join(", ")}`);
   return [
-    "# Third-party notices for Whisper's agent",
+    "# Third-party notices for Tellwright's agent",
     "",
-    "The agent (this folder) bundles the packages below into main.mjs and ships the Claude Agent SDK's",
-    "native CLI beside it. Each package's licence text follows, as it ships with the package.",
+    "The agent (this folder) bundles the packages below into main.mjs. Each package's licence text",
+    "follows, as it ships with the package.",
     "",
     ...sections,
   ].join("\n");
 }
 
-export type NativePlaced = "kept" | "linked" | "copied";
+export interface NodePin {
+  version: string;
+  url: string;
+  sha256: string;
+}
+// The hash is nodejs.org's own, from that version's SHASUMS256.txt.
+const NODE_VERSION = "24.24.0";
+export const NODE: NodePin = {
+  version: NODE_VERSION,
+  url: `https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-win-x64.zip`,
+  sha256: "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+};
 
-// Whether two files hold the same bytes, read a chunk at a time (claude.exe is 403 MB).
-function sameBytes(a: string, b: string): boolean {
-  const [fa, fb] = [openSync(a, "r"), openSync(b, "r")];
+/** Fetches the pinned Node, checks its hash, puts node.exe in `outDir` and returns its licence. */
+export async function packNode(outDir: string, pin: NodePin): Promise<string> {
+  const reply = await fetch(pin.url);
+  if (!reply.ok) throw new Error(`Node ${pin.version}: ${pin.url} answered ${reply.status}`);
+  const bytes = Buffer.from(await reply.arrayBuffer());
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  if (hash !== pin.sha256) throw new Error(`Node ${pin.version}: the download's hash is ${hash}, not the pinned one`);
+  const work = mkdtempSync(join(tmpdir(), "whisper-node-unpack-"));
   try {
-    const [ba, bb] = [Buffer.alloc(1 << 20), Buffer.alloc(1 << 20)];
-    for (;;) {
-      const na = readSync(fa, ba, 0, ba.length, null);
-      const nb = readSync(fb, bb, 0, bb.length, null);
-      if (na !== nb || !ba.subarray(0, na).equals(bb.subarray(0, nb))) return false;
-      if (na === 0) return true;
-    }
+    const zip = join(work, "node.zip");
+    writeFileSync(zip, bytes);
+    const folder = `node-v${pin.version}-win-x64`;
+    // Windows' own tar reads zips; a tar found on PATH may not.
+    execFileSync(join(process.env.SystemRoot!, "System32", "tar.exe"), ["-xf", zip, `${folder}/node.exe`, `${folder}/LICENSE`], { cwd: work });
+    copyFileSync(join(work, folder, "node.exe"), join(outDir, "node.exe"));
+    return readFileSync(join(work, folder, "LICENSE"), "utf8");
   } finally {
-    closeSync(fa);
-    closeSync(fb);
+    rmSync(work, { recursive: true, force: true });
   }
 }
 
-/**
- * Puts the 403 MB claude.exe at `to` without copying it again on a repeat run (vc-t6-22-M2): a link
- * to the source itself is kept; so is a copy with the source's size and modified time whose bytes
- * match too (vc-t6-22-L4: npm stamps every installed file with one fixed time, so size and time
- * alone can't tell a new claude.exe from the old one). Anything else is replaced: hard-linked, or,
- * only when linking is impossible (another volume), copied with the source's times.
- */
-export function placeNative(from: string, to: string, link: (from: string, to: string) => void = linkSync): NativePlaced {
-  const src = statSync(from);
-  if (existsSync(to)) {
-    const [s, d] = [statSync(from, { bigint: true }), statSync(to, { bigint: true })];
-    const sameFile = s.ino !== 0n && s.dev === d.dev && s.ino === d.ino;
-    // Within a millisecond: file systems keep modified times at different precisions.
-    const sameStamp = d.size === s.size && Math.abs(statSync(to).mtimeMs - src.mtimeMs) < 1;
-    if (sameFile || (sameStamp && sameBytes(from, to))) return "kept";
-    rmSync(to, { force: true });
-  }
-  try {
-    link(from, to);
-    return "linked";
-  } catch {
-    copyFileSync(from, to);
-    // Seconds with their fraction: a Date would round to the millisecond.
-    utimesSync(to, src.atimeMs / 1000, src.mtimeMs / 1000);
-    return "copied";
-  }
-}
-
-/**
- * Builds the bundle into `outDir` (default dist/). Everything is written fresh except the native
- * CLI, which placeNative keeps, links or (failing that) copies.
- */
-export async function bundle({ outDir = join(ROOT, "dist") }: { outDir?: string } = {}): Promise<{ outDir: string; packages: string[]; native: NativePlaced }> {
+/** Builds the bundle into `outDir` (default dist/), written fresh; with `node`, Node is packed too. */
+export async function bundle({ outDir = join(ROOT, "dist"), node }: { outDir?: string; node?: NodePin } = {}): Promise<{ outDir: string; packages: string[] }> {
+  rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  // A fresh bundle around the native CLI: every other file goes.
-  for (const entry of readdirSync(outDir)) if (entry !== "node_modules") rmSync(join(outDir, entry), { recursive: true, force: true });
   const result = await build({
     absWorkingDir: ROOT,
     entryPoints: [join(ROOT, "src", "main.ts")],
     outfile: join(outDir, "main.mjs"),
     bundle: true,
+    // Loaded at run time from where the app fetched it (main.ts loadSdk).
+    external: ["@anthropic-ai/claude-agent-sdk"],
     platform: "node",
     format: "esm",
     target: "node22",
@@ -135,27 +123,20 @@ export async function bundle({ outDir = join(ROOT, "dist") }: { outDir?: string 
 
   cpSync(join(ROOT, "src", "prompts"), join(outDir, "prompts"), { recursive: true });
 
-  const nativeFrom = join(ROOT, "node_modules", ...NATIVE.split("/"));
-  const nativeTo = join(outDir, "node_modules", ...NATIVE.split("/"));
-  mkdirSync(nativeTo, { recursive: true });
-  for (const f of NATIVE_FILES) copyFileSync(join(nativeFrom, f), join(nativeTo, f));
-  const exe = join(nativeFrom, "claude.exe");
-  if (!existsSync(exe)) throw new Error(`${exe} is missing: run npm ci in app/ai/agent (with optional dependencies)`);
-  const native = placeNative(exe, join(nativeTo, "claude.exe"));
-
-  const dirs = new Set([nativeFrom.split(sep).join("/")]);
+  const dirs = new Set<string>();
   for (const input of Object.keys(result.metafile.inputs)) {
     const p = packageOf(input);
     if (p) dirs.add(join(ROOT, p.dir).split(sep).join("/"));
     for (const inner of p ? (INLINED[p.name] ?? []) : []) dirs.add(join(ROOT, "node_modules", inner).split(sep).join("/"));
   }
-  writeFileSync(join(outDir, "NOTICES.md"), notices(dirs));
-  return { outDir, packages: [...dirs].map((d) => relative(ROOT, d).split(sep).join("/")), native };
+  const nodeLicence = node ? `\n## Node.js ${node.version}\n\n\`\`\`text\n${(await packNode(outDir, node)).trim()}\n\`\`\`\n` : "";
+  writeFileSync(join(outDir, "NOTICES.md"), notices(dirs) + nodeLicence);
+  return { outDir, packages: [...dirs].map((d) => relative(ROOT, d).split(sep).join("/")) };
 }
 
 if (import.meta.main) {
-  bundle().then(
-    ({ outDir, packages, native }) => console.log(`agent bundle: ${outDir} (${packages.length} packages; claude.exe ${native})`),
+  bundle({ node: process.env.TELLWRIGHT_PACK_NODE ? NODE : undefined }).then(
+    ({ outDir, packages }) => console.log(`agent bundle: ${outDir} (${packages.length} packages)`),
     (e: unknown) => {
       console.error(e instanceof Error ? e.message : String(e));
       process.exit(1);

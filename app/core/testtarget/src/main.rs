@@ -231,6 +231,9 @@ fn main() -> windows::core::Result<()> {
         fn f24_seen(&self) -> u32 {
             F24_SEEN.load(Ordering::Acquire)
         }
+        fn press_f24(&self) {
+            send_key(windows::Win32::UI::Input::KeyboardAndMouse::VK_F24);
+        }
     }
 
     let with_edit = !std::env::args().any(|a| a == "--no-edit");

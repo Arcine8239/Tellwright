@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp } from "lucide-react";
 import {
@@ -62,7 +62,9 @@ function useRelative() {
 }
 
 /** The agent panel: what waits for the user's OK, what the agent did, what is scheduled. */
-export function AgentPanel() {
+/** `program` stands under the title: the download of the agent's program. While it is needed, `quiet`
+ *  keeps work mode's button from outshouting it. */
+export function AgentPanel({ program, quiet }: { program?: ReactNode; quiet?: boolean } = {}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("jobs");
   // The command bar's "New agent chat". It is heard here, not in the chat page: the page opens on
@@ -254,7 +256,7 @@ export function AgentPanel() {
         <h1 id="agent-title" className="agent-panel__title">
           <PenTitle shape={1}>{t("agent.panel.title")}</PenTitle>
         </h1>
-        <Status agent={agent} onRetry={rereadAgent} jobsNeedYou={requests ? waiting : null} />
+        <Status agent={agent} onRetry={rereadAgent} jobsNeedYou={requests ? waiting : null} quiet={quiet} />
         {/* Only while there is something to stop: a finished job waiting to be read is not that. */}
         <StopAll
           active={
@@ -264,6 +266,8 @@ export function AgentPanel() {
           }
         />
       </header>
+
+      {program}
 
       {/* The chat has its own box to type in. */}
       {tab !== "chat" && (
@@ -344,11 +348,13 @@ export function Status({
   agent,
   onRetry,
   jobsNeedYou,
+  quiet,
 }: {
   agent: AgentState | null;
   onRetry: () => void;
   /** Jobs waiting on an ask or a $2 pause (the Jobs tab's count), once the lists are in. */
   jobsNeedYou: number | null;
+  quiet?: boolean;
 }) {
   const { t } = useTranslation();
   // Design pass 13: work mode off says so and offers to turn it on, right there. The State event
@@ -402,7 +408,7 @@ export function Status({
         </button>
       )}
       {state === "off" && !unreachable && (
-        <button type="button" className="w-btn w-btn--primary w-btn--sm" disabled={turningOn} onClick={() => void turnOn()}>
+        <button type="button" className={`w-btn w-btn--${quiet ? "secondary" : "primary"} w-btn--sm`} disabled={turningOn} onClick={() => void turnOn()}>
           {t("agent.status.turnOn")}
         </button>
       )}

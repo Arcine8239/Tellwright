@@ -81,12 +81,12 @@ test("t6-vf-207: a tray ask during first run does nothing; setup ends on the usu
   await render("onboarding");
   await fire("dictation/models");
   await fire("agent/job/job-7");
-  expect(shown.currentSection).toBe("general");
+  expect(shown.currentSection).toBe("dictation");
   expect(shown.dictationOpen).toBeUndefined();
   expect(h.jobs).toEqual([]);
-  // First run finishes: the app opens on General, not on the page asked for during setup.
+  // First run finishes: the app opens on Dictation, not on the page asked for during setup.
   await render("app");
-  expect(shown.currentSection).toBe("general");
+  expect(shown.currentSection).toBe("dictation");
   expect(shown.dictationOpen).toBeUndefined();
   expect(h.jobs).toEqual([]);
 });
@@ -94,7 +94,8 @@ test("t6-vf-207: a tray ask during first run does nothing; setup ends on the usu
 test("t6-vf-207: a cold start's ask is kept while the window loads and opens when the app shows", async () => {
   h.kept = "dictation/models";
   await render("loading");
-  expect(shown.currentSection).toBe("general");
+  expect(shown.currentSection).toBe("dictation");
+  expect(shown.dictationOpen).toBeUndefined();
   await render("app");
   expect(shown.currentSection).toBe("dictation");
   expect(shown.dictationOpen).toEqual({ page: "models", n: 1 });
@@ -105,7 +106,7 @@ test("t6-vf-207: a cold start's ask is dropped when the window turns out to need
   await render("loading");
   await render("onboarding");
   await render("app");
-  expect(shown.currentSection).toBe("general");
+  expect(shown.currentSection).toBe("dictation");
   expect(h.jobs).toEqual([]);
 });
 
@@ -173,8 +174,8 @@ test("vb-clapp-L1: a crashed page renders again on a tray ask or a sidebar click
   await act(async () => root.render(<Shell stage="app" />));
   expect(page()).toBe("");
   crash = false;
-  await fire("general");
-  expect(shown.currentSection).toBe("general");
+  await fire("dictation/models");
+  expect(shown.currentSection).toBe("dictation");
   expect(page()).toBe("page");
 
   crash = true;
@@ -204,9 +205,9 @@ test("a healthy page isn't remounted when it's asked for again; another section 
   mounts = 0;
   await act(async () => root.render(<Shell stage="app" />));
   expect(mounts).toBe(1);
-  await fire("general");
-  act(() => shown.chooseSection("general"));
-  act(() => shown.showSection("general"));
+  await fire("dictation/models");
+  act(() => shown.chooseSection("dictation"));
+  act(() => shown.showSection("dictation"));
   expect(page()).toBe("page");
   expect(mounts).toBe(1);
   act(() => shown.showSection("agent"));

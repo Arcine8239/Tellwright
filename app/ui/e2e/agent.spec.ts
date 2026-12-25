@@ -45,8 +45,16 @@ const reportedRects = async (page: Page) => {
   return last ? last.rects.length : null;
 };
 
+// The agent's program is on the PC, so the page's download card has nothing to offer and isn't shown.
+const PROGRAM_HERE = {
+  folder: "C:\\Users\\you\\Whisper-models",
+  models: [{ name: "Agent program", licence: "Anthropic", source_page: "https://example.invalid", bytes: 188_000_000, present: true }],
+  left_bytes: 0, need_bytes: 0, free_bytes: 189_000_000_000, memory_enough: true, space_enough: true,
+  download: { set: null, state: "idle", reason: null, done_bytes: 0, total_bytes: 0, speech_ready: false },
+};
+
 async function openPanel(page: Page, responses: Responses) {
-  await mockTauri(page, { agent_state: IDLE, ...responses });
+  await mockTauri(page, { agent_state: IDLE, models_plan: PROGRAM_HERE, ...responses });
   await page.goto("/");
   await goSection(page, "Agent");
   await expect(page.getByTestId("route-agent")).toBeVisible();

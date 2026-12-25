@@ -22,14 +22,25 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(180);
 const EXIT_POLL: Duration = Duration::from_secs(1);
 /// llama.cpp's Vulkan build as unpacked by fetch-models.ps1 (manifest `llama-cpp-vulkan`).
 pub const LLAMA_DIR: &str = "llama-cpp-vulkan";
+/// The folder beside the exe that the installer puts llama.cpp in.
+const LLAMA_SHIPPED: &str = "llama";
 /// The server program in `LLAMA_DIR` that `Server::start_files` runs.
 pub const LLAMA_SERVER: &str = "llama-server.exe";
 
-/// Where `Server::start_files` runs llama-server from: `LLAMA_SERVER` in `LLAMA_DIR` under the
-/// models folder. The models page checks this path, so the check and the launch can't drift apart
-/// (vc-hunt-L11).
+/// Where `Server::start_files` runs llama-server from: the copy the installer ships in `llama`
+/// beside the exe, else the one in `LLAMA_DIR` under the models folder (fetch-models.ps1). The
+/// models page checks this path, so the check and the launch can't drift apart (vc-hunt-L11).
 pub fn server_exe(models: &Path) -> PathBuf {
-    models.join(LLAMA_DIR).join(LLAMA_SERVER)
+    let exe = std::env::current_exe().ok();
+    server_exe_from(exe.as_deref().and_then(Path::parent), models)
+}
+
+/// The rule as a pure function, for tests.
+fn server_exe_from(beside: Option<&Path>, models: &Path) -> PathBuf {
+    beside
+        .map(|folder| folder.join(LLAMA_SHIPPED).join(LLAMA_SERVER))
+        .filter(|exe| exe.is_file())
+        .unwrap_or_else(|| models.join(LLAMA_DIR).join(LLAMA_SERVER))
 }
 
 type SharedChild = Arc<Mutex<Box<dyn ChildHandle>>>;
@@ -685,6 +696,27 @@ mod tests {
             }
         });
         url
+    }
+
+    #[test]
+    fn llama_server_beside_the_exe_comes_before_the_models_folder() {
+        let dir = std::env::temp_dir().join(format!("whisper-llama-beside-{}", std::process::id()));
+        let models = Path::new(r"C:\m");
+        let in_models = models.join(LLAMA_DIR).join(LLAMA_SERVER);
+        let beside = dir.join("llama");
+        std::fs::create_dir_all(&beside).unwrap();
+        assert_eq!(
+            server_exe_from(Some(&dir), models),
+            in_models,
+            "an empty folder"
+        );
+        std::fs::write(beside.join(LLAMA_SERVER), b"x").unwrap();
+        assert_eq!(
+            server_exe_from(Some(&dir), models),
+            beside.join(LLAMA_SERVER)
+        );
+        assert_eq!(server_exe_from(None, models), in_models);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     // vc-hunt-L4: a llama-server that stops after it loaded is no longer ready, and says why, so

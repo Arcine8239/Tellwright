@@ -3,11 +3,12 @@ import { create } from "zustand";
 /** The first-run steps, in order. The rail shows every one; the order is the flow. */
 export const STEPS = [
   "welcome",
+  // The model choice comes first, so its download runs while the rest is set up.
+  "models",
   "microphone",
   "keybind",
   "hey",
   "workMode",
-  "models",
   "agent",
   "done",
 ] as const;

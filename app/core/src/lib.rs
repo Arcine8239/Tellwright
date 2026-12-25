@@ -18,6 +18,7 @@ pub mod listener;
 mod main_ready;
 pub mod meeting;
 mod memory;
+pub mod models_download;
 mod notices;
 pub mod portable;
 mod remote_image;
@@ -673,6 +674,7 @@ fn manage_feature_state<R: tauri::Runtime, M: Manager<R>>(app: &M) {
     app.manage(meeting::MeetingState);
     app.manage(listener::ListenerState::default());
     app.manage(agent::AgentState::default());
+    app.manage(ipc::download::Downloads::default());
 }
 
 /// D1-RUNTIME: opens the database (and the scheduler over it), re-indexes the notes, closes the
@@ -1209,6 +1211,10 @@ pub fn run(cli_args: CliArgs) {
             let app_handle = app.handle().clone();
             manage_feature_state(app);
             start_runtime(app.handle());
+            ipc::download::resume(app.handle());
+            // An extension folder made before follows this version's; off the main thread.
+            let extension = app.handle().clone();
+            std::thread::spawn(move || models_download::extension::refresh(&extension));
             // D1-FLOW: the one dictation path (keybind, tray, models, session).
             dictation::start(app.handle());
             // t6-24: the agent starts and stops with work mode. Its keybind is dictation's registry's

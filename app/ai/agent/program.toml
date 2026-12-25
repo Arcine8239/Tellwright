@@ -1,0 +1,19 @@
+# The agent's program (claude.exe) and the SDK's JavaScript (sdk.mjs). Neither is in the installer:
+# the app fetches both on the user's click from Anthropic's own npm packages, at the version the
+# agent is built for, unmodified, into <models>\agent-program\<version>\.
+version = "0.3.332"
+url = "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-win32-x64/-/claude-agent-sdk-win32-x64-0.3.332.tgz"
+integrity = "sha512-UgAe9yBXZJU3km8SY2/jRetE16HpPtWhEcfmQscS4PQFwqGvKHbpUjIZ6J917gAKA8jpJ2PRtDNpDHvCcgrOqg=="
+download_bytes = 186724864
+file = "package/claude.exe"
+bytes = 403083424
+sha256 = "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320"
+source_page = "https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk-win32-x64"
+terms = "https://code.claude.com/docs/en/legal-and-compliance"
+usage_policy = "https://www.anthropic.com/legal/aup"
+sdk_url = "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/-/claude-agent-sdk-0.3.332.tgz"
+sdk_integrity = "sha512-N0ejnrTLMNJYXkvhdmLEy8QSfjym2ljJCkUBCrLKesYNGgqooi8zHDHawNsi+An6zav/ImPnpi27sbRsRjfcOw=="
+sdk_download_bytes = 1536077
+sdk_file = "package/sdk.mjs"
+sdk_bytes = 1442193
+sdk_sha256 = "85ec12e4c475c08740ec15ab1bb1e9076291a6671aea51fc151019a66f7e17c0"

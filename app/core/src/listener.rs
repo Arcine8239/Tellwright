@@ -1003,7 +1003,9 @@ mod tests {
     /// d237: only the files listed here can open a socket: the extension's port (this file, open only
     /// once paired, see above), the sidecar's own MCP server, loopback and behind its token, and the
     /// agent's proxy to the AI server the user chose (the orchestrator's exception, checked below).
-    /// The chat (d264) adds none. A source check: a new one has to be added here on purpose.
+    /// The chat (d264) adds none. Two test stub servers are listed too, both on 127.0.0.1:
+    /// llm/client.rs in app/ai and the model download's tests.rs here, compiled under cfg(test) only.
+    /// A source check: a new one has to be added here on purpose.
     #[test]
     fn nothing_new_opens_a_listening_port() {
         fn walk(dir: &std::path::Path, ext: &str, out: &mut Vec<std::path::PathBuf>) {
@@ -1031,8 +1033,13 @@ mod tests {
         assert!(opens(concat!("server.lis", "ten(0, HOST, r)"), NODE));
         // (source folder from app/core, extension, what opens a socket there, the files that may)
         let roots: [(&str, &str, &[&str], &[&str]); 3] = [
-            // The extension's port.
-            ("src", "rs", RUST, &["listener.rs"]),
+            // The extension's port, and the model download's test stub server.
+            (
+                "src",
+                "rs",
+                RUST,
+                &["listener.rs", "models_download/tests.rs"],
+            ),
             // Picks a free port for llama-server, and a test's stub server.
             ("../ai/src", "rs", RUST, &["llm/client.rs", "llm/server.rs"]),
             (
@@ -1057,6 +1064,9 @@ mod tests {
             found.sort();
             assert_eq!(found, allowed, "files under {root} that can open a socket");
         }
+        // The download's stub is test code only, so its place in the list covers nothing shipped.
+        let download = include_str!("models_download/mod.rs").replace("\r\n", "\n");
+        assert!(download.contains("#[cfg(test)]\nmod tests;"));
         // The exception (provider.ts): it listens on 127.0.0.1, on a port Windows picks, for the
         // agent's model call, and sends only to the chosen address (test/provider.test.ts).
         let only_the_proxy = |text: &str| {

@@ -7,14 +7,16 @@
 ; big they are.
 ; vc-hunt-M20 (d177): an uninstaller started by an installer (an upgrade or a reinstall) never shows
 ; or acts on the box.
-; d180: every folder comes from the template's ${PRODUCTNAME}, never from a literal name.
+; 1.1: the app is listed as ${PRODUCTNAME}, but the data, notes and models folders keep the name
+; Whisper, so they are written out here (the app's code hard-codes the same names).
 ; d191: the box also names, and deletes, two items an earlier Whisper kept in $APPDATA\${BUNDLEID}
 ; (its folder was the bundle id): history.db and recordings. Only those two, and only when there.
 ;
-; The data folder is $LOCALAPPDATA\${PRODUCTNAME}: store::data_dir() (app/core/src/store/mod.rs)
-; when WHISPER_DATA_DIR is unset. In the per-user install it is also the install folder ($INSTDIR),
-; so it is never removed with RMDir /r: the data items go by name (HK_DATA_ITEMS), then the emptied
-; folders go with a plain RMDir, which leaves a folder that still holds anything.
+; The data folder is $LOCALAPPDATA\Whisper: store::data_dir() (app/core/src/store/mod.rs) when
+; WHISPER_DATA_DIR is unset. 1.0 installed its program there too, and someone can still pick it as
+; the install folder, so it is never removed with RMDir /r: the data items go by name
+; (HK_DATA_ITEMS), then the emptied folders go with a plain RMDir, which leaves a folder that still
+; holds anything.
 ; app/ai/scripts/tests/UninstallHook.Tests.ps1 checks this file against the code.
 
 Var HkDataDir
@@ -39,6 +41,9 @@ Var HkDataOverride
 Var HkOldDir
 Var HkOldFound
 Var HkOldText
+; The upgrade from 1.0: its install folder, and 1 when its start at login is to be carried over
+Var HkUpDir
+Var HkUpAutostart
 
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.HkGuiInit
 ; 3 lines in the page's 300x30 DLU label: with $HkNotesText "notes ($HkNotesDir, $HkNotesSize)" and
@@ -228,7 +233,7 @@ Var HkOldText
     ${If} $HkNotesDir == ""
       SetShellVarContext current
       ClearErrors
-      FileOpen $R0 "$LOCALAPPDATA\${PRODUCTNAME}\notes-folder.txt" r
+      FileOpen $R0 "$LOCALAPPDATA\Whisper\notes-folder.txt" r
       ${IfNot} ${Errors}
         FileReadUTF16LE $R0 $HkNotesDir
         FileClose $R0
@@ -240,7 +245,7 @@ Var HkOldText
     ${EndIf}
     ReadEnvStr $HkModelsDir WHISPER_MODELS
     ${If} $HkModelsDir == ""
-      StrCpy $HkModelsDir "$PROFILE\${PRODUCTNAME}-models"
+      StrCpy $HkModelsDir "$PROFILE\Whisper-models"
     ${EndIf}
     Call un.HkPageText
     Pop $R1
@@ -334,7 +339,7 @@ Var HkOldText
   ; then the earlier version's items (d191).
   Function un.HkDataFolder
     SetShellVarContext current
-    StrCpy $HkDataDir "$LOCALAPPDATA\${PRODUCTNAME}"
+    StrCpy $HkDataDir "$LOCALAPPDATA\Whisper"
     Call un.HkDataSize
     Call un.HkOldData
   FunctionEnd
@@ -348,7 +353,7 @@ Var HkOldText
     ReadEnvStr $R0 WHISPER_DATA_DIR
     ${If} $R0 == ""
       SetShellVarContext current
-      StrCpy $HkDataDir "$LOCALAPPDATA\${PRODUCTNAME}"
+      StrCpy $HkDataDir "$LOCALAPPDATA\Whisper"
       !insertmacro HK_DATA_ITEMS HK_DELETE
       RMDir "$HkDataDir\agent"
       RMDir "$HkDataDir"
@@ -358,6 +363,114 @@ Var HkOldText
     ${EndIf}
     Pop $R0
   FunctionEnd
+!macroend
+
+; 1.1: 1.0 is installed as "Whisper", which the template's own reinstall page, keyed on
+; ${PRODUCTNAME}, never sees: left alone there would be two installs. Before the new files go in:
+; 1. only an entry that is this app's (its program's name), in a folder that still has its
+;    uninstaller;
+; 2. start at login is read first, as the old uninstaller removes its Run value: carried over when
+;    that value starts this app and Task Manager hasn't turned it off (StartupApproved, odd first
+;    byte);
+; 3. the running app is closed (asking, in a shown install), then its uninstaller runs in place
+;    (_?=), so it can be waited for, and silently, which never deletes data. It can't delete itself
+;    there, so it goes here, with its folder only if that left it empty (it is also the data folder).
+;    A run that did not finish stops the install before anything else changes.
+; Skipped while the product is itself still named Whisper: that entry is then this same app, which
+; the template's reinstall page handles.
+!macro NSIS_HOOK_PREINSTALL
+!if "${PRODUCTNAME}" != "Whisper"
+  StrCpy $HkUpAutostart 0
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Whisper" "MainBinaryName"
+  ReadRegStr $HkUpDir HKCU "Software\whisper\Whisper" ""
+  ${If} $R0 == "whisper-core.exe"
+  ${AndIf} $HkUpDir != ""
+  ${AndIf} ${FileExists} "$HkUpDir\uninstall.exe"
+    ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whisper"
+    StrCpy $R1 $R0 "" -18
+    StrCpy $R2 $R0 "" -17
+    ${If} $R1 == "\whisper-core.exe "
+    ${OrIf} $R2 == "\whisper-core.exe"
+      StrCpy $HkUpAutostart 1
+    ${EndIf}
+    ; 12 bytes of REG_BINARY, which NSIS's own registry reads can't take. No value: on.
+    System::Call '*(i 0, i 0, i 0) p .r2'
+    System::Call 'advapi32::RegGetValueW(p 0x80000001, w "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", w "Whisper", i 0x0000FFFF, p 0, p r2, *i 12) i .r0'
+    ${If} $0 = 0
+      System::Call '*$2(i .r1)'
+      IntOp $1 $1 & 1
+      ${If} $1 = 1
+        StrCpy $HkUpAutostart 0
+      ${EndIf}
+    ${EndIf}
+    System::Free $2
+
+    !insertmacro CheckIfAppIsRunning "$HkUpDir\whisper-core.exe" "Whisper"
+    ClearErrors
+    ExecWait '"$HkUpDir\uninstall.exe" /S _?=$HkUpDir' $R0
+    ${If} ${Errors}
+    ${OrIf} $R0 <> 0
+      MessageBox MB_OK|MB_ICONSTOP "The earlier Whisper could not be removed, so ${PRODUCTNAME} was not installed. Close Whisper and run this installer again." /SD IDOK
+      Abort
+    ${EndIf}
+    Delete "$HkUpDir\uninstall.exe"
+    RMDir "$HkUpDir"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Whisper"
+    DeleteRegKey HKCU "Software\whisper\Whisper"
+    ; Put the new install folder back, should it have been the old one.
+    SetOutPath $INSTDIR
+  ${EndIf}
+!endif
+!macroend
+
+; After the new files. The value in the form tauri-plugin-autostart writes: the path and a space.
+!macro NSIS_HOOK_POSTINSTALL
+  ${If} $HkUpAutostart = 1
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe "
+  ${EndIf}
+!macroend
+
+; 1.1: the app copies the installed browser extension to %USERPROFILE%\Tellwright-meet-extension, the
+; folder the browser loads it from (core/src/models_download/extension.rs). A real uninstall takes
+; back what is still the app's: a file of COPY goes only when SHIPPED has one of that name with the
+; same bytes (fc /b, exit 0), so a changed or added file stays, and then the folder stays (a plain
+; RMDir). Nothing is followed out of COPY: not COPY itself when it is a link, and no link or folder
+; inside it (the shipped extension has no folders). GetFileAttributes: 0x400 a link, 0x10 a folder,
+; and -1, nothing there, has both bits.
+!macro HK_REMOVE_MATCHING SHIPPED COPY
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $4 "${COPY}"
+  System::Call 'kernel32::GetFileAttributesW(w r4) i .r0'
+  IntOp $0 $0 & 0x400
+  ${If} $0 = 0
+    FindFirst $1 $2 "${SHIPPED}\*.*"
+    ${DoWhile} $2 != ""
+      ${IfNot} ${FileExists} "${SHIPPED}\$2\*.*"
+        StrCpy $4 "${COPY}\$2"
+        System::Call 'kernel32::GetFileAttributesW(w r4) i .r0'
+        IntOp $0 $0 & 0x410
+        ${If} $0 = 0
+          nsExec::Exec '"$SYSDIR\fc.exe" /b "${SHIPPED}\$2" "${COPY}\$2"'
+          Pop $3
+          ${If} $3 == 0
+            Delete "${COPY}\$2"
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+      FindNext $1 $2
+    ${Loop}
+    FindClose $1
+    RMDir "${COPY}"
+  ${EndIf}
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
 !macroend
 
 ; At the start of Section Uninstall, before the program files and before the template's own app-data
@@ -394,6 +507,17 @@ Var HkOldText
     hk_ask_ok:
     StrCpy $HkDeleteConfirmed 1
     hk_ask_done:
+  ${EndIf}
+  ; The browser extension's copy, while the installed files are still there to compare with. Only on
+  ; a real uninstall: an upgrade or a reinstall (/UPDATE, or run in place by an installer) leaves it,
+  ; as the browser loads the extension from there. The app is closed first, so a cancelled close
+  ; stops the uninstall with nothing removed.
+  ${If} $UpdateMode <> 1
+  ${AndIf} $HkFromInstaller <> 1
+  ${AndIf} $EXEDIR != $INSTDIR
+  ${AndIf} ${FileExists} "$PROFILE\Tellwright-meet-extension\*.*"
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    !insertmacro HK_REMOVE_MATCHING "$INSTDIR\resources\meet-extension" "$PROFILE\Tellwright-meet-extension"
   ${EndIf}
   StrCpy $DeleteAppDataCheckboxState 0
 !macroend

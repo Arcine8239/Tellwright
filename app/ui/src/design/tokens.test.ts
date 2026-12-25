@@ -196,3 +196,14 @@ describe("a voice reads as a line on every page ground (VC L1)", () => {
     }
   }
 });
+
+describe("Daylight: nothing under 13px (VC dl-foundation M1)", () => {
+  it("every --w-text-* size is 13px or more", () => {
+    const sizes = [...css.matchAll(/--w-text-([a-z-]+):\s*([^;]+);/g)];
+    expect(sizes.length).toBeGreaterThan(10);
+    for (const [, name, value] of sizes) {
+      const px = /^([\d.]+)px$/.exec(value.trim())?.[1];
+      expect(Number(px), `--w-text-${name}: ${value}`).toBeGreaterThanOrEqual(13);
+    }
+  });
+});

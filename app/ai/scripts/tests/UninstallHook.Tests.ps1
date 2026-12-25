@@ -2,7 +2,9 @@
 # The uninstaller hook app/core/nsis/hooks.nsh: vb-hunt-H7 / vb-hunt-u-M1 (the "Delete the application
 # data" box deletes the data folder's contents, the notes and models stay and the box's page says where
 # and how big), vc-hunt-M20 (an uninstaller started by an installer never shows or acts on the box),
-# rulings d174, d177 and d180. Reads files only: no build, no installer.
+# rulings d174, d177 and d180. Reads files only: no build, no installer. One exception, the
+# extension copy's removal: that one macro is compiled into a throwaway program that works in a
+# temp folder (skipped, and so not proven, where there is no makensis).
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $app = (Resolve-Path (Join-Path $here '..\..\..')).Path
 $core = Join-Path $app 'core'
@@ -131,7 +133,19 @@ function New-TestPath([int]$Length, [switch]$NoSpaces) {
 }
 $pre = @(Get-Block $code '!macro NSIS_HOOK_PREUNINSTALL' '!macroend')
 $post = @(Get-Block $code '!macro NSIS_HOOK_POSTUNINSTALL' '!macroend')
-$deletes = @($code | Where-Object { $_ -match '^(Delete|RMDir)\b' })
+$preInstall = @(Get-Block $code '!macro NSIS_HOOK_PREINSTALL' '!macroend')
+$removeCopy = @(Get-Block $code '!macro HK_REMOVE_MATCHING SHIPPED COPY' '!macroend')
+$postInstall = @(Get-Block $code '!macro NSIS_HOOK_POSTINSTALL' '!macroend')
+# The uninstaller's lines: all but the upgrade's two install-side macros and the extension copy's
+# removal, which have their own tests below. Cut by place, not by content, as they share lines
+# such as ${EndIf} with the rest.
+$unCode = @(); $apart = $false
+foreach ($l in $code) {
+    if ($l -eq '!macro NSIS_HOOK_PREINSTALL' -or $l -eq '!macro NSIS_HOOK_POSTINSTALL' -or $l -eq '!macro HK_REMOVE_MATCHING SHIPPED COPY') { $apart = $true }
+    if (-not $apart) { $unCode += $l }
+    if ($l -eq '!macroend') { $apart = $false }
+}
+$deletes = @($unCode | Where-Object { $_ -match '^(Delete|RMDir)\b' })
 
 # The one list of data items (HK_DATA_ITEMS): the deletes and the size on the box's page both come
 # from it. Names under the data folder: "whisper.db", "agent\config", ...
@@ -300,7 +314,7 @@ Describe 'uninstall hook: what the box deletes (H7, d177)' {
     }
 
     It 'removes the emptied folders only with a plain RMDir' {
-        $plain = @($code | Where-Object { $_ -match '^RMDir\b' -and $_ -notmatch '\s/r\b' })
+        $plain = @($unCode | Where-Object { $_ -match '^RMDir\b' -and $_ -notmatch '\s/r\b' })
         ($plain -join ' | ') | Should Be 'RMDir "$HkDataDir\agent" | RMDir "$HkDataDir"'
     }
 }
@@ -328,7 +342,7 @@ Describe 'uninstall hook: when it deletes (d174, M20)' {
         @($code | Where-Object { $_ -eq '!insertmacro HK_OLD_ITEMS HK_OLD_DELETE' }).Count | Should Be 1
         (Find-Line $deleteData '!insertmacro HK_OLD_ITEMS HK_OLD_DELETE') | Should Not Be -1
         @($code | Where-Object { $_ -like '!insertmacro HK_OLD_DELETE_*' }).Count | Should Be 0
-        $loose = @($code | Where-Object { $_ -match '^(Delete|RMDir)\b' -and $deleteFile -notcontains $_ -and $deleteDir -notcontains $_ -and $oldDeleteFile -notcontains $_ -and $oldDeleteDir -notcontains $_ -and $deleteData -notcontains $_ })
+        $loose = @($unCode | Where-Object { $_ -match '^(Delete|RMDir)\b' -and $deleteFile -notcontains $_ -and $deleteDir -notcontains $_ -and $oldDeleteFile -notcontains $_ -and $oldDeleteDir -notcontains $_ -and $deleteData -notcontains $_ })
         ($loose -join ' | ') | Should Be ''
     }
 
@@ -412,7 +426,7 @@ Describe 'uninstall hook: when it deletes (d174, M20)' {
     It 'acts on the product''s own data folder, and not when WHISPER_DATA_DIR moved it' {
         $readEnv = Find-Line $deleteData 'ReadEnvStr $R0 WHISPER_DATA_DIR'
         $if = Find-Line $deleteData '${If} $R0 == ""'
-        $dir = Find-Line $deleteData 'StrCpy $HkDataDir "$LOCALAPPDATA\${PRODUCTNAME}"'
+        $dir = Find-Line $deleteData 'StrCpy $HkDataDir "$LOCALAPPDATA\Whisper"'
         $ins = Find-Line $deleteData '!insertmacro HK_DATA_ITEMS HK_DELETE'
         $end = Find-Line $deleteData '${EndIf}'
         $readEnv | Should Not Be -1
@@ -492,7 +506,7 @@ Describe 'uninstall hook: the box''s page names what stays (d177)' {
     It 'notes-folder.txt: reads the folder the app recorded, with FileReadUTF16LE, from the product''s data folder' {
         # store/mod.rs NOTES_FOLDER_FILE, written by store::record_notes_folder as UTF-16LE with a BOM.
         $docsEnv = Find-Line $kept 'ReadEnvStr $HkNotesDir WHISPER_DOCS_DIR'
-        $open = Find-Line $kept ('FileOpen $R0 "$LOCALAPPDATA\${PRODUCTNAME}\' + $notesFolderFile + '" r')
+        $open = Find-Line $kept ('FileOpen $R0 "$LOCALAPPDATA\Whisper\' + $notesFolderFile + '" r')
         $read = Find-Line $kept 'FileReadUTF16LE $R0 $HkNotesDir'
         $close = Find-Line $kept 'FileClose $R0'
         ($docsEnv -ne -1 -and $docsEnv -lt $open -and $open -lt $read -and $read -lt $close) | Should Be $true
@@ -507,7 +521,7 @@ Describe 'uninstall hook: the box''s page names what stays (d177)' {
 
     It 'finds the models as the app does, and measures the notes and the models' {
         (Find-Line $guiInit 'Call un.HkKeptFolders') | Should Not Be -1
-        foreach ($l in 'ReadEnvStr $HkModelsDir WHISPER_MODELS', 'StrCpy $HkModelsDir "$PROFILE\${PRODUCTNAME}-models"') {
+        foreach ($l in 'ReadEnvStr $HkModelsDir WHISPER_MODELS', 'StrCpy $HkModelsDir "$PROFILE\Whisper-models"') {
             "$l found: $((Find-Line $kept $l) -ne -1)" | Should Be "$l found: True"
         }
         foreach ($l in 'StrCpy $HkNotesSize $R0', 'StrCpy $HkModelsSize $R0') {
@@ -592,7 +606,7 @@ Describe 'uninstall hook: the ticked box asks before it deletes (H7, VC d174 Run
     # and the state is then set to 0 on every path (vb-t17u-H1): the template's deletes never run, and the
     # hook's (POSTUNINSTALL) run only on $HkDeleteConfirmed.
     It 'asks once, Cancel the default button (d184), a silent run answering Cancel' {
-        $boxes = @($code | Where-Object { $_ -match '^MessageBox\b' })
+        $boxes = @($unCode | Where-Object { $_ -match '^MessageBox\b' })
         $boxes.Count | Should Be 1
         $boxes[0] | Should Match '^MessageBox MB_OKCANCEL\|MB_ICONEXCLAMATION\|MB_DEFBUTTON2 "[^"]+" /SD IDCANCEL IDOK hk_ask_ok$'
         $pre -contains $boxes[0] | Should Be $true
@@ -628,6 +642,14 @@ Describe 'uninstall hook: the ticked box asks before it deletes (H7, VC d174 Run
             'StrCpy $HkDeleteConfirmed 1',
             'hk_ask_done:',
             '${EndIf}',
+            # 1.1: the browser extension's copy, on a real uninstall only (its own tests below).
+            '${If} $UpdateMode <> 1',
+            '${AndIf} $HkFromInstaller <> 1',
+            '${AndIf} $EXEDIR != $INSTDIR',
+            '${AndIf} ${FileExists} "$PROFILE\Tellwright-meet-extension\*.*"',
+            '!insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"',
+            '!insertmacro HK_REMOVE_MATCHING "$INSTDIR\resources\meet-extension" "$PROFILE\Tellwright-meet-extension"',
+            '${EndIf}',
             'StrCpy $DeleteAppDataCheckboxState 0'
         )
         $got = @($pre | ForEach-Object { if ($_ -match '^MessageBox\b') { '<MessageBox>' } else { $_ } })
@@ -649,7 +671,7 @@ Describe 'uninstall hook: the ticked box asks before it deletes (H7, VC d174 Run
         (Find-Line $dataSize '!insertmacro HK_DATA_ITEMS HK_SIZE') | Should Not Be -1
         @($code | Where-Object { $_ -like '!insertmacro HK_SIZE_*' }).Count | Should Be 0
         $folder = @(Get-Block $functions 'Function un.HkDataFolder' 'FunctionEnd')
-        $dir = Find-Line $folder 'StrCpy $HkDataDir "$LOCALAPPDATA\${PRODUCTNAME}"'
+        $dir = Find-Line $folder 'StrCpy $HkDataDir "$LOCALAPPDATA\Whisper"'
         $size = Find-Line $folder 'Call un.HkDataSize'
         ($dir -ne -1 -and $dir -lt $size) | Should Be $true
     }
@@ -728,7 +750,7 @@ Describe 'uninstall hook: an earlier version''s history in $APPDATA\${BUNDLEID} 
         ($oldData -join ' | ') | Should Be ($want -join ' | ')
         @($code | Where-Object { $_ -match '^StrCpy \$HkOldFound 1$' }).Count | Should Be 2
         $folder = @(Get-Block $functions 'Function un.HkDataFolder' 'FunctionEnd')
-        ($folder -join ' | ') | Should Be 'SetShellVarContext current | StrCpy $HkDataDir "$LOCALAPPDATA\${PRODUCTNAME}" | Call un.HkDataSize | Call un.HkOldData'
+        ($folder -join ' | ') | Should Be 'SetShellVarContext current | StrCpy $HkDataDir "$LOCALAPPDATA\Whisper" | Call un.HkDataSize | Call un.HkOldData'
     }
 
     It 'reads right with and without them: the box''s sentence takes $HkOldText whole' {
@@ -754,21 +776,274 @@ Describe 'uninstall hook: an earlier version''s history in $APPDATA\${BUNDLEID} 
     }
 }
 
-Describe 'uninstall hook: folders from the product name (d180)' {
-    It 'has no literal Whisper in any string' {
-        $bad = @($code | Where-Object { $_ -cmatch '"[^"]*Whisper[^"]*"' })
+Describe 'uninstall hook: the folders keep the name Whisper (1.1)' {
+    It 'names no data, notes or models folder after the product' {
+        $bad = @($code | Where-Object { $_ -match '\$(LOCALAPPDATA|APPDATA|PROFILE)\\\$\{PRODUCTNAME\}' })
         ($bad -join ' | ') | Should Be ''
     }
 
-    It 'maps ${PRODUCTNAME} to the folders the app uses' {
-        # store/mod.rs:25 data_dir(), :45 docs_dir() and ai/src/models.rs:16 models_dir() hard-code their
-        # folder names. The hook's $LOCALAPPDATA\${PRODUCTNAME}, $PROFILE\${PRODUCTNAME} and
-        # $PROFILE\${PRODUCTNAME}-models are those folders only while productName matches them.
-        $product = (Get-Content -LiteralPath $confPath -Raw | ConvertFrom-Json).productName
+    It 'writes the folders the app uses' {
+        # store/mod.rs data_dir() and docs_dir() and ai/src/models.rs models_dir() hard-code their
+        # folder names, whatever productName says.
         $store = Get-Content -LiteralPath (Join-Path $core 'src\store\mod.rs') -Raw
         $models = Get-Content -LiteralPath (Join-Path $app 'ai\src\models.rs') -Raw
-        $store.Contains('local_app_data.join("' + $product + '")') | Should Be $true
-        $store.Contains('profile.join("' + $product + '")') | Should Be $true
-        $models.Contains('home.join("' + $product + '-models")') | Should Be $true
+        $store.Contains('local_app_data.join("Whisper")') | Should Be $true
+        $store.Contains('profile.join("Whisper")') | Should Be $true
+        $models.Contains('home.join("Whisper-models")') | Should Be $true
+    }
+}
+
+Describe 'upgrade hook: an installed 1.0, listed as Whisper (1.1)' {
+    $run = 'HKCU "Software\Microsoft\Windows\CurrentVersion\Run"'
+    $approved = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    $uninstall = 'ExecWait ''"$HkUpDir\uninstall.exe" /S _?=$HkUpDir'' $R0'
+
+    # Until productName changes, the "Whisper" entry is this same app, and the template's own
+    # reinstall page handles it: the hook would uninstall it first on every update (VB).
+    It 'does nothing while the product is still named Whisper' {
+        ($preInstall[0] + ' ... ' + $preInstall[-1]) | Should Be '!if "${PRODUCTNAME}" != "Whisper" ... !endif'
+    }
+
+    It 'acts only on an entry that is this app''s, in a folder that still has its uninstaller' {
+        $ours = Find-Line $preInstall 'ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Whisper" "MainBinaryName"'
+        $if = Find-Line $preInstall '${If} $R0 == "whisper-core.exe"'
+        $dir = Find-Line $preInstall 'ReadRegStr $HkUpDir HKCU "Software\whisper\Whisper" ""'
+        $named = Find-Line $preInstall '${AndIf} ${FileExists} "$HkUpDir\uninstall.exe"'
+        $old = Find-Line $preInstall $uninstall
+        $ours | Should Not Be -1
+        ($ours -lt $dir -and $dir -lt $if -and $if -lt $named -and $named -lt $old) | Should Be $true
+        (Find-Line $preInstall '${AndIf} $HkUpDir != ""') | Should Not Be -1
+    }
+
+    It 'closes the old app, then runs its uninstaller in place and silently, which keeps the data' {
+        $close = Find-Line $preInstall '!insertmacro CheckIfAppIsRunning "$HkUpDir\whisper-core.exe" "Whisper"'
+        $old = Find-Line $preInstall $uninstall
+        ($close -ne -1 -and $close -lt $old) | Should Be $true
+        @($code | Where-Object { $_ -match '/DELETEAPPDATA|/UPDATE' -and $_ -match 'Exec' }).Count | Should Be 0
+    }
+
+    It 'stops the install when the old uninstaller did not finish, before anything else changes' {
+        $old = Find-Line $preInstall $uninstall
+        $failed = Find-Line $preInstall '${OrIf} $R0 <> 0'
+        $stop = Find-Line $preInstall 'Abort'
+        $firstChange = -1
+        for ($i = 0; $i -lt $preInstall.Count; $i++) {
+            if ($preInstall[$i] -match '^(Delete|RMDir|DeleteRegValue|DeleteRegKey|WriteReg)') { $firstChange = $i; break }
+        }
+        ($old -ne -1 -and $old -lt $failed -and $failed -lt $stop -and $stop -lt $firstChange) | Should Be $true
+    }
+
+    It 'deletes only the old uninstaller and then the folder if that left it empty' {
+        $files = @($preInstall | Where-Object { $_ -match '^(Delete|RMDir)\b' })
+        ($files -join ' | ') | Should Be 'Delete "$HkUpDir\uninstall.exe" | RMDir "$HkUpDir"'
+    }
+
+    It 'removes the old entries the uninstaller leaves' {
+        foreach ($l in "DeleteRegValue HKCU `"$approved`" `"Whisper`"", 'DeleteRegKey HKCU "Software\whisper\Whisper"') {
+            "$l found: $((Find-Line $preInstall $l) -ne -1)" | Should Be "$l found: True"
+        }
+    }
+
+    It 'reads autostart before the old uninstaller removes it, and drops it when Task Manager has it off' {
+        $start = Find-Line $preInstall 'StrCpy $HkUpAutostart 0'
+        $value = Find-Line $preInstall "ReadRegStr `$R0 $run `"Whisper`""
+        $on = Find-Line $preInstall 'StrCpy $HkUpAutostart 1'
+        $task = Find-Line $preInstall ('System::Call ''advapi32::RegGetValueW(p 0x80000001, w "' + $approved + '", w "Whisper", i 0x0000FFFF, p 0, p r2, *i 12) i .r0''')
+        $odd = Find-Line $preInstall 'IntOp $1 $1 & 1'
+        $old = Find-Line $preInstall $uninstall
+        ($start -ne -1 -and $start -lt $value -and $value -lt $on -and $on -lt $task -and $task -lt $odd -and $odd -lt $old) | Should Be $true
+        ($preInstall[$odd + 1] + ' | ' + $preInstall[$odd + 2]) | Should Be '${If} $1 = 1 | StrCpy $HkUpAutostart 0'
+        # Only a value that starts this app: the form the app writes, or with no space after it.
+        (Find-Line $preInstall '${If} $R1 == "\whisper-core.exe "') | Should Not Be -1
+        (Find-Line $preInstall '${OrIf} $R2 == "\whisper-core.exe"') | Should Not Be -1
+    }
+
+    It 'writes the new autostart value after the files are in place, only when it was on' {
+        ($postInstall -join ' | ') | Should Be ('${If} $HkUpAutostart = 1 | WriteRegStr ' + $run + ' "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe " | ${EndIf}')
+        @($code | Where-Object { $_ -match '^WriteReg' }).Count | Should Be 1
+    }
+}
+
+Describe 'installed-test.ps1: it installs for real, so only on a GitHub runner (1.1)' {
+    $script = Join-Path $app '..\scripts\release\installed-test.ps1'
+
+    It 'stops before it does anything when this is not a GitHub-hosted runner' {
+        Test-Path -LiteralPath $script | Should Be $true
+        $was = $env:GITHUB_ACTIONS, $env:RUNNER_ENVIRONMENT
+        try {
+            $env:GITHUB_ACTIONS = ''
+            $env:RUNNER_ENVIRONMENT = ''
+            $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $script -OldInstaller 'X:\no-such-old.exe' -Installer 'X:\no-such-new.exe' 2>&1 | Out-String
+            $code1 = $LASTEXITCODE
+        }
+        finally { $env:GITHUB_ACTIONS, $env:RUNNER_ENVIRONMENT = $was }
+        $code1 | Should Be 2
+        $out | Should Match 'only on a GitHub-hosted runner'
+    }
+
+    It 'checks the runner before any other statement' {
+        $lines = @(Get-Content -LiteralPath $script | Where-Object { $_.Trim() -and $_ -notmatch '^\s*#' })
+        $guard = 0
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "GITHUB_ACTIONS -ne 'true'") { $guard = $i; break } }
+        $before = @($lines[0..$guard] | Where-Object { $_ -match 'Start-Process|Remove-Item|Set-ItemProperty|New-Item|Set-Content|&\s' })
+        ($guard -gt 0) | Should Be $true
+        ($before -join ' | ') | Should Be ''
+    }
+
+    # The script's own helpers, taken out of it: running the script itself would install.
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $script).Path, [ref]$null, [ref]$null)
+    $helpers = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and 'Get-Files', 'Get-Hashes', 'Get-Changed' -contains $n.Name }, $true))
+    foreach ($h in $helpers) { . ([scriptblock]::Create($h.Extent.Text)) }
+
+    It 'lists every file under a folder, hidden ones too, and nothing for a folder that is not there' {
+        $root = Join-Path $TestDrive 'files'
+        New-Item -ItemType Directory -Force (Join-Path $root 'a\b') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $root 'top.txt'), '1')
+        [IO.File]::WriteAllText((Join-Path $root 'a\b\deep.txt'), '2')
+        [IO.File]::WriteAllText((Join-Path $root 'a\hidden.txt'), '3')
+        (Get-Item -LiteralPath (Join-Path $root 'a\hidden.txt')).Attributes = 'Hidden'
+        (@(Get-Files $root | ForEach-Object { Split-Path $_ -Leaf } | Sort-Object) -join ', ') | Should Be 'deep.txt, hidden.txt, top.txt'
+        @(Get-Files (Join-Path $root 'none')).Count | Should Be 0
+    }
+
+    It 'names each held file that is gone or has other bytes, and no other' {
+        $root = Join-Path $TestDrive 'held'
+        New-Item -ItemType Directory -Force $root | Out-Null
+        $files = foreach ($f in 'same', 'changed', 'gone') {
+            $p = Join-Path $root $f
+            [IO.File]::WriteAllText($p, "content $f")
+            $p
+        }
+        $held = Get-Hashes $files
+        @(Get-Changed $held).Count | Should Be 0
+        # Same length, one byte different.
+        [IO.File]::WriteAllText($files[1], 'Content changed')
+        Remove-Item -LiteralPath $files[2]
+        (@(Get-Changed $held | ForEach-Object { Split-Path $_ -Leaf } | Sort-Object) -join ', ') | Should Be 'changed, gone'
+    }
+
+    It 'holds the database and the settings file among what an upgrade must keep' {
+        $text = Get-Content -LiteralPath $script -Raw
+        $text.Contains('$appData = "$data\whisper.db", "$data\settings_store.json"') | Should Be $true
+    }
+}
+
+Describe 'uninstall hook: the browser extension''s copy (1.1)' {
+    $call = '!insertmacro HK_REMOVE_MATCHING "$INSTDIR\resources\meet-extension" "$PROFILE\Tellwright-meet-extension"'
+
+    It 'runs only on a real uninstall, never on an upgrade or a reinstall, with the app closed first' {
+        $at = Find-Line $pre $call
+        $at | Should Not Be -1
+        ($pre[($at - 5)..($at + 1)] -join ' | ') | Should Be ('${If} $UpdateMode <> 1 | ${AndIf} $HkFromInstaller <> 1 | ${AndIf} $EXEDIR != $INSTDIR | ${AndIf} ${FileExists} "$PROFILE\Tellwright-meet-extension\*.*" | !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}" | ' + $call + ' | ${EndIf}')
+        @($code | Where-Object { $_ -like '!insertmacro HK_REMOVE_MATCHING*' }).Count | Should Be 1
+    }
+
+    It 'deletes a file only by its own name and then the folder only if that left it empty' {
+        $deleted = @($removeCopy | Where-Object { $_ -match '^(Delete|RMDir)\b' })
+        ($deleted -join ' | ') | Should Be 'Delete "${COPY}\$2" | RMDir "${COPY}"'
+    }
+
+    It 'is the folder the app copies the extension to' {
+        $rs = Join-Path $core 'src\models_download\extension.rs'
+        (Get-Content -LiteralPath $rs -Raw).Contains('pub const FOLDER: &str = "Tellwright-meet-extension";') | Should Be $true
+        $runner = Get-Content -LiteralPath (Join-Path $app '..\scripts\release\installed-test.ps1') -Raw
+        $runner.Contains("Join-Path `$env:USERPROFILE 'Tellwright-meet-extension'") | Should Be $true
+    }
+
+    # The macro itself, compiled into a program that takes the two folders from the environment.
+    $makensis = @(Get-Item "$env:LOCALAPPDATA\tauri\NSIS*\Bin\makensis.exe", "${env:ProgramFiles(x86)}\NSIS\makensis.exe" -ErrorAction SilentlyContinue)[0]
+    $harness = Join-Path $TestDrive 'remove-copy.exe'
+    if ($makensis) {
+        $nsi = Join-Path $TestDrive 'remove-copy.nsi'
+        Set-Content -LiteralPath $nsi -Encoding UTF8 -Value @(
+            'Unicode true', '!include LogicLib.nsh', '!define PRODUCTNAME "test"',
+            ('!include "' + $hookPath + '"'), 'Name "remove-copy"', ('OutFile "' + $harness + '"'),
+            'RequestExecutionLevel user', 'SilentInstall silent', 'Section',
+            'ReadEnvStr $R8 HK_TEST_SHIPPED', 'ReadEnvStr $R9 HK_TEST_COPY',
+            '!insertmacro HK_REMOVE_MATCHING "$R8" "$R9"', 'SectionEnd')
+        $built = & $makensis.FullName /V2 $nsi 2>&1 | Out-String
+        if (-not (Test-Path -LiteralPath $harness)) { Write-Host $built }
+    }
+    $skip = -not $makensis
+
+    # A fresh case: an installed extension of two files (one name with a space) and a copy of it.
+    function New-Case([string]$Name) {
+        $root = Join-Path $TestDrive $Name
+        $shipped = Join-Path $root 'installed ext'
+        $copy = Join-Path $root 'copy'
+        New-Item -ItemType Directory -Force $shipped, $copy | Out-Null
+        foreach ($f in 'manifest.json', 'a file.js') {
+            [IO.File]::WriteAllText((Join-Path $shipped $f), "shipped $f")
+            [IO.File]::WriteAllText((Join-Path $copy $f), "shipped $f")
+        }
+        @{ root = $root; shipped = $shipped; copy = $copy }
+    }
+    function Invoke-Remove($Case) {
+        $env:HK_TEST_SHIPPED = $Case.shipped
+        $env:HK_TEST_COPY = $Case.copy
+        try { Start-Process -FilePath $harness -Wait }
+        finally { $env:HK_TEST_SHIPPED = $null; $env:HK_TEST_COPY = $null }
+    }
+    function Get-Names([string]$Folder) { @(Get-ChildItem -LiteralPath $Folder -Force | ForEach-Object { $_.Name } | Sort-Object) -join ', ' }
+
+    It 'removes the files the installed extension also has, and then the empty folder' -Skip:$skip {
+        $c = New-Case 'same'
+        Invoke-Remove $c
+        Test-Path -LiteralPath $c.copy | Should Be $false
+        Get-Names $c.shipped | Should Be 'a file.js, manifest.json'
+    }
+
+    It 'leaves a changed file, and so the folder' -Skip:$skip {
+        $c = New-Case 'changed'
+        # Same length, one byte different.
+        [IO.File]::WriteAllText((Join-Path $c.copy 'manifest.json'), 'Shipped manifest.json')
+        Invoke-Remove $c
+        Get-Names $c.copy | Should Be 'manifest.json'
+    }
+
+    It 'leaves an added file and an added folder, and so the folder' -Skip:$skip {
+        $c = New-Case 'added'
+        [IO.File]::WriteAllText((Join-Path $c.copy 'mine.txt'), 'mine')
+        New-Item -ItemType Directory (Join-Path $c.copy 'kept') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $c.copy 'kept\manifest.json'), 'shipped manifest.json')
+        Invoke-Remove $c
+        Get-Names $c.copy | Should Be 'kept, mine.txt'
+        Get-Names (Join-Path $c.copy 'kept') | Should Be 'manifest.json'
+    }
+
+    It 'does not follow the folder when it is itself a link' -Skip:$skip {
+        $c = New-Case 'folder-link'
+        $elsewhere = $c.copy
+        $c.copy = Join-Path $c.root 'link'
+        New-Item -ItemType Junction -Path $c.copy -Target $elsewhere | Out-Null
+        try {
+            Invoke-Remove $c
+            Get-Names $elsewhere | Should Be 'a file.js, manifest.json'
+            Test-Path -LiteralPath $c.copy | Should Be $true
+        }
+        finally { [IO.Directory]::Delete($c.copy) }
+    }
+
+    It 'does not follow a link inside the folder, even one named like a shipped file' -Skip:$skip {
+        $c = New-Case 'inner-link'
+        $outside = Join-Path $c.root 'outside'
+        New-Item -ItemType Directory $outside | Out-Null
+        [IO.File]::WriteAllText((Join-Path $outside 'a file.js'), 'shipped a file.js')
+        Remove-Item -LiteralPath (Join-Path $c.copy 'a file.js')
+        New-Item -ItemType Junction -Path (Join-Path $c.copy 'a file.js') -Target $outside | Out-Null
+        try {
+            Invoke-Remove $c
+            Get-Names $outside | Should Be 'a file.js'
+            Get-Names $c.copy | Should Be 'a file.js'
+        }
+        finally { [IO.Directory]::Delete((Join-Path $c.copy 'a file.js')) }
+    }
+
+    It 'does nothing when there is no copy' -Skip:$skip {
+        $c = New-Case 'none'
+        Remove-Item -LiteralPath $c.copy -Recurse
+        Invoke-Remove $c
+        Test-Path -LiteralPath $c.copy | Should Be $false
+        Get-Names $c.shipped | Should Be 'a file.js, manifest.json'
     }
 }

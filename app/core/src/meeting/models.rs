@@ -330,6 +330,16 @@ impl Lifecycle {
         }
     }
 
+    /// Model files arrived (the in-app download): with work mode on, the dictation model is asked
+    /// for again. The load runs on its own thread.
+    pub fn files_arrived(self: &Arc<Self>) {
+        self.change_then_load(|st| {
+            if st.work_on {
+                ask(st, Role::Dictation);
+            }
+        });
+    }
+
     /// `meeting_started` for a caller that must not wait: Meetings' start runs on the app's main
     /// thread (VC W-M1). The state changes now and the dictation model unloads; the meeting model
     /// loads on its own thread. A failure (rule 10) shows as `state(Meeting)` = `Failed`, which the
@@ -1170,6 +1180,31 @@ mod tests {
             fake.running.load(Ordering::SeqCst),
             0,
             "an off unloads at once"
+        );
+    }
+
+    /// The in-app download (1.1): a model that wasn't there when work mode came on loads when its
+    /// files arrive; with work mode off nothing loads.
+    #[test]
+    fn model_files_that_arrive_are_loaded_if_work_mode_wants_them() {
+        let H {
+            fake, models, life, ..
+        } = harness("e2b", "e4b", Role::Meeting);
+        let life = Arc::new(life);
+        fake.fails.lock().unwrap().insert("e2b".into());
+        life.work_mode(true);
+        fake.fails.lock().unwrap().clear();
+        life.settle_now();
+        assert!(!models.loaded(Role::Dictation), "not asked again by itself");
+        life.files_arrived();
+        life.wait_loads();
+        assert!(models.loaded(Role::Dictation));
+        life.work_mode(false);
+        life.files_arrived();
+        life.wait_loads();
+        assert!(
+            !models.loaded(Role::Dictation),
+            "work mode off loads nothing"
         );
     }
 

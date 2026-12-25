@@ -53,6 +53,12 @@ pub struct AgentState {
     run: AtomicU64,
     /// Tests only: the sidecar's folder, instead of `sidecar::agent_dir`'s rule.
     agent_dir: Option<PathBuf>,
+    /// Tests only: where the fetched program is.
+    #[cfg(test)]
+    program: Option<PathBuf>,
+    /// Tests only: what the fetched files must hash to.
+    #[cfg(test)]
+    pins: Option<sidecar::Pins>,
     /// vb-b4-L1 (a): where what the agent couldn't save is told (`report_lost_to`: the app's
     /// write-failed notice).
     lost_sink: std::sync::OnceLock<LostSink>,
@@ -96,6 +102,10 @@ impl Default for AgentState {
             inner: Mutex::new(None),
             run: AtomicU64::new(0),
             agent_dir: None,
+            #[cfg(test)]
+            program: None,
+            #[cfg(test)]
+            pins: None,
             lost_sink: std::sync::OnceLock::new(),
             keys: key::system(),
             key_var: KEY_VAR.into(),
@@ -262,6 +272,10 @@ impl AgentState {
             inner: Mutex::new(Some(Inner::open(data, docs)?)),
             run: AtomicU64::new(0),
             agent_dir: None,
+            #[cfg(test)]
+            program: None,
+            #[cfg(test)]
+            pins: None,
             lost_sink: std::sync::OnceLock::new(),
             keys: key::system(),
             key_var: KEY_VAR.into(),
@@ -541,6 +555,32 @@ impl AgentState {
         self.with_any(|i| i.host.thread_undelete(thread, Utc::now()))
     }
 
+    /// Where the app's download puts the agent's program.
+    fn fetched_program(&self) -> PathBuf {
+        #[cfg(test)]
+        if let Some(p) = &self.program {
+            return p.clone();
+        }
+        sidecar::program_path(&whisper_ai::models::models_dir())
+    }
+
+    /// What the fetched files must hash to.
+    fn pins(&self) -> sidecar::Pins {
+        #[cfg(test)]
+        if let Some(p) = &self.pins {
+            return p.clone();
+        }
+        sidecar::Pins::built_in()
+    }
+
+    /// Tests only: look for the fetched program at `path`, never in the real models folder.
+    #[cfg(test)]
+    pub(crate) fn with_program(mut self, path: &Path, pins: sidecar::Pins) -> Self {
+        self.program = Some(path.to_path_buf());
+        self.pins = Some(pins);
+        self
+    }
+
     /// Tests only: run the sidecar from `dir`.
     #[cfg(test)]
     pub(crate) fn with_agent_dir(mut self, dir: &Path) -> Self {
@@ -675,11 +715,6 @@ impl AgentState {
                 .unwrap_or_default();
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
-        let Some(node) = sidecar::find_node(&path) else {
-            return self
-                .with(|i| i.host.failed(sidecar::NODE_MISSING))
-                .unwrap_or_default();
-        };
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(Path::to_path_buf))
@@ -687,12 +722,20 @@ impl AgentState {
         let dir = self.agent_dir.clone().unwrap_or_else(|| {
             sidecar::agent_dir(std::env::var_os("WHISPER_AGENT_DIR").as_deref(), &exe_dir)
         });
+        let Some(node) = sidecar::find_node(&dir, &path) else {
+            return self
+                .with(|i| i.host.failed(sidecar::NODE_MISSING))
+                .unwrap_or_default();
+        };
         let Some(script) = sidecar::agent_entry(&dir) else {
             return self
                 .with(|i| i.host.failed(sidecar::AGENT_MISSING))
                 .unwrap_or_default();
         };
         let key = self.start_key();
+        let check = || sidecar::program_for(&dir, &self.fetched_program(), &self.pins());
+        // Read and hashed before the lock: the program is large, and nothing else should wait.
+        let checked = self.plan(key.clone()).is_ok().then(check);
         let result = self.with(|i| {
             // vb-b4-L2 (a): checked under the lock that sets `process`. Work mode off after this
             // waits for the lock, then finds the process to stop; off before it means no start.
@@ -702,6 +745,10 @@ impl AgentState {
             // Read under the same lock as `process`, so `choice_changed` sees what was launched.
             let start = match self.plan(key.clone()) {
                 Ok(start) => start,
+                Err(why) => return Err(i.host.failed(why)),
+            };
+            let program = match checked.unwrap_or_else(check) {
+                Ok(program) => program,
                 Err(why) => return Err(i.host.failed(why)),
             };
             // The host scrubs the key the sidecar is given, and no other was given.
@@ -720,8 +767,15 @@ impl AgentState {
                 ),
             };
             launch.env.extend(start.vars.clone());
+            if let Some(p) = &program {
+                let p = p.path.to_string_lossy().into_owned();
+                launch.env.push(("WHISPER_AGENT_PROGRAM".into(), p));
+            }
             match Sidecar::start(&launch, start.key.clone()) {
-                Ok((process, link, rx)) => {
+                Ok((mut process, link, rx)) => {
+                    if let Some(program) = program {
+                        process.hold(program);
+                    }
                     i.process = Some(process);
                     i.launched = Some(start);
                     Ok((i.host.started(Box::new(link), Utc::now()), Some(rx)))
@@ -745,12 +799,22 @@ impl AgentState {
         std::thread::spawn(move || {
             for msg in rx.iter() {
                 let state = reader.state::<AgentState>();
+                // The sidecar found a stranger beside the program: stop it, and let the next start
+                // check the folder, set it aside and offer the download again.
+                let stranger = matches!(&msg, protocol::FromSidecar::Error { message, .. }
+                    if message == sidecar::PROGRAM_CHANGED);
                 emit(
                     &reader,
                     state
                         .with(|i| i.host.handle(msg, Utc::now()))
                         .unwrap_or_default(),
                 );
+                if stranger && state.run.load(Ordering::SeqCst) == run {
+                    state.switch(&reader, false);
+                    if state.wanted.load(Ordering::SeqCst) {
+                        state.switch(&reader, true);
+                    }
+                }
             }
             // The process ended. If work mode is still on in this run, it died on its own.
             let state = reader.state::<AgentState>();
@@ -1542,6 +1606,122 @@ mod tests {
             model: "qwen3:8b".into(),
             ..AiFeature::Agent.default_choice()
         }
+    }
+
+    /// The installer leaves the agent's program out: until the app has fetched it, an installed
+    /// agent says so and starts nothing; after, the sidecar is told where it is.
+    #[test]
+    fn an_installed_agent_runs_the_fetched_program_or_says_it_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let agent = dir.path().join("agent");
+        std::fs::create_dir_all(agent.join("prompts")).unwrap();
+        // A stand-in that writes down the program it was given, in its data folder.
+        std::fs::write(
+            agent.join(sidecar::BUNDLED_ENTRY),
+            "import { writeFileSync } from 'node:fs';\n\
+             import { createInterface } from 'node:readline';\n\
+             writeFileSync('program.txt', process.env.WHISPER_AGENT_PROGRAM ?? '');\n\
+             const message = \"The agent's program didn't pass its check. Download it again\";\n\
+             createInterface({ input: process.stdin }).on('line', (line) => {\n\
+             const m = JSON.parse(line);\n\
+             if (m.type === 'job') console.log(JSON.stringify({ type: 'error', job: m.id, message }));\n\
+             }).on('close', () => process.exit(0));\n",
+        )
+        .unwrap();
+        let program = dir.path().join("fetched").join("claude.exe");
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        let data = dir.path().join("data");
+        let app = mock_app();
+        app.manage(work_mode());
+        app.manage(
+            AgentState::at(&data, &dir.path().join("docs"))
+                .unwrap()
+                .with_agent_dir(&agent)
+                .with_program(&program, sidecar::pins_of(b"program", b"sdk"))
+                .with_keys(Arc::new(key::tests::FakeKeys {
+                    user: Mutex::new(Some(ENV_KEY.into())),
+                    process: None,
+                }))
+                .with_choice(todays_choice()),
+        );
+        wire(app.handle());
+        let s = app.state::<AgentState>();
+        app.state::<WorkMode>().activate();
+        let on = s.state().unwrap();
+        assert_eq!(on.state, AgentStatus::Error, "{on:?}");
+        assert_eq!(on.detail.as_deref(), Some(sidecar::PROGRAM_MISSING));
+        assert!(!data.join("program.txt").exists(), "nothing started");
+        app.state::<WorkMode>().deactivate();
+
+        std::fs::write(&program, "program").unwrap();
+        std::fs::write(program.with_file_name("sdk.mjs"), "sdk").unwrap();
+        app.state::<WorkMode>().activate();
+        let said = data.join("program.txt");
+        let want = program.canonicalize().unwrap();
+        let told = || {
+            let path = std::fs::read_to_string(&said).ok()?;
+            Path::new(&path).canonicalize().ok()
+        };
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while told() != Some(want.clone()) {
+            assert!(std::time::Instant::now() < until, "the sidecar wasn't told");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        // What was checked stays as it is for as long as the sidecar lives.
+        #[cfg(windows)]
+        assert!(
+            std::fs::write(&program, "progran").is_err(),
+            "the running agent's program could be written"
+        );
+        app.state::<WorkMode>().deactivate();
+        // And is let go once it has gone. Then a swapped file of the same size starts nothing.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while std::fs::write(&program, "progran").is_err() {
+            assert!(
+                std::time::Instant::now() < until,
+                "the program was never let go"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        std::fs::remove_file(&said).unwrap();
+        app.state::<WorkMode>().activate();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let mut on = s.state().unwrap();
+        while on.state != AgentStatus::Error && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            on = s.state().unwrap();
+        }
+        assert_eq!(on.state, AgentStatus::Error, "{on:?}");
+        assert_eq!(on.detail.as_deref(), Some(sidecar::PROGRAM_CHANGED));
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(!said.exists(), "it started on a swapped program");
+        app.state::<WorkMode>().deactivate();
+
+        // A file dropped in while the agent runs: the sidecar finds it before the next job, and the
+        // app stops the agent, sets the folder aside and offers the download again.
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(&program, "program").unwrap();
+        std::fs::write(program.with_file_name("sdk.mjs"), "sdk").unwrap();
+        app.state::<WorkMode>().activate();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !said.exists() {
+            assert!(std::time::Instant::now() < until, "it didn't start again");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        std::fs::write(program.with_file_name("version.dll"), "planted").unwrap();
+        s.send_job("tidy my notes folder").unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while program.exists()
+            || s.state().unwrap().detail.as_deref() != Some(sidecar::PROGRAM_CHANGED)
+        {
+            assert!(
+                std::time::Instant::now() < until,
+                "the agent carried on: {:?}",
+                s.state().unwrap()
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        app.state::<WorkMode>().deactivate();
     }
 
     /// The fake sidecar, a made-up env key, and a choice the test can change.

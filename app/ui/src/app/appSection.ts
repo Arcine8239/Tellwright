@@ -15,7 +15,7 @@ export type AppStage = "loading" | "onboarding" | "app";
  * is still loading (a cold start the tray opened) waits for the app and is dropped if setup comes first.
  */
 export const useAppSection = (stage: AppStage) => {
-  const [currentSection, setCurrentSection] = useState<SidebarSection>("general");
+  const [currentSection, setCurrentSection] = useState<SidebarSection>("dictation");
   // The tray's last ask for a Dictation page. A sidebar click drops it, so going back to
   // Dictation later opens on its first page as usual.
   const [dictationOpen, setDictationOpen] = useState<OpenPage | undefined>();

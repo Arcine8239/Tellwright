@@ -1213,14 +1213,25 @@ impl Asked {
     }
 
     /// How many F24 releases the window has received.
-    fn f24_seen(&mut self) -> u32 {
+    fn ask(&mut self, command: &str) -> String {
         use std::io::{BufRead, Write};
-        self.to.write_all(b"f24\n").unwrap();
+        writeln!(self.to, "{command}").unwrap();
         self.to.flush().unwrap();
         let mut line = String::new();
         self.from.read_line(&mut line).unwrap();
-        line.trim()
-            .strip_prefix("f24 ")
+        line.trim().to_string()
+    }
+
+    /// Has testtarget press F24 itself, so the last input is its own and not this process's.
+    /// False when it was not in front, and so sent nothing. Said to the run's watcher by
+    /// testtarget (d313).
+    fn tap(&mut self) -> bool {
+        self.ask("tap") == "ok tap"
+    }
+
+    fn f24_seen(&mut self) -> u32 {
+        let line = self.ask("f24");
+        line.strip_prefix("f24 ")
             .and_then(|n| n.parse().ok())
             .unwrap_or_else(|| panic!("testtarget answered f24 with {line:?}"))
     }
@@ -1228,8 +1239,9 @@ impl Asked {
 
 /// Opened behind another app's window, the main window is shown with no key from us: the crate's
 /// focus call taps Alt when Windows refuses, and the tap lands in the app in front. The refusal is
-/// forced: testtarget is in front and has just received the last input. Leave the PC alone for this
-/// one.
+/// forced: testtarget is in front and has just sent and received the last input. The test must not
+/// send it itself: Windows lets a process that did so, and the app it starts, take the front. Leave
+/// the PC alone for this one.
 #[test]
 #[serial]
 fn opening_the_main_window_behind_another_sends_no_key() {
@@ -1255,19 +1267,17 @@ fn opening_the_main_window_behind_another_sends_no_key() {
         r#"{"settings":{"onboarding_completed":true,"start_hidden":false}}"#,
     )
     .unwrap();
-    // The test's own tap is over, and testtarget has it, before the watch for keys starts.
+    // testtarget's tap is over, and it has it, before the watch for keys starts.
     let seen = testtarget.f24_seen();
     // d300: the tap goes to testtarget or nowhere, and the copy above took a while.
-    // SAFETY: a plain read.
-    if unsafe { GetForegroundWindow() } != target {
-        not_run("testtarget lost the front before the test's own F24");
+    if !testtarget.tap() {
+        not_run("testtarget lost the front before its F24");
         return;
     }
-    tap_f24();
     let t = Instant::now();
     while testtarget.f24_seen() == seen {
         if t.elapsed() > Duration::from_secs(5) {
-            not_run("testtarget never received the test's own F24");
+            not_run("testtarget never received its own F24");
             return;
         }
         std::thread::sleep(Duration::from_millis(50));

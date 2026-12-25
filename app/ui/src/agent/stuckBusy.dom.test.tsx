@@ -161,3 +161,13 @@ test("a shortcut delete that throws says why", async () => {
   await settle();
   expect(alerts().some((a) => a.includes("ipc down"))).toBe(true);
 });
+
+test("the program's card stands below the title and its status, above everything else", async () => {
+  await act(async () => root.render(<AgentPanel program={<div data-testid="program" />} />));
+  await settle();
+  const program = el.querySelector('[data-testid="program"]')!;
+  const after = (a: Node, b: Node) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+  expect(after(el.querySelector('[data-testid="agent-status"]')!, program)).toBeTruthy();
+  expect(after(program, el.querySelector('[role="tablist"]')!)).toBeTruthy();
+  expect(program.closest("header")).toBeNull();
+});

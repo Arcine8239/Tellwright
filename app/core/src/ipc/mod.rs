@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod ai_config;
 pub mod dictation;
+pub mod download;
 pub mod meeting;
 pub mod offmain;
 pub mod settings;
@@ -219,6 +220,11 @@ pub fn builder() -> Builder<tauri::Wry> {
             ai_config::clear_ai_key,
             ai_config::list_ai_models,
             ai_config::test_ai_feature,
+            // model download (1.1) and the extension's folder
+            download::models_plan,
+            download::models_download_start,
+            download::models_download_pause,
+            download::meet_extension_dir,
             // meeting
             meeting::meeting_start,
             meeting::meeting_stop,
@@ -297,6 +303,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             meeting::MeetingEvent,
             agent::AgentEvent,
             agent::QuickRead,
+            crate::models_download::ModelsDownload,
         ])
 }
 
@@ -304,11 +311,12 @@ pub fn builder() -> Builder<tauri::Wry> {
 mod tests {
     use specta_typescript::{BigIntExportBehavior, Typescript};
 
-    const FEATURES: [(&str, &str); 4] = [
+    const FEATURES: [(&str, &str); 5] = [
         ("dictation", include_str!("dictation.rs")),
         ("settings", include_str!("settings.rs")),
         ("meeting", include_str!("meeting.rs")),
         ("agent", include_str!("agent.rs")),
+        ("download", include_str!("download.rs")),
     ];
 
     /// Each event and its variants, by the contracts in docs/room/plans/t6.md, t7.md and t8.md.
@@ -524,6 +532,11 @@ mod tests {
         assert!(
             old_engine.is_empty(),
             "the old engine's commands are exposed: {old_engine:?}"
+        );
+
+        assert!(
+            ts.contains("modelsDownload: \"models-download\""),
+            "the models-download event is not in the bindings"
         );
 
         for (event, ty, variants) in EVENTS {

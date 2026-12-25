@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
-import { assertLocked, buildEnv, checkInit, lockedOptions, WHISPER_TOOLS } from "../src/main.ts";
+import { assertLocked, buildEnv, checkInit, loadSdk, lockedOptions, WHISPER_TOOLS } from "../src/main.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { HAIKU } from "../src/gate.ts";
 
 const dataDir = join("C:", "data");
@@ -71,6 +73,7 @@ describe("config_is_locked", () => {
     ["a missing env var", (o) => delete o.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY],
     ["file attachments left on", (o) => (o.env.CLAUDE_CODE_DISABLE_ATTACHMENTS = "0")],
     ["CLAUDE_CONFIG_DIR", (o) => (o.env.CLAUDE_CONFIG_DIR = "C:\\Users\\me\\.claude")],
+    ["LOCALAPPDATA", (o) => (o.env.LOCALAPPDATA = "C:\\Users\\me\\AppData\\Local")],
     ["an extra hook", (o) => (o.hooks.PostToolUse = [{ hooks: [] }])],
     ["a second PreToolUse hook", (o) => o.hooks.PreToolUse.push({ hooks: [] })],
     ["no canUseTool", (o) => delete o.canUseTool],
@@ -144,6 +147,8 @@ describe("env_is_minimal (unit)", () => {
       SYSTEMROOT: "C:\\Windows",
       ANTHROPIC_API_KEY: "sk-test-123",
       CLAUDE_CONFIG_DIR: join(dataDir, "agent", "config"),
+      // Only Anthropic's program gets this environment: its logs go here, not into the user's profile.
+      LOCALAPPDATA: join(dataDir, "agent", "config", "local"),
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
       CLAUDE_CODE_DISABLE_ATTACHMENTS: "1",
@@ -161,5 +166,41 @@ describe("whisper_mcp_locked_down (config)", () => {
     expect(JSON.stringify(o.mcpServers)).not.toContain(TOKEN);
     expect((o.mcpServers!.whisper as { headers: Record<string, string> }).headers.Authorization).toBe("Bearer ${WHISPER_MCP_TOKEN}");
     expect(o.env!.WHISPER_MCP_TOKEN).toBe(TOKEN);
+  });
+});
+
+// The program is not in the installer: the app fetches it and says where it is.
+describe("the fetched agent program", () => {
+  const program = join("C:", "models", "agent-program", "0.3.332", "claude.exe");
+  const withProgram = () =>
+    lockedOptions({
+      dataDir,
+      env: buildEnv(sidecarEnv, dataDir),
+      browserosUrl: "http://127.0.0.1:9239/mcp",
+      whisperUrl: "http://127.0.0.1:5555/mcp",
+      model: HAIKU,
+      systemPrompt: "x",
+      canUseTool: async () => ({ behavior: "deny", message: "no" }),
+      hook: async () => ({}),
+      program,
+    });
+  const check = (o: ReturnType<typeof base>, expected?: string) => () => assertLocked(o, dataDir, false, undefined, undefined, expected);
+  it("is driven by the SDK fetched beside it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "whisper-sdk-"));
+    try {
+      writeFileSync(join(dir, "sdk.mjs"), 'export const query = "the fetched one";');
+      expect((await loadSdk(join(dir, "claude.exe"))).query).toBe("the fetched one");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(typeof (await loadSdk(undefined)).query).toBe("function");
+  });
+
+  it("is what the SDK runs, and nothing else may be", () => {
+    expect(withProgram().pathToClaudeCodeExecutable).toBe(program);
+    expect(check(withProgram(), program)).not.toThrow();
+    expect(check(withProgram())).toThrow(/program/);
+    expect(check(base(), program)).toThrow(/program/);
+    expect("pathToClaudeCodeExecutable" in base()).toBe(false);
   });
 });

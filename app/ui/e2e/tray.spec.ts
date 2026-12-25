@@ -34,19 +34,19 @@ test.describe("t6 tray-followups: the tray picks the main window's page", () => 
     await expect.poll(async () => (await calls(page, "take_main_section")).length).toBeGreaterThan(0);
     // The take has answered; give a stale answer time to switch the page before checking it didn't.
     await page.waitForTimeout(500);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("General");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dictation");
   });
 
   test("an unknown key on start leaves the usual first page", async ({ page }) => {
     await start(page, "somewhere/else");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("General");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dictation");
   });
 
   test("a running window follows each event: dashboard, general, dictation/models; unknown keys change nothing", async ({
     page,
   }) => {
     await start(page, null);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("General");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dictation");
 
     await emit(page, "main-section", { section: "dashboard" });
     await expect(current(page)).toHaveText("Dashboard");

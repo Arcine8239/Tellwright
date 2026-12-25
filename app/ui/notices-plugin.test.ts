@@ -50,8 +50,12 @@ describe("appNotices", () => {
     expect(real).toContain("Permission is hereby granted");
     expect(real).toContain("SIL Open Font License");
     expect(real).toContain("Apache License");
+    // What 1.1 newly ships: llama.cpp with its copyright line and OpenMP runtime, and Node.js.
+    for (const name of ["### llama.cpp (", "The ggml authors", "llama\\libomp.dll", "llama\\LICENSE-LLVM-OpenMP", "**Node.js** (`agent\\node.exe`)"]) {
+      expect(real).toContain(name);
+    }
     // d149: the old speech engine left the installer, so it is not credited as shipped.
-    expect(real).not.toMatch(/transcribe\.cpp|ggml/i);
+    expect(real).not.toMatch(/transcribe\.cpp/i);
   });
 
   it("drops the file's own title and installer intro; the page has its own title and description", () => {

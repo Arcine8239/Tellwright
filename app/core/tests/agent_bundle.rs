@@ -19,17 +19,10 @@ fn json(name: &str) -> serde_json::Value {
 
 /// Every file an installed agent needs, relative to its folder.
 fn agent_files() -> Vec<PathBuf> {
-    [
-        BUNDLED_ENTRY,
-        "prompts/system.md",
-        "NOTICES.md",
-        "node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/claude.exe",
-        "node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/package.json",
-        "node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/LICENSE.md",
-    ]
-    .iter()
-    .map(PathBuf::from)
-    .collect()
+    [BUNDLED_ENTRY, "prompts/system.md", "NOTICES.md"]
+        .iter()
+        .map(PathBuf::from)
+        .collect()
 }
 
 fn missing_in(dir: &Path) -> Vec<PathBuf> {
@@ -58,8 +51,9 @@ fn the_installer_bundles_the_agent_beside_the_exe() {
 
 /// The sibling of speech_build.rs's release_bundle_contains_sherpa_dlls: the Windows bundle lists
 /// the agent's folder, and every file the agent needs is staged there (main.mjs, prompts/, the
-/// win32-x64 SDK package with claude.exe, the notices). Run `npm --prefix app/ai/agent run bundle`
-/// first; app-check does.
+/// notices). The agent's program is not among them: the app fetches it. node.exe is packed by the
+/// release build only (TELLWRIGHT_PACK_NODE). Run `npm --prefix app/ai/agent run bundle` first;
+/// app-check does.
 #[cfg(windows)]
 #[test]
 fn release_bundle_contains_agent() {
@@ -74,6 +68,10 @@ fn release_bundle_contains_agent() {
         Vec::<PathBuf>::new(),
         "not staged in {} (run `npm --prefix app/ai/agent run bundle`)",
         dist.display()
+    );
+    assert!(
+        !dist.join("node_modules").exists(),
+        "the installer carries no claude.exe"
     );
 }
 

@@ -1,16 +1,27 @@
-// t6-22: the installer's agent is one bundled file (scripts/bundle.ts). Built into a temp folder
-// (claude.exe hard-linked, not copied), then checked: its layout and notices, that it starts as the
+// t6-22: the installer's agent is one bundled file (scripts/bundle.ts). Built into a temp folder, then
+// checked: its layout and notices, that it starts as the
 // app starts it from another working folder, and that its code completes a job against the stub API
 // (Fake API only).
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { bundle, NATIVE, ROOT } from "../scripts/bundle.ts";
+// Anthropic's files are fetched by the app, not bundled: here, npm's copies laid out as fetched.
+const INSTALLED = {
+  program: join(ROOT, "node_modules", ...NATIVE.split("/"), "claude.exe"),
+  sdk: join(ROOT, "node_modules", "@anthropic-ai", "claude-agent-sdk", "sdk.mjs"),
+};
+function fetched(dir: string): string {
+  const program = join(dir, "claude.exe");
+  linkSync(INSTALLED.program, program);
+  copyFileSync(INSTALLED.sdk, join(dir, "sdk.mjs"));
+  return program;
+}
 import { world, type Msg, type World } from "./harness.ts";
 import { text } from "./stub-anthropic.ts";
 
@@ -36,11 +47,9 @@ afterEach(async () => {
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 describe("the installer's agent bundle", () => {
-  it("is one JS file plus the prompt, the SDK's native CLI and the notices", () => {
-    expect(readdirSync(out).sort()).toEqual(["NOTICES.md", "main.mjs", "node_modules", "prompts"]);
+  it("is one JS file plus the prompt and the notices, without Anthropic's files", () => {
+    expect(readdirSync(out).sort()).toEqual(["NOTICES.md", "main.mjs", "prompts"]);
     expect(existsSync(join(out, "prompts", "system.md"))).toBe(true);
-    expect(readdirSync(join(out, "node_modules", "@anthropic-ai"))).toEqual([NATIVE.split("/")[1]]);
-    expect(existsSync(join(out, "node_modules", ...NATIVE.split("/"), "claude.exe"))).toBe(true);
   });
 
   it("reads nothing from the repo at run time (the block catalogue is inside main.mjs)", () => {
@@ -58,8 +67,10 @@ describe("the installer's agent bundle", () => {
       expect(n, name).toContain(`## ${name} ${version}`);
     }
     // tldts-core is inlined in tldts's dist (VB's SB-L2), so it is named as well.
-    for (const name of ["@anthropic-ai/claude-agent-sdk", NATIVE, "@modelcontextprotocol/sdk", "ajv", "zod", "tldts", "tldts-core"]) expect(n, name).toContain(`## ${name} `);
-    expect(n).toContain("Use is subject to the Legal Agreements");
+    for (const name of ["@modelcontextprotocol/sdk", "ajv", "zod", "tldts", "tldts-core"]) expect(n, name).toContain(`## ${name} `);
+    expect(n).not.toContain("## @anthropic-ai/");
+    // No code of theirs is inside main.mjs either: esbuild names each bundled file in a comment.
+    expect(readFileSync(join(out, "main.mjs"), "utf8")).not.toContain("node_modules/@anthropic-ai/");
     expect(n).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
   });
 
@@ -75,10 +86,12 @@ describe("the installer's agent bundle", () => {
     expect(err).toContain("ANTHROPIC_BASE_URL must be unset or https://api.anthropic.com; refusing to start.");
   }, T);
 
-  // The bundled code itself (catalogue inside, prompt beside it, claude.exe found by the SDK in the
-  // bundle's node_modules), run in this process as the harness runs src/main.ts, against the stub.
+  // The bundled code itself (catalogue inside, prompt beside it, the SDK and the program where the
+  // app says it fetched them), run in this process as the harness runs src/main.ts, against the stub.
   it("completes a job against the stub API", async () => {
-    w = await world([text("Hello from the bundle.")]);
+    const kept = mkdtempSync(join(tmpdir(), "whisper-agent-fetched-"));
+    onTestFinished(() => rmSync(kept, { recursive: true, force: true }));
+    w = await world([text("Hello from the bundle.")], { WHISPER_AGENT_PROGRAM: fetched(kept) });
     const { runSidecar } = (await import(pathToFileURL(join(out, "main.mjs")).href)) as typeof import("../src/main.ts");
     const input = new PassThrough();
     const output = new PassThrough();
@@ -92,6 +105,8 @@ describe("the installer's agent bundle", () => {
     const run = runSidecar({ input, output, env: w.env, dataDir: w.dataDir, testStub: true, browserosCandidates: [] });
     input.write(JSON.stringify({ type: "job", id: "j1", text: "say hello", shortcuts: [] }) + NL);
     const m = await done;
+    // A failed job says why.
+    if (m.type === "error") throw new Error(JSON.stringify(m));
     expect(m).toMatchObject({ type: "done", job: "j1" });
     expect(m.result).toContain("Hello from the bundle.");
     expect(w.stub.turns.length).toBeGreaterThan(0);

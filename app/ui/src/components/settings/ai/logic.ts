@@ -65,6 +65,13 @@ function parse(address: string): URL | null {
 /** scheme://host:port, the unit a key is bound to. "" for no usable address. */
 export const hostOf = (address: string) => parse(address)?.origin ?? "";
 
+/** Anthropic at Anthropic's own address: AI models can give the choice another, and its key goes there. */
+export function atAnthropic(all: AiProvider[], c: AiChoice): boolean {
+  if (c.source !== "online" || c.provider !== "anthropic") return false;
+  const origin = hostOf(addressOf(all, c));
+  return origin !== "" && origin === hostOf(presetOf(all, c)?.base_url ?? "");
+}
+
 export function isLoopback(address: string): boolean {
   const name = parse(address)?.hostname ?? "";
   // A dotted quad, not a prefix: 127.example.com is someone else's computer.

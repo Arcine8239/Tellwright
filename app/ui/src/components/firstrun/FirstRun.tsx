@@ -28,6 +28,7 @@ import {
 } from "./screens";
 import "./firstrun.css";
 import BrandMark from "../icons/BrandMark";
+import { DownloadLine } from "@/components/settings/ai/DownloadLine";
 
 /**
  * The idle choice goes to the core (work_mode_idle_set). Work mode itself stays off: models never
@@ -145,6 +146,8 @@ export function FirstRun({ onComplete }: FirstRunProps) {
             />
           ))}
         </ol>
+        {/* The download goes on while the other steps are done. */}
+        <DownloadLine onOpen={() => state.go("models")} />
         <p className="fr-path-foot">{t("firstrun.rail.later")}</p>
       </nav>
       <main className="fr-stage" key={state.step}>

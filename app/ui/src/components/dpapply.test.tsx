@@ -27,7 +27,11 @@ describe("Open-source licences page", () => {
     // t6-vf-213: the installed notices (app/core), which name the speech runtime that ships;
     // d149 removed the old engine, so it is not named.
     expect(LICENCE_NOTICES).toContain("### sherpa-onnx (");
-    expect(LICENCE_NOTICES).not.toMatch(/transcribe\.cpp|ggml/i);
+    expect(LICENCE_NOTICES).not.toMatch(/transcribe\.cpp/i);
+    // What 1.1 newly ships is named too.
+    expect(LICENCE_NOTICES).toContain("### llama.cpp (");
+    expect(LICENCE_NOTICES).toContain("The ggml authors");
+    expect(LICENCE_NOTICES).toContain("**Node.js** (`agent\\node.exe`)");
     expect(LICENCE_NOTICES).toContain("Permission is hereby granted");
     expect(LICENCE_NOTICES).toContain("SIL Open Font License");
     expect(LICENCE_NOTICES).toContain("### Inter (");

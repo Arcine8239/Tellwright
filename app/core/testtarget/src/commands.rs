@@ -5,7 +5,8 @@
 //! d192). A refused `esc` names only the foreground window's process image (`chrome.exe`), never
 //! its title or class: a title can hold the user's private text, and the room reads these replies.
 //! `f24` replies how many F24 releases the window has received, so a desktop test knows its own
-//! tap has arrived.
+//! tap has arrived. `tap` presses F24 (only while testtarget's own window is in front), so a desktop
+//! test can have the last input come from this process and not from itself.
 
 /// What the commands need from the window; the real one is Win32, the tests' a fake.
 pub trait Window {
@@ -22,6 +23,8 @@ pub trait Window {
     fn press_esc(&self) -> Result<(), String>;
     /// How many F24 releases the window has received.
     fn f24_seen(&self) -> u32;
+    /// One F24 press and release, which no app acts on.
+    fn press_f24(&self);
 }
 
 /// The reply line for one command line.
@@ -53,7 +56,15 @@ pub fn handle(line: &str, w: &impl Window) -> String {
             Err(why) => why,
         },
         "f24" => format!("f24 {}", w.f24_seen()),
-        _ => "error: the commands are front, text, enter, esc and f24".into(),
+        "tap" => {
+            if w.in_front() {
+                w.press_f24();
+                "ok tap".into()
+            } else {
+                "error: testtarget is not in front".into()
+            }
+        }
+        _ => "error: the commands are front, text, enter, esc, f24 and tap".into(),
     }
 }
 
@@ -112,6 +123,7 @@ mod tests {
         text: Option<String>,
         enters: Cell<u32>,
         escs: Cell<u32>,
+        taps: Cell<u32>,
         f24s: u32,
         /// The process of the window in front when it isn't testtarget.
         other_process: Option<String>,
@@ -147,6 +159,9 @@ mod tests {
         fn f24_seen(&self) -> u32 {
             self.f24s
         }
+        fn press_f24(&self) {
+            self.taps.set(self.taps.get() + 1);
+        }
     }
 
     fn fake(front: bool, allowed: bool) -> Fake {
@@ -156,6 +171,7 @@ mod tests {
             text: Some("Hello there.\r\nSecond line \\ end".into()),
             enters: Cell::new(0),
             escs: Cell::new(0),
+            taps: Cell::new(0),
             f24s: 2,
             other_process: Some("explorer.exe".into()),
         }
@@ -197,6 +213,16 @@ mod tests {
     #[test]
     fn f24_replies_with_how_many_arrived() {
         assert_eq!(handle("f24\r", &fake(false, false)), "f24 2");
+    }
+
+    #[test]
+    fn tap_is_sent_only_while_testtarget_is_in_front() {
+        let behind = fake(false, false);
+        assert_eq!(handle("tap", &behind), "error: testtarget is not in front");
+        assert_eq!(behind.taps.get(), 0, "no key into another window");
+        let front = fake(true, true);
+        assert_eq!(handle("tap\r", &front), "ok tap");
+        assert_eq!(front.taps.get(), 1);
     }
 
     #[test]

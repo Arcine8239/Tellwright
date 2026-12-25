@@ -145,14 +145,19 @@ fn onnxruntime_notices_are_bundled_beside_the_exe() {
     assert!(notices().contains(name), "the app notices name the file");
 }
 
-/// The agent's own notices (t6-22) are named, with the Claude Agent SDK's terms: agent\NOTICES.md is
-/// written by the bundle from what went into it, and app/ai/agent/test/bundle.test.ts checks it.
+/// The agent's own notices (t6-22) are named: agent\NOTICES.md is written by the bundle from what went
+/// into it, and app/ai/agent/test/bundle.test.ts checks it. Node ships; Anthropic's SDK and its program do
+/// not, and their terms are named for the person who fetches them.
 #[test]
 fn the_agent_notices_are_named() {
     let n = notices();
     for needle in [
         "agent\\NOTICES.md",
         "claude-agent-sdk-win32-x64",
+        "are not in the installer",
+        "agent\\node.exe",
+        "llama\\libomp.dll",
+        "llama\\LICENSE-LLVM-OpenMP",
         "\u{a9} Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements",
         "https://code.claude.com/docs/en/legal-and-compliance",
     ] {

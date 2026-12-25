@@ -130,6 +130,7 @@ export const FEATURE_COMMANDS = {
   "agentHistorySet",
     "agentScheduleCancel",
   ],
+  download: ["modelsPlan", "modelsDownloadStart", "modelsDownloadPause", "meetExtensionDir"],
 } as const;
 
 type Commands = typeof commands;
@@ -149,4 +150,5 @@ export const ipc = {
   settings: namespace("settings"),
   meeting: namespace("meeting"),
   agent: namespace("agent"),
+  download: namespace("download"),
 };

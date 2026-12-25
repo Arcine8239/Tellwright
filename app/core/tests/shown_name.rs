@@ -20,6 +20,10 @@ const KEPT: &[(&str, &str)] = &[
     // Names that saved data or other programs depend on, none of them shown.
     ("ai_config/keys.rs", "Whisper"),
     ("ai_config/keys.rs", "Whisper-trial"),
+    // Test builds only (`cfg(any(test, feature = "desktop-tests"))`): this PC's own data and
+    // models folders, so that a test run never resumes a download into them.
+    ("ipc/download.rs", "Whisper"),
+    ("ipc/download.rs", "Whisper-models"),
     ("input/insert.rs", "WhisperClipboard"),
     ("input/insert.rs", "WhisperClipboardOwner"),
     ("listener.rs", "Content-Type, X-Whisper-Token"),

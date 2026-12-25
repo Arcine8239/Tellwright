@@ -125,5 +125,11 @@
     "agentHistoryGet": "Option<u32>",
     "agentHistorySet": "()",
     "agentScheduleCancel": "()"
+  },
+  "download": {
+    "modelsPlan": "ModelsPlan",
+    "modelsDownloadStart": "()",
+    "modelsDownloadPause": "()",
+    "meetExtensionDir": "String"
   }
 }

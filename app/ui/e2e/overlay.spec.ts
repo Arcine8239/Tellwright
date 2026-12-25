@@ -970,3 +970,85 @@ for (const [name, events] of NO_FRAMES) {
     expect(await lastRects(page)).toEqual(moved.rects);
   });
 }
+
+// A card change can land while the last one's frame check is still waiting. The clock and the frames
+// are the test's own here, so the order is exact.
+type Held = { __frames: FrameRequestCallback[] };
+
+async function holdFrames(page: Page) {
+  await page.clock.install();
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __ready: unknown[] }).__ready.length)).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __handlers: Record<string, number[]> }).__handlers["overlay-exit"]?.length ?? 0))
+    .toBeGreaterThan(0);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.evaluate(() => {
+    const w = window as unknown as Held;
+    w.__frames = [];
+    window.requestAnimationFrame = (f) => w.__frames.push(f);
+  });
+}
+const framesAsked = (page: Page) => page.evaluate(() => (window as unknown as Held).__frames.length);
+/** How many frames are asked for by now: more than the check's own, the card asks for some too. */
+async function askedSoFar(page: Page) {
+  await expect.poll(() => framesAsked(page)).toBeGreaterThan(0);
+  return framesAsked(page);
+}
+/** A message posted now is handled after React's own, so the change's effects have run. */
+const effectsRun = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => done();
+        channel.port2.postMessage(null);
+      }),
+  );
+/** One frame: what was asked for by then runs; what is asked for later never does. */
+const drawOneFrame = (page: Page, asked: number) =>
+  page.evaluate((n) => (window as unknown as Held).__frames.splice(0, n).forEach((f) => f(performance.now())), asked);
+const stackOpacity = (page: Page) => page.locator(".wo-stack").evaluate((el) => Number(getComputedStyle(el).opacity));
+
+test("a change during a waiting frame check is checked too: with no more frames the card ends visible", async ({ page }) => {
+  await holdFrames(page);
+  await fire(page, SHOW);
+  const asked = await askedSoFar(page);
+  await fire(page, { type: "Error", message: "Microphone not found" });
+  await expect(page.getByText("Microphone not found")).toBeAttached();
+  await drawOneFrame(page, asked);
+  await page.clock.runFor(700);
+  await expect.poll(() => stackOpacity(page)).toBe(1);
+});
+
+test("an exit during a waiting frame check is checked too: with no more frames the card ends hidden", async ({ page }) => {
+  await holdFrames(page);
+  await fire(page, SHOW, ...DRAFT);
+  const asked = await askedSoFar(page);
+  await fireRaw(page, "overlay-exit", null);
+  await expect(page.getByTestId("overlay-root")).toHaveAttribute("data-exiting", "true");
+  await drawOneFrame(page, asked);
+  await page.clock.runFor(700);
+  await expect.poll(() => stackOpacity(page)).toBe(0);
+});
+
+test("changes that keep coming don't put a waiting frame check off", async ({ page }) => {
+  await holdFrames(page);
+  await fire(page, SHOW);
+  await effectsRun(page);
+  await drawOneFrame(page, await askedSoFar(page));
+  const root = page.getByTestId("overlay-root");
+  await expect(root).not.toHaveAttribute("data-still");
+  // No frame from here on, and a change every 100 ms, each one before the last one's wait is over.
+  for (const message of ["first fault", "second fault", "third fault"]) {
+    await page.clock.runFor(100);
+    await fire(page, { type: "Error", message });
+    await expect(page.getByText(message)).toBeAttached();
+    await effectsRun(page);
+  }
+  // 200 ms after the first of the three, none since the last.
+  await expect(root).toHaveAttribute("data-still", "true");
+});

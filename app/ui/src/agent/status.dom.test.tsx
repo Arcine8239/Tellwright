@@ -72,3 +72,14 @@ test("the status line moves only while busy, and breaks on trouble", async () =>
     expect(el.querySelector(".w-line")?.getAttribute("data-state"), state).toBe(want);
   }
 });
+
+// While the agent's program is missing, its Download is the page's loudest button.
+test.each([
+  [false, "w-btn--primary"],
+  [true, "w-btn--secondary"],
+])("Turn on work mode, quiet %s, is %s", async (quiet, kind) => {
+  await act(async () =>
+    root.render(<Status agent={{ state: "off", badge: 0, detail: null }} onRetry={() => {}} jobsNeedYou={null} quiet={quiet} />),
+  );
+  expect(el.querySelector("button")?.className).toContain(kind);
+});

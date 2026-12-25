@@ -44,14 +44,16 @@
 .fr-path-foot { margin: auto 0 0; padding: 0 4px; color: var(--w-ink-faint); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
 
 /* The stage */
-.fr-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: 10px 10px 10px 0; background: var(--w-surface); border: 1px solid var(--w-edge); border-radius: var(--w-radius-lg); }
+.fr-stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; margin: 10px 10px 10px 0; background: var(--w-surface); border: 1px solid var(--w-edge); border-radius: var(--w-radius-lg); }
 .fr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 48px 56px 8px; display: flex; flex-direction: column; gap: 28px; animation: fr-glide var(--w-dur-base) var(--w-ease-glide) both; }
 .fr-body:focus { outline: none; }
 .fr-title h1 { margin: 0; font-family: var(--w-font-display); font-size: var(--w-text-title); font-weight: var(--w-title-weight); letter-spacing: var(--w-title-tracking); line-height: var(--w-leading-tight); text-wrap: balance; max-width: 30ch; }
 .fr-title p { margin: 8px 0 0; max-width: 62ch; color: var(--w-ink-soft); line-height: var(--w-leading-body); }
-.fr-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 56px 26px; }
+.fr-bar { display: flex; align-items: center; gap: 12px; padding: 18px 56px 26px; }
+.fr-bar > .w-btn { flex: none; }
 .fr-spacer { flex: 1; }
-.fr-hint { color: var(--w-ink-faint); font-size: var(--w-text-label); }
+/* The hint takes what the buttons leave and wraps there, so Continue stays bottom right. */
+.fr-hint { flex: 0 1 auto; min-width: 0; text-align: end; color: var(--w-ink-faint); font-size: var(--w-text-label); }
 
 .fr-card { border-block: 1px solid var(--w-edge); }
 .fr-note { margin: 0; font-size: var(--w-text-small); line-height: var(--w-leading-body); }
@@ -59,6 +61,14 @@
 /* Where writing runs: three short rows, the picked one's details under it. */
 .fr-places { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .fr-places > .w-btn { align-self: flex-start; }
+.fr-place-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fr-place-pair .fr-place { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.fr-place-pair .fr-place-cost { grid-column: 1; }
+/* The window opens 600 high: the steps with the places and the key field give their room to them. */
+@media (max-height: 680px) {
+  .fr-body:has(.fr-places), .fr-body:has(.fr-key) { padding-top: 16px; gap: 12px; }
+  .fr-body:has(.fr-places) .fr-title h1, .fr-body:has(.fr-key) .fr-title h1 { font-size: var(--w-text-hero); }
+}
 .fr-place { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 10px 16px; text-align: start; font: inherit; color: var(--w-ink); background: var(--w-sunken); border: 1px solid var(--w-edge); border-radius: var(--w-radius-lg); cursor: pointer; }
 .fr-place:disabled { cursor: default; color: var(--w-ink-soft); }
 .fr-place[data-on] { border-color: var(--w-ink); box-shadow: inset 0 0 0 1px var(--w-ink); }
@@ -68,9 +78,6 @@
 .fr-place-body { grid-column: 1 / -1; }
 .fr-place-details { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 8px; font-size: var(--w-text-small); line-height: var(--w-leading-body); }
 .fr-place-details p { margin: 0; }
-.fr-command { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 12px; background: var(--w-sunken); border-radius: var(--w-radius-lg); }
-.fr-command code { align-self: stretch; font-family: var(--w-font-mono); font-size: var(--w-text-label); user-select: all; }
-.fr-command code span { white-space: nowrap; }
 @media (forced-colors: active) {
   .fr-place[data-on] { border: 2px solid Highlight; }
 }
@@ -85,6 +92,9 @@
 .fr-row-text { flex: 1; min-width: 0; }
 .fr-row-text strong, .fr-row-text label { display: block; font-weight: 600; font-size: var(--w-text-small); }
 .fr-row-text span { display: block; margin-top: 2px; color: var(--w-ink-soft); font-size: var(--w-text-label); line-height: var(--w-leading-body); }
+/* A button beside a row's words moves under them rather than squeeze them into a narrow column. */
+.fr-row:has(> button) { flex-wrap: wrap; }
+.fr-row:has(> button) .fr-row-text { flex-basis: 240px; }
 .fr-tick { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--w-ink); color: var(--w-on-action); }
 .fr-tick[data-tone="warn"] { background: var(--w-warning-tint); color: var(--w-warning-ink); }
 .fr-tick[data-tone="idle"] { background: var(--w-sunken); color: var(--w-ink-soft); }
@@ -123,6 +133,13 @@
 .fr-state h2 { margin: 0; font-size: var(--w-text-body); font-weight: 600; display: flex; align-items: center; gap: 10px; }
 .fr-state ul { margin: 0; padding-left: 18px; color: var(--w-ink-soft); font-size: var(--w-text-small); line-height: var(--w-leading-body); }
 .fr-state[data-on] { border-top: 2px solid var(--w-ink); }
+
+/* The agent's key field, and the other way behind one line. */
+.fr-key { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fr-key .w-field { align-self: stretch; max-width: 460px; }
+.fr-key p { margin: 0; }
+.fr-other summary { cursor: pointer; width: fit-content; color: var(--w-ink-soft); font-size: var(--w-text-small); }
+.fr-other[open] summary { margin-bottom: 8px; }
 
 .fr-howsteps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; }
 .fr-howsteps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--w-edge); font-size: var(--w-text-small); line-height: var(--w-leading-body); }
@@ -172,6 +189,14 @@
   .fr-stage { margin: 0 8px 8px; }
   .fr-steps, .fr-path-foot { display: none; }
   .fr-brand { padding-bottom: 0; }
+}
+
+/* Lower than the window opens (large text, a very small screen): the frame gives its room to the page. */
+@media (max-height: 480px) {
+  .fr-path { padding-block: 8px; }
+  .fr-body { padding-top: 16px; gap: 16px; }
+  .fr-body .fr-title h1 { font-size: var(--w-text-hero); }
+  .fr-bar { padding-block: 10px; }
 }
 
 /* All set's practice take (t9 onboarding-tryit): the three steps light up as the core's overlay

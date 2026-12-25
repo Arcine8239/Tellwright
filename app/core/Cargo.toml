@@ -1,6 +1,6 @@
 [package]
 name = "whisper-core"
-version = "1.0.0"
+version = "1.1.0"
 description = "Whisper desktop app (Tauri core). See THIRD-PARTY-NOTICES.md for borrowed code."
 edition = "2021"
 publish = false
@@ -81,7 +81,7 @@ anyhow = "1.0.95"
 hound = "3.5.1"
 log = "0.4.25"
 env_filter = "0.1.0"
-tokio = { version = "1.43.0", features = ["process"] }
+tokio = { version = "1.43.0", features = ["process", "time"] }
 enigo = "0.6.1"
 # Feedback sounds. No `recording`: microphone capture is handy-recorder's.
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "wav", "flac", "mp3", "vorbis"] }
@@ -116,6 +116,8 @@ specta = { version = "=2.0.0-rc.22", features = ["serde_json"] }
 # The agent's block registry validates fields against the Component Library's JSON Schemas.
 # No default features: no HTTP or file schema fetching.
 jsonschema = { version = "0.63", default-features = false }
+# The model manifest built into the app (models_download); already in the tree through whisper-ai.
+toml = "0.8"
 # The meeting listener's pairing token: 128 bits from the OS CSPRNG (t7 Task 3), and the agent
 # sidecar's per-run whisper MCP token.
 getrandom = "0.3"
@@ -152,6 +154,8 @@ windows = { version = "0.61.3", features = [
   "Win32_Security",
   # The user's own API keys (ai_config/keys.rs).
   "Win32_Security_Credentials",
+  # The free-space check before a model download.
+  "Win32_Storage_FileSystem",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_DataExchange",
   "Win32_System_LibraryLoader",

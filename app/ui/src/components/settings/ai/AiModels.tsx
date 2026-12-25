@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button, PenTitle } from "@/design/primitives";
 import { AiPanel } from "./AiPanel";
+import { DownloadModels } from "./DownloadModels";
 import { aiApi, toAiError } from "./api";
 import { isAiConfig, type AiConfig, type AiError, type AiFeature, type AiFeatureInfo } from "./contract";
-import { FEATURES, OTHER_TEXT_FEATURES, addressOf, hostOf, isRemote, leavesPc, plainHttpElsewhere, hasNoChoice } from "./logic";
+import { FEATURES, OTHER_TEXT_FEATURES, RULES, addressOf, hostOf, isRemote, leavesPc, plainHttpElsewhere, hasNoChoice } from "./logic";
 import "./aiModels.css";
 
 // What each feature runs on when built in (ai/models/recorded.toml and ai/src/speech). Names, not copy.
@@ -54,6 +55,11 @@ export function AiModelsSettings() {
   const providers = config?.providers ?? [];
   const shown = infos.find((i) => i.feature === open);
   const writing = infos.find((i) => i.feature === "writing");
+  // Built-in models that aren't on this PC yet. A file the user named is theirs to put back.
+  const absent = infos.filter((i) => i.choice.source === "builtin" && !i.choice.gguf_path && i.state === "not_available");
+  const toFetch = absent.some((i) => RULES[i.feature].kind === "text") ? "full" : absent.length > 0 ? "speech" : null;
+  // The agent's program isn't in the installer. The panel shows nothing once it is here.
+  const agentUsed = infos.some((i) => i.feature === "agent" && i.choice.source !== "off");
 
   const where = (i: AiFeatureInfo) =>
     i.choice.source === "off" ? t("aiModels.source.off") : i.runs_on.local ? t("aiModels.onPc") : i.runs_on.name;
@@ -99,6 +105,16 @@ export function AiModelsSettings() {
           {t("aiModels.useForAll")}
         </Button>
       </header>
+
+      {toFetch && (
+        <DownloadModels
+          key={toFetch}
+          set={toFetch}
+          onDone={() => void load()}
+          card={{ title: t(toFetch === "speech" ? "aiModels.download.titleSpeech" : "aiModels.download.titleModels"), text: t("aiModels.download.modelsText") }}
+        />
+      )}
+      {agentUsed && <DownloadModels set="agent" onDone={() => void load()} card={{ title: t("aiModels.download.titleAgent") }} />}
 
       {failed && (
         <p className="w-field__error" role="alert">

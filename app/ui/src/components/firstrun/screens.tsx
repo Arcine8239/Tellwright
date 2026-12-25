@@ -21,6 +21,9 @@ import { IDLE_CHOICES, useFirstRun, type IdleChoice, type MicCheck, type TryStat
 import { NavBar, Stage } from "./Stage";
 import { callOptional, optionalCommand } from "./optionalCommands";
 import { PlaceChoice } from "./PlaceChoice";
+import { AgentKeyField } from "./AgentKeyField";
+import { atAnthropic } from "@/components/settings/ai/logic";
+import { DownloadModels } from "@/components/settings/ai/DownloadModels";
 import { notHere, useAiConfig, type NotHere } from "@/components/settings/ai/place";
 import { takeSteps, usePractice, type PracticeState } from "./practice";
 import { describeError } from "@/overlay/errors";
@@ -534,15 +537,18 @@ export function ModelsStep({ next, back }: StepProps) {
   const [config, reload] = useAiConfig();
   const liveOff = notHere(config, "live_speech");
   const writingAway = notHere(config, "writing");
+  const known = models.settled ?? models;
   // d165: a final pass its settings turn off needs no model, so it has no row and counts as there.
-  const passShown = models.finalPass !== "off";
-  const speech = [...(liveOff ? [] : [models.speech]), models.meetingSpeech, ...(passShown ? [models.finalPass] : [])];
-  const states = [...speech, ...(writingAway ? [] : [models.writer])];
+  const speechOf = (m: typeof known) => [...(liveOff ? [] : [m.speech]), m.meetingSpeech, ...(m.finalPass !== "off" ? [m.finalPass] : [])];
+  const allOf = (m: typeof known) => [...speechOf(m), ...(writingAway ? [] : [m.writer])];
+  const states = allOf(models);
   const allThere = states.every((s) => s === "present");
+  // The page's shape follows the last answer, so a check never takes a running download off it.
+  const allKnown = allOf(known).every((s) => s === "present");
   // A missing speech model is a fault; a missing writing model is a choice, offered once it is known
   // where writing runs.
-  const speechMissing = speech.some((s) => s === "missing");
-  const chooseWriting = config !== undefined && !writingAway && models.writer === "missing";
+  const speechMissing = speechOf(known).some((s) => s === "missing");
+  const chooseWriting = config !== undefined && !writingAway && known.writer === "missing";
   // vc-hunt-M16: Check again goes while it checks, and for good once the model is found; say what
   // the check found.
   const [rechecked, setRechecked] = useState(false);
@@ -561,18 +567,18 @@ export function ModelsStep({ next, back }: StepProps) {
   const places = usePlaces(...SPEECH);
   return (
     <Stage
-      title={allThere ? t("firstrun.models.title") : speechMissing ? t("firstrun.models.titleMissing") : chooseWriting ? t("firstrun.place.title") : t("firstrun.models.titleUnchecked")}
+      title={allKnown ? t("firstrun.models.title") : speechMissing ? t("firstrun.models.titleMissing") : chooseWriting ? t("firstrun.place.title") : t("firstrun.models.titleUnchecked")}
       lede={
         chooseWriting && !speechMissing
           ? t("firstrun.place.lede")
           : places
-          ? t(allThere ? "firstrun.models.ledeAway" : "firstrun.models.ledeUncheckedAway", { places })
-          : t(allThere ? "firstrun.models.lede" : "firstrun.models.ledeUnchecked")
+          ? t(allKnown ? "firstrun.models.ledeAway" : "firstrun.models.ledeUncheckedAway", { places })
+          : t(allKnown ? "firstrun.models.lede" : "firstrun.models.ledeUnchecked")
       }
       announce={said}
       actions={<NavBar back={back} next={next} />}
     >
-      <PlaceChoice config={config} offer={chooseWriting} speechMissing={speechMissing} reload={reload} />
+      <PlaceChoice config={config} offer={chooseWriting} speechMissing={speechMissing} reload={reload} onDownloaded={recheck} />
       <section aria-label={t("firstrun.models.label")}>
         <div className="fr-rows">
           <ModelRow
@@ -620,13 +626,19 @@ export function ModelsStep({ next, back }: StepProps) {
   );
 }
 
-/* 7 · Agent (optional): instructions only; the key is never typed into Whisper */
+/* 7 · Agent (optional): paste a key, or set it as an environment variable */
 const KEY_NAME = "WHISPER_ANTHROPIC_API_KEY";
 
 export function AgentStep({ next, back }: StepProps) {
   const { t } = useTranslation();
   const { set } = useFirstRun();
   const key = useAgentKey();
+  const [config, reload] = useAiConfig();
+  const agent = config?.features.find((i) => i.feature === "agent");
+  /** The agent is set to run somewhere other than Anthropic: nothing here is about its key or its cost. */
+  const elsewhere = !!config && !!agent && agent.choice.source !== "off" && !atAnthropic(config.providers, agent.choice);
+  /** A key is already there, so the step is not one to skip. */
+  const keyed = !elsewhere && (key.env || agent?.has_key === true || agent?.key_from_env === true);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   const copy = async () => {
     try {
@@ -654,60 +666,72 @@ export function AgentStep({ next, back }: StepProps) {
             next();
           }}
           extra={
-            <Button
-              size="lg"
-              onClick={() => {
-                set({ agentSkipped: true });
-                next();
-              }}
-            >
-              {t("firstrun.nav.skip")}
-            </Button>
+            keyed ? undefined : (
+              <Button
+                size="lg"
+                onClick={() => {
+                  set({ agentSkipped: true });
+                  next();
+                }}
+              >
+                {t("firstrun.nav.skip")}
+              </Button>
+            )
           }
         />
       }
     >
-      <section className="fr-card" aria-label={t("firstrun.agent.howLabel")}>
-        <ol className="fr-howsteps">
-          <li>
-            <span>
-              <Trans i18nKey="firstrun.agent.step1" components={{ b: <strong /> }} />
-            </span>
-          </li>
-          <li>
-            <span>
-              <Trans i18nKey="firstrun.agent.step2" components={{ b: <strong /> }} />
-              <span className="fr-copyline">
-                <span className="fr-mono">{KEY_NAME}</span>
-                <Button variant="ghost" size="sm" onClick={copy}>
-                  {copied === "yes" ? t("firstrun.agent.copied") : t("firstrun.agent.copy")}
-                </Button>
+      {config && agent && <AgentKeyField info={agent} providers={config.providers} fromEnv={key.env} reload={reload} />}
+      {/* Beside the field: who is charged. */}
+      {!elsewhere && <p className="fr-meta">{t("firstrun.agent.cost")}</p>}
+      <details className="fr-other">
+        <summary>{t("firstrun.agent.otherWays")}</summary>
+        <section className="fr-card" aria-label={t("firstrun.agent.howLabel")}>
+          <ol className="fr-howsteps">
+            <li>
+              <span>
+                <Trans i18nKey="firstrun.agent.step1" components={{ b: <strong /> }} />
               </span>
-            </span>
-          </li>
-          <li>
-            <span>{t("firstrun.agent.step3")}</span>
-          </li>
-          <li>
-            <span>
-              <Trans i18nKey="firstrun.agent.step4" components={{ b: <strong /> }} />
-            </span>
-          </li>
-        </ol>
-      </section>
-      {copied === "no" && <p className="fr-meta">{t("firstrun.agent.copyFailed")}</p>}
-      <div className="fr-card" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, padding: "14px 20px" }}>
-        {status && <StatusDot hue={status.hue}>{status.text}</StatusDot>}
-        <p className="fr-meta" style={{ flex: 1 }}>
-          {status ? t("firstrun.agent.never") : t("firstrun.agent.checkedAtStart")}
-        </p>
-        {key.recheck && (
-          <Button size="sm" onClick={key.recheck}>
-            {t("firstrun.models.checkAgain")}
-          </Button>
-        )}
-      </div>
-      <p className="fr-meta">{t("firstrun.agent.cost")}</p>
+            </li>
+            <li>
+              <span>
+                <Trans i18nKey="firstrun.agent.step2" components={{ b: <strong /> }} />
+                <span className="fr-copyline">
+                  <span className="fr-mono">{KEY_NAME}</span>
+                  <Button variant="ghost" size="sm" onClick={copy}>
+                    {copied === "yes" ? t("firstrun.agent.copied") : t("firstrun.agent.copy")}
+                  </Button>
+                </span>
+              </span>
+            </li>
+            <li>
+              <span>{t("firstrun.agent.step3")}</span>
+            </li>
+            <li>
+              <span>
+                <Trans i18nKey="firstrun.agent.step4" components={{ b: <strong /> }} />
+              </span>
+            </li>
+          </ol>
+        </section>
+        {copied === "no" && <p className="fr-meta">{t("firstrun.agent.copyFailed")}</p>}
+        <div className="fr-card" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, padding: "14px 20px" }}>
+          {status && key.state !== "found" && <StatusDot hue={status.hue}>{status.text}</StatusDot>}
+          <p className="fr-meta" style={{ flex: 1 }}>
+            {status ? t("firstrun.agent.never") : t("firstrun.agent.checkedAtStart")}
+          </p>
+          {key.recheck && (
+            <Button size="sm" onClick={key.recheck}>
+              {t("firstrun.models.checkAgain")}
+            </Button>
+          )}
+        </div>
+      </details>
+      {/* The agent's program isn't in the installer; the core starts the agent once it lands. */}
+      <DownloadModels set="agent" onDone={() => {}} />
+      <p className="fr-meta">{t("firstrun.agent.dashboard")}</p>
+      {/* The same line as beside the agent's answers: one wording. */}
+      <p className="fr-meta">{t("agent.aiNotice")}</p>
     </Stage>
   );
 }

@@ -1,0 +1,69 @@
+# Builds the Windows installer and tries it on a second, fresh machine. Started by hand; it publishes nothing and needs
+# no secret. What is published is the very file the test ran: check its SHA-256 against the one in the upload.
+name: installer
+on:
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: the commit or tag of the version to upgrade from
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.old_ref }}
+          path: old
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Build this version
+        shell: powershell
+        run: ./scripts/release/build.ps1 -Out "$env:RUNNER_TEMP\new"
+      - name: Check what the installer packs
+        shell: powershell
+        run: node scripts/release/check-installer.mjs "$env:RUNNER_TEMP\new\unpacked" (Get-Item "$env:RUNNER_TEMP\new\*-setup.exe").FullName
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installer
+          path: ${{ runner.temp }}/new
+          if-no-files-found: error
+      - name: Build the version to upgrade from
+        shell: powershell
+        run: ./scripts/release/build.ps1 -Source old -Old -Out "$env:RUNNER_TEMP\old"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: old-installer
+          path: ${{ runner.temp }}/old/*-setup.exe
+          if-no-files-found: error
+  test:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: installer
+          path: new
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: old-installer
+          path: old
+      - name: Install, upgrade and uninstall with no developer tools on PATH
+        shell: powershell
+        run: |
+          $new = (Get-Item new\*-setup.exe).FullName
+          $want = (Get-Content new\SHA256.txt).Split(' ')[0]
+          if ((Get-FileHash $new -Algorithm SHA256).Hash -ne $want) { throw 'not the installer that was checked' }
+          ./scripts/release/installed-test.ps1 -Installer $new -OldInstaller (Get-Item old\*-setup.exe).FullName

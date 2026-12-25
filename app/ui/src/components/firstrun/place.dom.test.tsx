@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // First run without the writing model: a choice of where writing runs, not a fault. Nothing is set
 // before the yes, speech stays on this PC, and no model is called missing for writing done elsewhere.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +19,32 @@ const h = vi.hoisted(() => ({
   testError: null as unknown,
   saveError: null as unknown,
   hold: undefined as Promise<void> | undefined,
+  /** The sets a download was asked about, and where its reports go. */
+  planned: [] as string[],
+  report: undefined as ((d: unknown) => void) | undefined,
+  checks: 0,
+  /** What the core says the PC can take, and when it says it. */
+  enough: {} as { memory_enough?: boolean; space_enough?: boolean },
+  holdPlan: undefined as Promise<void> | undefined,
+  /** What the plan says of a download already going. */
+  download: undefined as Record<string, unknown> | undefined,
+}));
+vi.mock("@/components/settings/ai/download", () => ({
+  downloadApi: {
+    plan: async (set: string) => {
+      h.planned.push(set);
+      await h.holdPlan;
+      return {
+        ...h.enough,
+        set, total_bytes: 10.45e9, left_bytes: set === "full" ? 8.6e9 : 1.84e9, need_bytes: 9e9, free_bytes: 100e9,
+        folder: "Whisper-models", models: [],
+        download: h.download ?? { set: null, state: "idle", reason: null, done_bytes: 0, total_bytes: 0 },
+      };
+    },
+    start: async () => {},
+    pause: async () => void h.calls.push(["pause"]),
+    onChanged: async (f: (d: unknown) => void) => ((h.report = f), () => {}),
+  },
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: async () => null }));
@@ -72,7 +100,7 @@ vi.mock("@/components/settings/ai/api", async (actual) => {
   };
 });
 
-import { DoneStep, ModelsStep } from "./screens";
+import { AgentStep, DoneStep, ModelsStep } from "./screens";
 
 const P = en.firstrun.place;
 const M = en.firstrun.models;
@@ -139,6 +167,12 @@ beforeEach(() => {
   h.testError = null;
   h.saveError = null;
   h.hold = undefined;
+  h.planned = [];
+  h.report = undefined;
+  h.checks = 0;
+  h.enough = {};
+  h.holdPlan = undefined;
+  h.download = undefined;
   h.config = config();
   h.cmds.modelsInfo = presence(false);
   // What the last step also asks.
@@ -172,7 +206,9 @@ const button = (name: string, within: ParentNode = document) =>
   [...within.querySelectorAll("button")].find((b) => b.textContent === name);
 const row = (place: "pc" | "server" | "online") => document.querySelector<HTMLElement>(`[data-testid="fr-place-${place}"]`);
 const choose = (place: "pc" | "server" | "online") => press(row(place));
-const FETCH = "powershell -NoProfile -ExecutionPolicy Bypass -File app/ai/scripts/fetch-models.ps1";
+const downloadButton = (size: string) => button(en.aiModels.download.start.replace("{{size}}", size));
+const FULL = "8.6 GB";
+const SPEECH_ONLY = "1.8 GB";
 const fieldOf = (input: string) => document.querySelector(`[role="dialog"] ${input}`)!.closest(".w-field")!;
 const typeInto = (input: string, value: string) =>
   act(async () => {
@@ -205,9 +241,10 @@ describe("The writing model missing on a first run", () => {
     expect(document.querySelector("h1")?.textContent).toBe(P.title);
     expect(text()).toContain(P.lede);
     for (const [place, words] of [
-      ["pc", [P.pcTitle, P.pcBody, P.pcCost]],
-      ["server", [P.serverTitle, P.serverBody, P.serverCost]],
-      ["online", [P.onlineTitle, P.onlineBody, P.onlineCost]],
+      // Not preselected here (the plan says nothing about room), so This PC says its size.
+      ["pc", [P.pcTitle, P.pcBody, P.pcCost.replace("{{size}}", FULL)]],
+      ["server", [P.serverTitle, P.serverCost]],
+      ["online", [P.onlineTitle, P.onlineCost]],
     ] as const) {
       for (const w of words) expect(row(place)?.textContent).toContain(w);
     }
@@ -218,17 +255,15 @@ describe("The writing model missing on a first run", () => {
     expect(sets()).toEqual([]);
   });
 
-  it("This PC, picked: the two writing models and the command, which Copy puts on the clipboard", async () => {
-    const writeText = vi.fn(async () => {});
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  it("This PC, picked: the two writing models and the download of the full set", async () => {
     await mount();
+    expect(downloadButton(FULL)).toBeUndefined();
     await choose("pc");
     expect(row("pc")?.getAttribute("aria-expanded")).toBe("true");
     expect(text()).toContain(P.pcModel);
-    expect(document.querySelector("code")?.textContent).toBe(FETCH);
-    await press(button(en.common.copy));
-    expect(writeText).toHaveBeenCalledWith(FETCH);
-    expect(button(en.firstrun.agent.copied)).toBeTruthy();
+    expect(downloadButton(FULL)).toBeTruthy();
+    // No command to type any more.
+    expect(document.querySelector("code")).toBeNull();
   });
 
   it("only the picked place shows its details", async () => {
@@ -236,14 +271,42 @@ describe("The writing model missing on a first run", () => {
     await choose("pc");
     await choose("online");
     expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
-    expect(document.querySelector("code")).toBeNull();
+    expect(downloadButton(FULL)).toBeUndefined();
   });
 
-  it("with speech missing too, This PC costs the whole download", async () => {
-    h.cmds.modelsInfo = presence(false, { speech_present: false });
+  it("one size on the page: the row says it while closed, the button once it is open", async () => {
     await mount();
-    expect(row("pc")?.textContent).toContain(P.pcCostAll);
-    expect(row("pc")?.textContent).not.toContain(P.pcCost);
+    const cost = P.pcCost.replace("{{size}}", FULL);
+    expect(row("pc")?.textContent).toContain(cost);
+    await choose("pc");
+    expect(row("pc")?.textContent).not.toContain(cost);
+    expect(downloadButton(FULL)).toBeTruthy();
+    expect(text().split(FULL)).toHaveLength(2);
+  });
+
+  it("the model talk is one line; the rest, the licences and the folder are behind More about the models", async () => {
+    await mount();
+    await choose("pc");
+    const more = document.querySelector<HTMLDetailsElement>(".fr-place-details details")!;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")?.textContent).toBe(A.download.more);
+    expect(more.textContent).toContain(P.pcModelMore);
+    expect(more.textContent).toContain(A.download.licences);
+    expect(more.textContent).toContain(A.download.folder.replace("{{folder}}", ""));
+    expect(more.textContent).not.toContain(P.pcModel);
+    expect(more.contains(downloadButton(FULL)!)).toBe(false);
+    expect(P.pcModel).toBe("Two writing models: a small one tidies dictation, Gemma 4 E4B writes summaries. Weaker models make more mistakes.");
+  });
+
+  it("the page's intro is one sentence", async () => {
+    for (const lede of [P.lede, M.ledeUnchecked, M.ledeUncheckedAway]) expect(lede.match(/[.?!](\s|$)/g)).toHaveLength(1);
+  });
+
+  it("a model never had is said to be not here yet, not gone", async () => {
+    for (const words of [M.finalPassMissing, M.meetingSpeechMissing]) {
+      expect(words).toContain("Until it's here");
+      expect(words).not.toContain("back");
+    }
   });
 
   it("the panel is titled for all three it saves, not for drafts alone", async () => {
@@ -419,7 +482,7 @@ describe("This PC, picked while some writing runs elsewhere", () => {
     expect(h.calls).toEqual([["setWriting", builtin, false]]);
     expect(where()).toEqual(HERE);
     expect(row("pc")?.getAttribute("aria-expanded")).toBe("true");
-    expect(document.querySelector("code")?.textContent).toBe(FETCH);
+    expect(downloadButton(FULL)).toBeTruthy();
   });
 
   it.each([
@@ -451,7 +514,7 @@ describe("This PC, picked while some writing runs elsewhere", () => {
     await choose("pc");
     expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
     expect(row("pc")?.hasAttribute("data-on")).toBe(false);
-    expect(document.querySelector("code")).toBeNull();
+    expect(downloadButton(FULL)).toBeUndefined();
     expect(sets()).toHaveLength(1);
     await act(async () => release());
     await flush();
@@ -467,7 +530,7 @@ describe("This PC, picked while some writing runs elsewhere", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(said(P.stillAt, "OpenAI"));
     expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
     expect(row("pc")?.hasAttribute("data-on")).toBe(false);
-    expect(document.querySelector("code")).toBeNull();
+    expect(downloadButton(FULL)).toBeUndefined();
     h.saveError = null;
     await choose("pc");
     expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -481,6 +544,241 @@ describe("This PC, picked while some writing runs elsewhere", () => {
     expect(row("pc")).not.toBeNull();
     expect(button(P.later)).toBeUndefined();
     expect(text()).not.toContain(P.laterNote);
+  });
+});
+
+describe("Missing models are downloaded from here", () => {
+  const online = at("online", "openai");
+  const allOnline = () => config({ writing: online, rulesheet: online, meeting_summary: online });
+
+  it("speech missing with writing elsewhere: the speech set alone is offered", async () => {
+    h.config = allOnline();
+    h.cmds.modelsInfo = presence(false, { speech_present: false });
+    await mount();
+    expect(text()).toContain(P.speechToo);
+    expect(downloadButton(SPEECH_ONLY)).toBeTruthy();
+    expect(h.planned).toEqual(["speech"]);
+  });
+
+  it("speech and writing missing: speech is offered until This PC, whose set holds it, is picked", async () => {
+    h.cmds.modelsInfo = presence(false, { speech_present: false });
+    await mount();
+    expect(downloadButton(SPEECH_ONLY)).toBeTruthy();
+    await choose("pc");
+    expect(downloadButton(SPEECH_ONLY)).toBeUndefined();
+    expect(text()).not.toContain(P.speechToo);
+    expect(downloadButton(FULL)).toBeTruthy();
+  });
+
+  it("with speech here, nothing is offered before a place is picked", async () => {
+    await mount();
+    // The full set is asked about, to know whether this PC can take it; nothing is offered yet.
+    expect(h.planned).not.toContain("speech");
+    expect(downloadButton(FULL)).toBeUndefined();
+    expect(downloadButton(SPEECH_ONLY)).toBeUndefined();
+    expect(text()).not.toContain(P.speechToo);
+  });
+
+  it("when a download finishes the models are checked again", async () => {
+    h.cmds.modelsInfo = async () => (h.checks++, presence(false)());
+    await mount();
+    await choose("pc");
+    const before = h.checks;
+    await act(async () => h.report!({ set: "full", state: "done", reason: null, done_bytes: 8.6e9, total_bytes: 8.6e9 }));
+    await flush();
+    expect(h.checks).toBeGreaterThan(before);
+  });
+});
+
+describe("This PC is picked for them when it can take the writing models", () => {
+  const takes = { memory_enough: true, space_enough: true };
+
+  it("enough memory and space: This PC is open with its download, and nothing is saved", async () => {
+    h.enough = takes;
+    await mount();
+    expect(row("pc")?.getAttribute("aria-expanded")).toBe("true");
+    expect(downloadButton(FULL)).toBeTruthy();
+    expect(sets()).toEqual([]);
+  });
+
+  it.each([
+    ["memory", { memory_enough: false, space_enough: true }],
+    ["space", { memory_enough: true, space_enough: false }],
+  ] as const)("too little %s: says so, picks nothing and offers speech only", async (short, enough) => {
+    h.enough = enough;
+    h.cmds.modelsInfo = presence(false, { speech_present: false });
+    await mount();
+    expect(text()).toContain(P.tooBig[short]);
+    expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
+    expect(downloadButton(SPEECH_ONLY)).toBeTruthy();
+    expect(downloadButton(FULL)).toBeUndefined();
+  });
+
+  it("what they chose before the answer came stays chosen", async () => {
+    let answer = () => {};
+    h.holdPlan = new Promise<void>((r) => (answer = r));
+    h.enough = takes;
+    await mount();
+    await choose("online");
+    answer();
+    await flush();
+    expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("some writing already elsewhere: nothing is picked for them", async () => {
+    h.enough = takes;
+    h.config = config({ rulesheet: at("online", "openai") });
+    await mount();
+    expect(row("pc")?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("with the choices unread, This PC can't be picked, so it never looks chosen unsaved", async () => {
+    h.config = null;
+    await mount();
+    expect((row("pc") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("The agent's step", () => {
+  it("offers the agent's program, which the installer doesn't carry", async () => {
+    await act(async () => root.render(<AgentStep next={() => {}} back={() => {}} />));
+    await flush();
+    expect(h.planned).toEqual(["agent"]);
+  });
+
+  it("says the agent is AI and can be wrong", async () => {
+    await act(async () => root.render(<AgentStep next={() => {}} back={() => {}} />));
+    await flush();
+    expect(text()).toContain(en.agent.aiNotice);
+  });
+
+  const anthropic: AiChoice = { ...builtin, source: "online", provider: "anthropic", api: "anthropic" };
+  const agentStep = async (agent: AiChoice = anthropic, hasKey = false) => {
+    const c = config({ agent });
+    h.config = { ...c, features: c.features.map((i) => (i.feature === "agent" ? { ...i, has_key: hasKey } : i)) };
+    await act(async () => root.render(<AgentStep next={() => {}} back={() => {}} />));
+    await flush();
+  };
+  const keyField = () => document.querySelector<HTMLInputElement>('input[type="password"]');
+  const typeKey = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(keyField(), value);
+      keyField()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const G = en.firstrun.agent;
+  const keyCalls = () => h.calls.filter((c) => c[0] === "setKey" || c[0] === "setFeature");
+
+  it("saves a pasted key for the agent at Anthropic, and says so", async () => {
+    await agentStep();
+    expect(keyField()?.getAttribute("autocomplete")).toBe("off");
+    expect((button(G.save) as HTMLButtonElement).disabled).toBe(true);
+    await typeKey("  sk-test-not-real  ");
+    await press(button(G.save));
+    expect(keyCalls()).toEqual([["setKey", "agent", anthropic, "sk-test-not-real", "https://api.anthropic.com/v1"]]);
+    expect(text()).toContain(G.saved);
+    // Saved: no field at all, and it comes back empty once the key is removed.
+    expect(keyField()).toBeNull();
+    expect(text()).not.toContain("sk-test-not-real");
+    await press(button(en.aiModels.removeKey));
+    expect(keyField()?.value).toBe("");
+  });
+
+  it("turns an agent that was off back on, after the key is saved", async () => {
+    await agentStep({ ...builtin, source: "off" });
+    await typeKey("sk-test-not-real");
+    await press(button(G.save));
+    expect(keyCalls().map((c) => c[0])).toEqual(["setKey", "setFeature"]);
+    expect((keyCalls()[1][2] as AiChoice).provider).toBe("anthropic");
+    expect((keyCalls()[1][2] as AiChoice).source).toBe("online");
+  });
+
+  it("leaves an agent set to the user's own server as it is: no key field", async () => {
+    await agentStep(at("local_server", "ollama"));
+    expect(keyField()).toBeNull();
+    expect(text()).toContain(said(G.elsewhere, "Ollama"));
+  });
+
+  // AI models can give the Anthropic choice another address; a key pasted here would be bound to it.
+  it.each([
+    ["with no key", false],
+    ["with a key saved for it", true],
+  ])("takes no Anthropic key for an address that isn't Anthropic's, %s", async (_, hasKey) => {
+    await agentStep({ ...anthropic, base_url: "https://proxy.example.net/anthropic" }, hasKey);
+    expect(keyField()).toBeNull();
+    expect(button(G.save)).toBeUndefined();
+    expect(button(en.aiModels.removeKey)).toBeUndefined();
+    expect(text()).toContain(said(G.elsewhere, "https://proxy.example.net"));
+    expect(text()).not.toContain(G.cost);
+    expect(button(en.firstrun.nav.skip)).toBeTruthy();
+  });
+
+  it("takes a key for Anthropic's own address written out", async () => {
+    await agentStep({ ...anthropic, base_url: "https://api.anthropic.com" });
+    expect(keyField()).not.toBeNull();
+  });
+
+  it("asks for first before things like these, not only these", () => {
+    expect(G.lede).toContain("It asks first before things like sending to people, spending money");
+  });
+
+  it("says a key saved earlier is saved, asks for none, and offers to remove it", async () => {
+    await agentStep(anthropic, true);
+    expect(text()).toContain(G.saved);
+    expect(keyField()).toBeNull();
+    expect(button(en.firstrun.nav.skip)).toBeUndefined();
+    // The core answers without the key once it is removed.
+    h.config = config({ agent: anthropic });
+    await press(button(en.aiModels.removeKey));
+    expect(h.calls.filter((c) => c[0] === "clearKey")).toEqual([["clearKey", "agent"]]);
+    expect(text()).not.toContain(G.saved);
+    expect(keyField()).not.toBeNull();
+  });
+
+  it("says saving turns the agent on, and who is charged", async () => {
+    await agentStep();
+    expect(G.keyHint).toContain("Saving the key turns the agent on.");
+    expect(text()).toContain(G.keyHint);
+    expect(G.cost).toContain("Anthropic charges the account");
+    expect(text()).toContain(G.cost);
+    expect(button(en.firstrun.nav.skip)).toBeTruthy();
+  });
+
+  it.each([
+    ["on", anthropic, "fromEnv"],
+    ["off", { ...builtin, source: "off" } as AiChoice, "fromEnvOff"],
+  ] as const)("asks for no key when the variable already holds one, the agent %s", async (_, agent, says) => {
+    h.cmds.agentKeyPresent = async () => ({ status: "ok", data: true });
+    await agentStep(agent);
+    expect(text()).toContain(G[says]);
+    expect(G[says]).toContain("WHISPER_ANTHROPIC_API_KEY");
+    expect(keyField()).toBeNull();
+    expect(button(en.firstrun.nav.skip)).toBeUndefined();
+  });
+
+  it("keeps the environment variable's steps behind Other ways", async () => {
+    await agentStep();
+    const other = [...document.querySelectorAll("details")].find((d) => d.querySelector("summary")?.textContent === G.otherWays)!;
+    expect(other.open).toBe(false);
+    expect(other.textContent).toContain("WHISPER_ANTHROPIC_API_KEY");
+    expect(other.contains(keyField()!)).toBe(false);
+  });
+
+  it("opens with three short sentences, and keeps the dashboard warning further down", async () => {
+    await agentStep();
+    expect(G.lede.match(/[.?!](\s|$)/g)).toHaveLength(3);
+    expect(G.lede).not.toContain("Dashboard");
+    expect(G.dashboard).toContain("Dashboard block");
+    expect(G.dashboard).toContain("can't be undone");
+    expect(text().indexOf(G.dashboard)).toBeGreaterThan(text().indexOf(G.lede));
+  });
+
+  it("a saved key counts on the last step too", async () => {
+    const c = config({ agent: anthropic });
+    h.config = { ...c, features: c.features.map((i) => (i.feature === "agent" ? { ...i, has_key: true } : i)) };
+    h.cmds.agentKeyPresent = async () => ({ status: "ok", data: false });
+    await act(async () => root.render(<DoneStep next={() => {}} back={() => {}} onFinish={() => {}} saving={false} saveFailed={false} />));
+    await flush();
+    expect(text()).toContain(en.firstrun.done.agentFound);
   });
 });
 
@@ -542,5 +840,114 @@ describe("The last step, with writing done elsewhere", () => {
     expect(text()).toContain(said(en.firstrun.done.modelsWritingAwayBody, "OpenAI"));
     expect(text()).not.toContain(en.firstrun.done.modelsWriterMissing);
     expect(text()).not.toContain(en.firstrun.done.modelsUnknown);
+  });
+});
+
+// The layout itself is measured in the browser (e2e/firstRunPlace.spec.ts); these are the rules it rests on.
+describe("The footer at the smallest window", () => {
+  const css = readFileSync(join(__dirname, "firstrun.css"), "utf8");
+
+  it("never wraps its buttons; the hint wraps beside them", () => {
+    expect(css).not.toMatch(/\.fr-bar \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/\.fr-bar > \.w-btn \{ flex: none; \}/);
+    expect(css).toMatch(/\.fr-hint \{[^}]*min-width: 0;/);
+  });
+});
+
+describe("The setup pages in a small window", () => {
+  const css = readFileSync(join(__dirname, "firstrun.css"), "utf8");
+
+  it("keeps the footer on screen when the step list gives way, the page scrolling above it", () => {
+    expect(css).toMatch(/\.fr-stage \{[^}]*min-height: 0;/);
+  });
+
+  // "Try your first dictation" sat in a narrow column beside its long button.
+  it("moves a row's button below its text rather than squeeze the text", () => {
+    expect(css).toMatch(/\.fr-row:has\(> button\) \{ flex-wrap: wrap; \}/);
+    expect(css).toMatch(/\.fr-row:has\(> button\) \.fr-row-text \{ flex-basis: 240px; \}/);
+  });
+
+  it("gives the places and the key field the room of a tall title", () => {
+    expect(css).toMatch(/@media \(max-height: 680px\)/);
+    expect(css).toMatch(/\.fr-body:has\(\.fr-places\) \.fr-title h1, \.fr-body:has\(\.fr-key\) \.fr-title h1 \{ font-size: var\(--w-text-hero\); \}/);
+  });
+});
+
+// The speech files arrive first, while the writing models are still coming: the page looks again once,
+// and the running download stays where it is, with its Pause.
+describe("Speech ready while the writing models still download", () => {
+  const ready = { set: "full", state: "running", reason: null, done_bytes: 2e9, total_bytes: 8.6e9, speech_ready: true };
+  const M = en.aiModels.download;
+  const panel = () => document.querySelector(".fr-place-details .ai-download");
+  /** Long enough for a loop of checks to show itself. */
+  const settle = async () => {
+    for (let i = 0; i < 12; i++) await flush();
+  };
+  beforeEach(() => {
+    h.enough = { memory_enough: true, space_enough: true };
+    // A check takes a moment, so a loop of them shows as a count and never hangs the run.
+    h.cmds.modelsInfo = async () => {
+      h.checks++;
+      await new Promise((r) => setTimeout(r, 0));
+      return presence(false)();
+    };
+  });
+  const stays = async () => {
+    const before = panel();
+    const asked = h.planned.length;
+    await settle();
+    expect(h.planned.length).toBe(asked);
+    expect(panel()).toBe(before);
+    expect(text()).toContain(M.speechReady);
+    await press(button(M.pause));
+    expect(h.calls.filter((c) => c[0] === "pause")).toHaveLength(1);
+  };
+
+  it("checks once and keeps the panel", async () => {
+    await mount();
+    await settle();
+    const before = panel();
+    const checks = h.checks;
+    h.download = ready;
+    await act(async () => h.report!(ready));
+    await settle();
+    expect(h.checks).toBe(checks + 1);
+    expect(panel()).toBe(before);
+    await stays();
+  });
+
+  it("the same after another step and back, and after a restart", async () => {
+    h.download = ready;
+    await mount();
+    await settle();
+    // Speech that was in already asks for nothing: each visit checks once, its own check.
+    expect(h.checks).toBe(1);
+    await act(async () => root.render(<div />));
+    await mount();
+    await settle();
+    expect(h.checks).toBe(2);
+    const checks = h.checks;
+    await stays();
+    expect(h.checks).toBe(checks);
+  });
+
+  it("opens This PC on a running download even when the PC can't say it has room", async () => {
+    h.enough = {};
+    h.download = ready;
+    await mount();
+    await settle();
+    expect(panel()).not.toBeNull();
+    expect(text()).toContain(M.speechReady);
+  });
+
+  it("Check again never takes the download off the page", async () => {
+    h.download = ready;
+    await mount();
+    await settle();
+    const before = panel();
+    await act(async () => button(en.firstrun.models.checkAgain)!.click());
+    expect(panel()).toBe(before);
+    await settle();
+    expect(panel()).toBe(before);
   });
 });

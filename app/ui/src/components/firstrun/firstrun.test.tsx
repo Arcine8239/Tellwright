@@ -7,6 +7,7 @@ import en from "@/i18n/locales/en/translation.json";
 
 vi.mock("@/bindings", () => ({ commands: {}, events: {} }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+vi.mock("@/components/settings/ai/DownloadLine", () => ({ DownloadLine: () => <span data-testid="download-line" /> }));
 const settings: Record<string, unknown> = {};
 // Server rendering reads a zustand store's initial snapshot; read the live state instead,
 // so a test can put first run on any step. The store's own logic is the real one.
@@ -113,13 +114,16 @@ describe("step order", () => {
   it("next and back stop at the ends", () => {
     expect(prevStep("welcome")).toBeNull();
     expect(nextStep("done")).toBeNull();
-    expect(nextStep("models")).toBe("agent");
-    expect(prevStep("microphone")).toBe("welcome");
+    // The model choice comes right after Welcome: the download runs while the rest is set up.
+    expect(nextStep("welcome")).toBe("models");
+    expect(nextStep("models")).toBe("microphone");
+    expect(prevStep("microphone")).toBe("models");
+    expect(nextStep("workMode")).toBe("agent");
   });
   it("going back keeps how far they got", () => {
-    useFirstRun.getState().go("models");
+    useFirstRun.getState().go("keybind");
     useFirstRun.getState().go("microphone");
-    expect(useFirstRun.getState().reached).toBe("models");
+    expect(useFirstRun.getState().reached).toBe("keybind");
   });
 });
 
@@ -132,6 +136,8 @@ describe("FirstRun", () => {
     }
     expect(out.match(/aria-current="step"/g)).toHaveLength(1);
     expect(out).toContain("Get started");
+    // The download keeps its line in setup, whatever step is shown.
+    expect(out).toContain('data-testid="download-line"');
     // Nothing ahead of the current step can be jumped to.
     expect(out).not.toContain('<button type="button"><span class="fr-knot"');
   });
@@ -139,8 +145,8 @@ describe("FirstRun", () => {
   it("ticks the steps already done and lets them be revisited", () => {
     useFirstRun.getState().go("workMode");
     const out = render();
-    expect(out.match(/data-state="done"/g)).toHaveLength(4);
-    expect(out.match(/<button type="button"><span class="fr-knot"/g)).toHaveLength(4);
+    expect(out.match(/data-state="done"/g)).toHaveLength(5);
+    expect(out.match(/<button type="button"><span class="fr-knot"/g)).toHaveLength(5);
     expect(out).toContain("Turn off after");
   });
 
@@ -209,12 +215,12 @@ describe("FirstRun", () => {
     useFirstRun.getState().go("models");
     Object.assign(core, { speech: "present", writer: "present", finalPass: "missing", meetingSpeech: "present" });
     let out = render();
-    expect(out).toContain("A model is missing");
+    expect(out).toContain("Get the models");
     expect(out).toContain("Accuracy model");
     expect(out).toContain("dictation uses the live words");
     Object.assign(core, { finalPass: "present", meetingSpeech: "missing" });
     out = render();
-    expect(out).toContain("A model is missing");
+    expect(out).toContain("Get the models");
     expect(out).toContain("Meeting transcription");
     expect(out).toContain("meetings get no transcript");
     // A final pass turned off in settings loads no model: no row, and nothing is missing.

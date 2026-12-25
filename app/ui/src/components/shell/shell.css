@@ -392,6 +392,15 @@ body:has(.shell-scroll .w-ring) .shell-count .w-ring {
 .shell-notices:empty {
   display: none;
 }
+/* The row is the top bar's: the page gives its height back, so it starts where it would without. */
+.shell-notices:not(:empty) + .shell-scroll > div {
+  padding-top: calc(var(--w-page-top) - 48px);
+}
+.shell-notices .dl-line {
+  margin-top: 0;
+  gap: 2px;
+  line-height: 1.25;
+}
 
 /* ---------- Settings: its own page of rows, then one page at a time ---------- */
 .shell-settings-home > .w-input {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { goSettingsPage } from "./support/menu";
 import { calls, mockTauri } from "./support/tauri";
 
 // t6-23: picking any microphone but Default broke dictation, because the UI saved the device's name and
@@ -59,6 +60,7 @@ test.describe("t6-23: Settings › General saves the microphone by id", () => {
       get_available_microphones: [desk, usb],
     });
     await page.goto("/");
+    await goSettingsPage(page, "General");
     // The Microphone row's dropdown (the page also has the output device's); its button names the pick.
     return page
       .getByRole("heading", { name: "Microphone", exact: true })

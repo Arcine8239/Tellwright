@@ -16,6 +16,7 @@ import {
   type PassPresence,
   type Presence,
 } from "./optionalCommands";
+import { useAiConfig } from "@/components/settings/ai/place";
 
 /** "unknown" when the core can't say: the screen never blocks on it. */
 export type MicAccess = "checking" | "allowed" | "blocked" | "unknown";
@@ -338,28 +339,35 @@ const everyModel = (s: "checking" | "unknown"): ModelStates => ({ speech: s, wri
  * Every model, through models_info(): present or missing only when the core says so, unknown
  * otherwise (no command yet, a failed call, or an answer without the flags). Never assumed.
  */
-export function useModels(): ModelStates & { recheck: () => void } {
+export function useModels(): ModelStates & { settled: ModelStates; recheck: () => void } {
   const [state, setState] = useState<ModelStates>(() => everyModel(optionalCommand("modelsInfo") ? "checking" : "unknown"));
+  /** The last answer, which stands while the next check runs: what hangs on it is not taken down. */
+  const [settled, setSettled] = useState<ModelStates>();
   const check = useCallback(async () => {
     if (optionalCommand("modelsInfo")) setState(everyModel("checking"));
-    setState(await checkModels());
+    const next = await checkModels();
+    setState(next);
+    setSettled(next);
   }, []);
   useEffect(() => {
     void check();
   }, [check]);
-  return { ...state, recheck: check };
+  return { ...state, settled: settled ?? state, recheck: check };
 }
 
-/** Agent key, through agent_key_present() once the core has it (never the key itself). */
+/** Agent key: saved under AI models, or set in the environment (agent_key_present); never the key itself. */
 export type AgentKey = "found" | "missing" | "unknown";
-export function useAgentKey(): { state: AgentKey; recheck?: () => void } {
+export function useAgentKey(): { state: AgentKey; env: boolean; recheck?: () => void } {
   const has = !!optionalCommand("agentKeyPresent");
   const [state, setState] = useState<AgentKey>("unknown");
+  const [config] = useAiConfig();
+  const saved = config?.features.find((i) => i.feature === "agent")?.has_key === true;
   const check = useCallback(async () => setState(await checkAgentKey()), []);
   useEffect(() => {
     if (has) void check();
   }, [has, check]);
-  return has ? { state, recheck: check } : { state: "unknown" };
+  if (!has) return { state: saved ? "found" : "unknown", env: false };
+  return { state: saved ? "found" : state, env: state === "found", recheck: check };
 }
 
 /** The notice the core keeps active while Windows refuses the dictation keybind (dictation/keybind.rs). */

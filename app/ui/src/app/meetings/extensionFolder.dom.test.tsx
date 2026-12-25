@@ -10,18 +10,20 @@ import en from "@/i18n/locales/en/translation.json";
 
 const h = vi.hoisted(() => ({
   state: "Listening",
-  manifest: "C:\\Apps\\Whisper\\resources\\meet-extension\\manifest.json",
+  folder: "C:\\Users\\you\\Whisper-extension",
   noPath: false,
   noReveal: false,
   asked: [] as string[],
   revealed: [] as string[],
 }));
 
-vi.mock("@tauri-apps/api/path", () => ({
-  resolveResource: async (p: string) => {
-    h.asked.push(p);
-    if (h.noPath) throw new Error("no resource dir");
-    return h.manifest;
+// The core copies the extension to one folder outside the install, so an update doesn't break what Chrome loaded.
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: async (command: string) => {
+    h.asked.push(command);
+    if (command !== "meet_extension_dir") throw new Error(`no ${command} here`);
+    if (h.noPath) throw new Error("no folder");
+    return h.folder;
   },
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({
@@ -64,7 +66,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   h.state = "Listening";
-  h.manifest = "C:\\Apps\\Whisper\\resources\\meet-extension\\manifest.json";
+  h.folder = "C:\\Users\\you\\Whisper-extension";
   h.noPath = false;
   h.noReveal = false;
   h.asked = [];
@@ -81,17 +83,17 @@ afterEach(() => {
 describe("the shipped browser extension", () => {
   it("shows the folder to load and the steps, with the port and code", async () => {
     await render();
-    expect(h.asked).toContain("resources/meet-extension/manifest.json");
-    expect(text()).toContain("C:\\Apps\\Whisper\\resources\\meet-extension");
+    expect(h.asked).toContain("meet_extension_dir");
+    expect(text()).toContain("C:\\Users\\you\\Whisper-extension");
     expect(text()).not.toContain("manifest.json");
     expect(text()).toContain("chrome://extensions");
     expect(text()).toContain("Load unpacked");
   });
 
   it("drops Windows' verbatim prefix from the folder it shows", async () => {
-    h.manifest = "\\\\?\\C:\\Apps\\Whisper\\resources\\meet-extension\\manifest.json";
+    h.folder = "\\\\?\\C:\\Users\\you\\Whisper-extension";
     await render();
-    expect(text()).toContain("C:\\Apps\\Whisper\\resources\\meet-extension");
+    expect(text()).toContain("C:\\Users\\you\\Whisper-extension");
     expect(text()).not.toContain("\\\\?\\");
   });
 
@@ -99,7 +101,7 @@ describe("the shipped browser extension", () => {
     await render();
     await act(async () => showFolder()!.click());
     await flush();
-    expect(h.revealed).toEqual(["C:\\Apps\\Whisper\\resources\\meet-extension\\manifest.json"]);
+    expect(h.revealed).toEqual(["C:\\Users\\you\\Whisper-extension\\manifest.json"]);
   });
 
   it("says so when the folder can't be opened", async () => {
@@ -120,7 +122,7 @@ describe("the shipped browser extension", () => {
   it("shows nothing about the folder while the extension is off", async () => {
     h.state = "Off";
     await render();
-    expect(text()).not.toContain("meet-extension");
+    expect(text()).not.toContain("Whisper-extension");
     expect(showFolder()).toBeUndefined();
   });
 });

@@ -70,22 +70,55 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Microsoft Visual C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, `vcomp140.dll`, when present)
+### Microsoft Visual C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`, `vccorlib140.dll`, `vcomp140.dll`, when present)
 
-Redistributed unchanged beside the app as Microsoft's "Distributable Code" under the Microsoft Visual Studio
+Redistributed unchanged beside the app and in `llama\` as Microsoft's "Distributable Code" under the Microsoft Visual Studio
 licence terms, so Tellwright runs on computers without the Visual C++ Redistributable.
+
+### llama.cpp (`llama\`)
+
+Runs the writing models on this computer: the unchanged server and libraries of llama.cpp's Windows Vulkan
+build (https://github.com/ggml-org/llama.cpp). Licence: MIT.
+
+That build also carries LLVM's OpenMP runtime (`llama\libomp.dll`), under the Apache License v2.0 with LLVM
+Exceptions; its licence text is installed beside it as `llama\LICENSE-LLVM-OpenMP`.
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ### Tellwright's agent (`agent\`)
 
-The `agent\` folder holds the agent: Tellwright's own code and the JavaScript packages it uses, bundled into
-`agent\main.mjs`, and the Claude Agent SDK's native program
-(`agent\node_modules\@anthropic-ai\claude-agent-sdk-win32-x64\claude.exe`). `agent\NOTICES.md` names every
-bundled package with its version and licence (MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause or Unlicense)
-and carries each one's licence text and NOTICE file in full. It is written by the build from the files that went
-into the bundle.
+The `agent\` folder holds the agent: Tellwright's own code and the open-source JavaScript packages it uses,
+bundled into `agent\main.mjs`, and Node.js. `agent\NOTICES.md` names every bundled package with its version and
+licence and carries each one's licence text and NOTICE file in full.
 
-The Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) and its native program
-(`@anthropic-ai/claude-agent-sdk-win32-x64`) are used under the terms in each package's own LICENSE.md, quoted:
+**Node.js** (`agent\node.exe`) is the unchanged program from nodejs.org. Licence: MIT, with the licences of the
+code it includes; its licence text is in `agent\NOTICES.md`.
+
+Anthropic's Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) and its program
+(`@anthropic-ai/claude-agent-sdk-win32-x64`) are not in the installer. Tellwright fetches Anthropic's own
+packages when you turn the agent on and click to get them; their own licence covers them:
 
 > © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
 

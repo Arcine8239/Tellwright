@@ -1389,10 +1389,11 @@ describe("environment and secrets", () => {
     let ok = false;
     for await (const m of q) if (m.type === "result") ok = m.subtype === "success";
     expect(ok).toBe(true);
-    const ours = ["PATH", "SYSTEMROOT", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_ATTACHMENTS", "WHISPER_MCP_TOKEN"];
+    const ours = ["PATH", "SYSTEMROOT", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR", "LOCALAPPDATA", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_ATTACHMENTS", "WHISPER_MCP_TOKEN"];
     // Added by the SDK itself (0.3.332).
     const sdk = ["CLAUDE_CODE_ENTRYPOINT", "CLAUDE_AGENT_SDK_VERSION", "CLAUDE_CODE_SDK_READS_SESSION_STATE", "BUN_ENABLE_CRASH_REPORTING"];
     expect(Object.keys(seen).sort()).toEqual([...ours, ...sdk].sort());
+    expect(seen.LOCALAPPDATA).toBe(join(w.dataDir, "agent", "config", "local"));
   }, T);
 
   it("key_never_printed", async () => {

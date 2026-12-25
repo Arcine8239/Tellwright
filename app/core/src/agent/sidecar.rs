@@ -1,8 +1,10 @@
-//! The Node sidecar's process: found on PATH, started with work mode under an environment built
+//! The Node sidecar's process: the installer's own Node (else PATH's), started with work mode under an environment built
 //! here (never inherited), and stopped with it after its jobs are saved.
 
 use crossbeam_channel::Receiver;
+use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
+use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -20,6 +22,28 @@ pub const NODE_MISSING: &str = "Node not found";
 /// Shown when this install has no sidecar files (neither the bundle nor a dev checkout).
 pub const AGENT_MISSING: &str =
     "The agent's files are missing from this install. Reinstall Tellwright.";
+/// Shown until the app has fetched the agent's program (claude.exe and sdk.mjs), which the
+/// installer leaves out.
+pub const PROGRAM_MISSING: &str = "The agent's program isn't downloaded yet";
+/// A fetched file isn't the pinned one, or something else sits in their folder.
+pub const PROGRAM_CHANGED: &str = "The agent's program didn't pass its check. Download it again";
+/// The fetched files, or their folder, couldn't be read.
+pub const PROGRAM_UNREADABLE: &str = "The agent's program couldn't be checked. Try again";
+/// What may sit in the program's folder: the two files, and what a download cut short leaves.
+/// Windows loads a DLL from there first, and Node looks there for what a file imports. The
+/// sidecar looks again before every job (app/ai/agent/src/main.ts).
+const IN_PROGRAM_FOLDER: [&str; 8] = [
+    "claude.exe",
+    "sdk.mjs",
+    "program.tgz",
+    "program.tgz.part",
+    "sdk.tgz",
+    "sdk.tgz.part",
+    "claude.exe.tmp",
+    "sdk.mjs.tmp",
+];
+/// The agent program's pin, shared with the download (app/ai/agent/program.toml).
+const PROGRAM_PIN: &str = include_str!("../../../ai/agent/program.toml");
 /// The sidecar bundled into one file (app/ai/agent: `npm run bundle` writes dist/main.mjs).
 pub const BUNDLED_ENTRY: &str = "main.mjs";
 
@@ -32,13 +56,166 @@ pub struct Launch {
     pub env: Vec<(String, String)>,
 }
 
-/// `node.exe` (or `node`) in one of `path`'s folders.
-pub fn find_node(path: &OsStr) -> Option<PathBuf> {
+/// `node.exe` (or `node`): the one the installer put beside the sidecar, else one in `path`'s folders.
+pub fn find_node(agent_dir: &Path, path: &OsStr) -> Option<PathBuf> {
     let exe = if cfg!(windows) { "node.exe" } else { "node" };
-    std::env::split_paths(path)
+    std::iter::once(agent_dir.to_path_buf())
+        .chain(std::env::split_paths(path))
         .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join(exe))
         .find(|p| p.is_file())
+}
+
+/// Where the app fetches the agent's program: `<models>\agent-program\<version>\claude.exe`.
+pub fn program_path(models: &Path) -> PathBuf {
+    models
+        .join("agent-program")
+        .join(pinned("version"))
+        .join("claude.exe")
+}
+
+/// The value program.toml gives `key`.
+fn pinned(key: &str) -> &'static str {
+    PROGRAM_PIN
+        .lines()
+        .find_map(|l| {
+            l.strip_prefix(key)?
+                .strip_prefix(" = \"")?
+                .strip_suffix('"')
+        })
+        .expect("program.toml pins it")
+}
+
+/// The SHA-256 each fetched file must have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pins {
+    pub program: String,
+    pub sdk: String,
+}
+
+impl Pins {
+    /// The ones in app/ai/agent/program.toml.
+    pub fn built_in() -> Pins {
+        Pins {
+            program: pinned("sha256").into(),
+            sdk: pinned("sdk_sha256").into(),
+        }
+    }
+}
+
+/// The fetched program, checked. Its two files stay open, so nothing can write, move or delete
+/// them, or a folder above them, until this is dropped.
+#[derive(Debug)]
+pub struct Program {
+    /// The real path of claude.exe, with no junction left in it.
+    pub path: PathBuf,
+    _files: [File; 2],
+}
+
+/// The program the sidecar in `agent_dir` is to run. The installed bundle holds none, so it needs
+/// the `fetched` one, hashed here at every start against hashes built into the app. A dev checkout
+/// (and a test's stand-in folder) is left to find its own.
+pub fn program_for(
+    agent_dir: &Path,
+    fetched: &Path,
+    pins: &Pins,
+) -> Result<Option<Program>, &'static str> {
+    let installed = agent_dir.join(BUNDLED_ENTRY).is_file() && agent_dir.join("prompts").is_dir();
+    if !installed {
+        return Ok(None);
+    }
+    let sdk = fetched.with_file_name("sdk.mjs");
+    if !fetched.is_file() || !sdk.is_file() {
+        return Err(PROGRAM_MISSING);
+    }
+    let folder = fetched.parent().ok_or(PROGRAM_UNREADABLE)?;
+    // The real path, so that a junction turned after the check can't swap what runs.
+    let real = plain(folder.canonicalize().map_err(|_| PROGRAM_UNREADABLE)?);
+    match held(&real, pins) {
+        Ok(Some(files)) => Ok(Some(Program {
+            path: real.join("claude.exe"),
+            _files: files,
+        })),
+        Ok(None) => {
+            set_aside(folder);
+            Err(PROGRAM_CHANGED)
+        }
+        Err(e) => {
+            log::warn!("agent: checking the program: {e}");
+            Err(PROGRAM_UNREADABLE)
+        }
+    }
+}
+
+/// Without the `\\?\` that canonicalize adds, which Node can't import from.
+fn plain(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path,
+    }
+}
+
+/// The two files of `folder`, held open and hashing to the pins, with nothing else beside them;
+/// `None` when that isn't so.
+fn held(folder: &Path, pins: &Pins) -> std::io::Result<Option<[File; 2]>> {
+    let program = open_held(&folder.join("claude.exe"))?;
+    let sdk = open_held(&folder.join("sdk.mjs"))?;
+    for entry in std::fs::read_dir(folder)? {
+        let name = entry?.file_name();
+        if !IN_PROGRAM_FOLDER
+            .iter()
+            .any(|n| name.eq_ignore_ascii_case(n))
+        {
+            return Ok(None);
+        }
+    }
+    let right = sha256_of(&program)? == pins.program && sha256_of(&sdk)? == pins.sdk;
+    Ok(right.then_some([program, sdk]))
+}
+
+/// Opens `path` so that others may read it and nothing more.
+fn open_held(path: &Path) -> std::io::Result<File> {
+    let mut how = std::fs::OpenOptions::new();
+    how.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut how, 1); // FILE_SHARE_READ
+    how.open(path)
+}
+
+/// Hashed through the handle that stays open, never by path again.
+fn sha256_of(file: &File) -> std::io::Result<String> {
+    let mut hash = Sha256::new();
+    std::io::copy(&mut BufReader::with_capacity(1 << 20, file), &mut hash)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+/// Moves the folder out of the download's way and takes our two files out of it, so that the app
+/// offers the download again. What isn't ours is kept.
+fn set_aside(folder: &Path) {
+    let mut name = folder.file_name().unwrap_or_default().to_owned();
+    name.push(format!(
+        ".rejected-{}",
+        chrono::Utc::now().timestamp_millis()
+    ));
+    let aside = folder.with_file_name(name);
+    let from = match std::fs::rename(folder, &aside) {
+        Ok(()) => aside.as_path(),
+        Err(e) => {
+            log::warn!("agent: setting {} aside: {e}", folder.display());
+            folder
+        }
+    };
+    for name in ["claude.exe", "sdk.mjs"] {
+        if let Err(e) = std::fs::remove_file(from.join(name)) {
+            log::warn!("agent: removing {name} after it failed its check: {e}");
+        }
+    }
 }
 
 /// The sidecar's whole environment. `ANTHROPIC_API_KEY` only when the user set the key, and
@@ -80,6 +257,8 @@ pub fn new_token() -> String {
 // app can leave it running until its stdin closes; move `start` onto `Supervisor::spawn` when it lands.
 pub struct Sidecar {
     child: Child,
+    /// The checked program, held until the process has gone: fields drop after `drop` has run.
+    _held: Option<Program>,
 }
 
 /// Writes to the sidecar's stdin. Dropping it closes stdin, which tells the sidecar to stop.
@@ -150,7 +329,13 @@ impl Sidecar {
                     );
                 }
             })?;
-        Ok((Sidecar { child }, StdinLink(stdin), rx))
+        let sidecar = Sidecar { child, _held: None };
+        Ok((sidecar, StdinLink(stdin), rx))
+    }
+
+    /// Keeps the checked program's files as they are for as long as this process lives.
+    pub fn hold(&mut self, program: Program) {
+        self._held = Some(program);
     }
 
     pub fn pid(&self) -> u32 {
@@ -233,6 +418,21 @@ pub fn agent_entry(dir: &Path) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Tests only: the pins of two made-up files.
+#[cfg(test)]
+pub(crate) fn pins_of(program: &[u8], sdk: &[u8]) -> Pins {
+    let hex = |b: &[u8]| {
+        Sha256::digest(b)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    Pins {
+        program: hex(program),
+        sdk: hex(sdk),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,7 +444,7 @@ mod tests {
     }
 
     fn node() -> PathBuf {
-        find_node(&std::env::var_os("PATH").unwrap())
+        find_node(Path::new(""), &std::env::var_os("PATH").unwrap())
             .expect("Node is installed on this PC (approved build tool)")
     }
 
@@ -255,12 +455,225 @@ mod tests {
         let exe = if cfg!(windows) { "node.exe" } else { "node" };
         std::fs::write(dir.path().join(exe), b"").unwrap();
         let path = std::env::join_paths([empty.path(), dir.path()]).unwrap();
-        assert_eq!(find_node(&path), Some(dir.path().join(exe)));
+        let none = empty.path();
+        assert_eq!(find_node(none, &path), Some(dir.path().join(exe)));
         assert_eq!(
-            find_node(&std::env::join_paths([empty.path()]).unwrap()),
+            find_node(none, &std::env::join_paths([empty.path()]).unwrap()),
             None
         );
-        assert_eq!(find_node(OsStr::new("")), None);
+        assert_eq!(find_node(none, OsStr::new("")), None);
+        // A relative agent folder is never searched.
+        assert_eq!(find_node(Path::new(""), OsStr::new("")), None);
+    }
+
+    #[test]
+    fn the_shipped_node_comes_before_path() {
+        let shipped = tempfile::tempdir().unwrap();
+        let on_path = tempfile::tempdir().unwrap();
+        let exe = if cfg!(windows) { "node.exe" } else { "node" };
+        std::fs::write(shipped.path().join(exe), b"").unwrap();
+        std::fs::write(on_path.path().join(exe), b"").unwrap();
+        let path = std::env::join_paths([on_path.path()]).unwrap();
+        assert_eq!(
+            find_node(shipped.path(), &path),
+            Some(shipped.path().join(exe))
+        );
+    }
+
+    #[test]
+    fn the_program_is_fetched_into_the_models_folder() {
+        assert_eq!(
+            program_path(Path::new(r"D:\models")),
+            PathBuf::from(r"D:\models\agent-program\0.3.332\claude.exe")
+        );
+    }
+
+    /// Only the installed bundle needs the fetched program; a dev checkout finds npm's own.
+    #[test]
+    fn an_installed_bundle_needs_the_fetched_program() {
+        let dir = tempfile::tempdir().unwrap();
+        let fetched = in_models(dir.path());
+        let dev = dir.path().join("dev");
+        std::fs::create_dir_all(dev.join("prompts")).unwrap();
+        let pins = pins_of(b"program", b"sdk");
+        assert_eq!(run_path(&dev, &fetched, &pins), Ok(None));
+        let installed = an_install(dir.path());
+        let run = |pins: &Pins| run_path(&installed, &fetched, pins);
+        assert_eq!(run(&pins), Err(PROGRAM_MISSING));
+        std::fs::write(&fetched, "program").unwrap();
+        // The SDK's file beside it is needed too.
+        assert_eq!(run(&pins), Err(PROGRAM_MISSING));
+        std::fs::write(fetched.with_file_name("sdk.mjs"), "sdk").unwrap();
+        assert_eq!(run(&pins), Ok(Some(real(&fetched))));
+    }
+
+    /// Where the download puts the program, under `root`.
+    fn in_models(root: &Path) -> PathBuf {
+        let folder = root.join("models").join("agent-program").join("1.0.0");
+        std::fs::create_dir_all(&folder).unwrap();
+        folder.join("claude.exe")
+    }
+
+    fn real(path: &Path) -> PathBuf {
+        path.canonicalize().unwrap()
+    }
+
+    /// An installed agent folder under `root`.
+    fn an_install(root: &Path) -> PathBuf {
+        let installed = root.join("agent");
+        std::fs::create_dir_all(installed.join("prompts")).unwrap();
+        std::fs::write(installed.join(BUNDLED_ENTRY), "").unwrap();
+        installed
+    }
+
+    /// An installed agent with both files fetched: (folder of the test, install, program).
+    fn fetched_install() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let installed = an_install(dir.path());
+        let fetched = in_models(dir.path());
+        std::fs::write(&fetched, "program").unwrap();
+        std::fs::write(fetched.with_file_name("sdk.mjs"), "sdk").unwrap();
+        (dir, installed, fetched)
+    }
+
+    /// What `program_for` would run, letting go of the files at once.
+    fn run_path(dir: &Path, fetched: &Path, pins: &Pins) -> Result<Option<PathBuf>, &'static str> {
+        program_for(dir, fetched, pins).map(|p| p.map(|p| real(&p.path)))
+    }
+
+    /// The same size with other bytes is not the pinned file. It goes, so it is offered again.
+    #[test]
+    fn a_swapped_file_of_the_same_size_is_refused_and_removed() {
+        for (name, other) in [("claude.exe", "progran"), ("sdk.mjs", "sdj")] {
+            let (_dir, installed, fetched) = fetched_install();
+            let pins = pins_of(b"program", b"sdk");
+            let swapped = fetched.with_file_name(name);
+            std::fs::write(&swapped, other).unwrap();
+            assert_eq!(
+                run_path(&installed, &fetched, &pins),
+                Err(PROGRAM_CHANGED),
+                "{name}"
+            );
+            assert!(!swapped.exists(), "{name} stayed");
+            assert_eq!(
+                run_path(&installed, &fetched, &pins),
+                Err(PROGRAM_MISSING),
+                "{name}"
+            );
+        }
+    }
+
+    /// Windows loads a DLL from the program's own folder first: nothing else may sit there.
+    #[test]
+    fn other_files_beside_the_program_are_refused() {
+        let pins = pins_of(b"program", b"sdk");
+        for extra in ["version.dll", "claude.exe.local", "node_modules/x.js"] {
+            let (_dir, installed, fetched) = fetched_install();
+            let added = fetched.parent().unwrap().join(extra);
+            std::fs::create_dir_all(added.parent().unwrap()).unwrap();
+            std::fs::write(&added, "planted").unwrap();
+            assert_eq!(
+                run_path(&installed, &fetched, &pins),
+                Err(PROGRAM_CHANGED),
+                "{extra}"
+            );
+            // Our two files are no longer where the download looks, so it is offered again...
+            assert_eq!(
+                run_path(&installed, &fetched, &pins),
+                Err(PROGRAM_MISSING),
+                "{extra}"
+            );
+            // ...and what wasn't ours is set aside, not deleted.
+            let beside = fetched.parent().unwrap().parent().unwrap();
+            let kept = std::fs::read_dir(beside)
+                .unwrap()
+                .any(|e| e.unwrap().path().join(extra).exists());
+            assert!(kept, "{extra} was deleted");
+        }
+        // What a download cut short can leave is never loaded by anything.
+        let (_dir, installed, fetched) = fetched_install();
+        let folder = fetched.parent().unwrap();
+        for left in ["program.tgz", "program.tgz.part", "sdk.tgz", "sdk.tgz.part"] {
+            std::fs::write(folder.join(left), "left").unwrap();
+        }
+        for left in ["claude.exe.tmp", "sdk.mjs.tmp"] {
+            std::fs::create_dir(folder.join(left)).unwrap();
+        }
+        assert_eq!(
+            run_path(&installed, &fetched, &pins),
+            Ok(Some(real(&fetched)))
+        );
+    }
+
+    /// While the checked program is held, its files can be read but not written, moved or deleted.
+    #[cfg(windows)]
+    #[test]
+    fn the_checked_files_cant_be_changed_while_held() {
+        let (_dir, installed, fetched) = fetched_install();
+        let held = program_for(&installed, &fetched, &pins_of(b"program", b"sdk"))
+            .unwrap()
+            .unwrap();
+        for path in [fetched.clone(), fetched.with_file_name("sdk.mjs")] {
+            let other = path.with_extension("old");
+            assert!(std::fs::write(&path, "swapped").is_err(), "written");
+            assert!(std::fs::rename(&path, &other).is_err(), "moved");
+            assert!(std::fs::remove_file(&path).is_err(), "deleted");
+            assert!(std::fs::read(&path).is_ok(), "not readable");
+        }
+        // Nor can a folder above them be moved to put another in its place.
+        for above in fetched.ancestors().skip(1).take(3) {
+            let other = above.with_extension("old");
+            assert!(std::fs::rename(above, &other).is_err(), "{above:?} moved");
+        }
+        drop(held);
+        std::fs::write(&fetched, "after").unwrap();
+    }
+
+    /// A junction on the way could be turned to another folder after the check, so what runs is the
+    /// real path.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_turned_after_the_check_changes_nothing() {
+        let (dir, installed, fetched) = fetched_install();
+        let folder = fetched.parent().unwrap();
+        let other = dir.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        std::fs::write(other.join("claude.exe"), "planted").unwrap();
+        let link = dir.path().join("link");
+        let turn = |to: &Path| {
+            let _ = std::fs::remove_dir(&link);
+            let made = Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(&link)
+                .arg(to)
+                .output()
+                .unwrap();
+            assert!(made.status.success(), "{made:?}");
+        };
+        turn(folder);
+        let held = program_for(
+            &installed,
+            &link.join("claude.exe"),
+            &pins_of(b"program", b"sdk"),
+        )
+        .unwrap()
+        .unwrap();
+        turn(&other);
+        assert_eq!(std::fs::read_to_string(&held.path).unwrap(), "program");
+        assert!(!held.path.to_string_lossy().starts_with(r"\\?\"));
+    }
+
+    #[test]
+    fn the_pins_are_the_ones_the_download_uses() {
+        let pins = Pins::built_in();
+        assert_eq!(
+            pins.program,
+            "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320"
+        );
+        assert_eq!(
+            pins.sdk,
+            "85ec12e4c475c08740ec15ab1bb1e9076291a6671aea51fc151019a66f7e17c0"
+        );
     }
 
     #[test]

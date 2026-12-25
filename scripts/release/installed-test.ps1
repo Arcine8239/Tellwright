@@ -1,7 +1,7 @@
 # Installs, upgrades and uninstalls for real, and checks what is left each time. Only on a
 # GitHub-hosted runner (the release workflow): it refuses to run anywhere else.
 #   installed-test.ps1 -OldInstaller <1.0 setup exe> -Installer <the setup exe to publish>
-# Exit 0: every check passed. 1: a check failed. 2: not a runner, nothing was touched.
+# Exit 0: every check passed. 1: a check failed or a part did not run. 2: not a runner, nothing was touched.
 param(
     [Parameter(Mandatory = $true)][string]$OldInstaller,
     [Parameter(Mandatory = $true)][string]$Installer
@@ -21,11 +21,18 @@ $data = Join-Path $env:LOCALAPPDATA 'Whisper'
 $new = Join-Path $env:LOCALAPPDATA 'Tellwright'
 $notes = Join-Path $env:USERPROFILE 'Whisper'
 $models = Join-Path $env:USERPROFILE 'Whisper-models'
+# A fresh account has none of these keys and may not have these folders: nothing here may need one
+# to be there.
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approved = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-$programs = [Environment]::GetFolderPath('Programs')
-$desktop = [Environment]::GetFolderPath('Desktop')
+$vendor = 'HKCU:\Software\whisper'
+$programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
+$desktop = [Environment]::GetFolderPath('Desktop', 'DoNotVerify')
+# The browser extension's copy, what the installer put it from, and the file its link points at.
+$ext = Join-Path $env:USERPROFILE 'Tellwright-meet-extension'
+$installedExt = Join-Path $new 'resources\meet-extension'
+$outside = Join-Path $env:USERPROFILE 'installed-test-outside.js'
 
 # Files of the person's, under names the app never writes itself.
 $seeded = @(
@@ -40,6 +47,8 @@ $seeded = @(
 $appData = "$data\whisper.db", "$data\settings_store.json"
 
 $script:failed = 0
+$script:notRun = 0
+$script:dirty = $false
 function Check([string]$What, [bool]$Ok) {
     if ($Ok) { Write-Output "ok   $What" }
     else { Write-Output "FAIL $What"; $script:failed++ }
@@ -48,8 +57,16 @@ function Invoke-Setup([string]$Exe) {
     (Start-Process -FilePath $Exe -ArgumentList '/S' -PassThru -Wait).ExitCode
 }
 function Get-Entries {
-    Get-ChildItem $uninstall | ForEach-Object { Get-ItemProperty $_.PSPath } |
-        Where-Object { $_.DisplayName -eq 'Whisper' -or $_.DisplayName -eq 'Tellwright' }
+    if (-not (Test-Path -LiteralPath $uninstall)) { return }
+    foreach ($key in @(Get-ChildItem -LiteralPath $uninstall)) {
+        # An uninstaller can take a key away between the list and the read.
+        try { $entry = Get-ItemProperty -LiteralPath $key.PSPath }
+        catch {
+            if (Test-Path -LiteralPath $key.PSPath) { throw }
+            continue
+        }
+        if ($entry.DisplayName -eq 'Whisper' -or $entry.DisplayName -eq 'Tellwright') { $entry }
+    }
 }
 function Get-Value([string]$Key, [string]$Name) {
     $item = Get-ItemProperty -Path $Key -Name $Name -ErrorAction SilentlyContinue
@@ -81,7 +98,7 @@ function Write-Seeds {
 }
 function Test-Seeds([string]$When) {
     foreach ($file in $seeded) {
-        $kept = (Test-Path -LiteralPath $file) -and (Get-Content -LiteralPath $file -Raw).Trim() -eq "installed-test: $file"
+        $kept = (Test-Path -LiteralPath $file) -and "$(Get-Content -LiteralPath $file -Raw)".Trim() -eq "installed-test: $file"
         Check "${When}: kept $file" $kept
     }
 }
@@ -98,6 +115,7 @@ function Test-OldProgramGone([string]$When) {
     Check "${When}: none of 1.0's program files is left ($($left -join ', '))" ($script:oldProgram.Count -gt 0 -and $left.Count -eq 0)
 }
 function Install-Old {
+    $script:oldProgram = @()
     $before = @(Get-Files $data)
     Check '1.0: the installer succeeds' ((Invoke-Setup $OldInstaller) -eq 0)
     Check '1.0: installed, listed as Whisper' ((Test-Path -LiteralPath "$data\whisper-core.exe") -and @(Get-Entries).Count -eq 1)
@@ -118,6 +136,80 @@ function Uninstall-New([string]$When) {
     Test-Seeds $When
 }
 
+# What a part that failed can leave behind: an install, start-at-login values, the extension's copy.
+function Test-Leftovers {
+    [bool](@(Get-Entries).Count -or
+        (Test-Path -LiteralPath "$new\whisper-core.exe") -or
+        (Test-Path -LiteralPath "$data\whisper-core.exe") -or
+        (Test-Path -LiteralPath "$data\uninstall.exe") -or
+        (Test-Path -LiteralPath $ext) -or
+        $null -ne (Get-Value $run 'Whisper') -or
+        $null -ne (Get-Value $run 'Tellwright') -or
+        $null -ne (Get-Value $approved 'Whisper'))
+}
+# Only for this runner's own leftovers: everything the parts make goes.
+function Reset-State {
+    Get-Process | Where-Object { $_.Path -like "$data\*" -or $_.Path -like "$new\*" } |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+    $ran = $false
+    foreach ($exe in "$new\uninstall.exe", "$data\uninstall.exe") {
+        if (Test-Path -LiteralPath $exe) {
+            try { [void](Invoke-Setup $exe); $ran = $true }
+            catch { Write-Output "cleaning: $exe did not run: $($_.Exception.Message)" }
+        }
+    }
+    $until = (Get-Date).AddMinutes(2)
+    while ($ran -and @(Get-Entries).Count -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
+    foreach ($entry in @(Get-Entries)) { Remove-Item -LiteralPath $entry.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($name in 'Whisper', 'Tellwright') {
+        foreach ($key in $run, $approved) { Remove-ItemProperty -Path $key -Name $name -ErrorAction SilentlyContinue }
+        foreach ($path in "$vendor\$name", "$programs\$name.lnk", "$desktop\$name.lnk") {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    foreach ($path in $data, $new, $notes, $models, $ext, $outside) {
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if ((Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $new)) { throw "could not remove $data or $new" }
+}
+# One numbered part. A part that throws is a FAIL and the next still runs. After a failure the
+# runner is cleaned first, and a part it cannot be cleaned for is not run.
+function Invoke-Part([string]$Name, [scriptblock]$Part) {
+    try {
+        if ($script:dirty -or (Test-Leftovers)) {
+            Write-Output "cleaning up before $Name"
+            Reset-State
+            if (Test-Leftovers) { throw 'something is still installed' }
+            # The later parts look for files an earlier one wrote.
+            Write-Seeds
+            $script:dirty = $false
+        }
+    }
+    catch {
+        Write-Output "not run: $Name (could not clean up first: $($_.Exception.Message))"
+        $script:notRun++
+        return
+    }
+    $before = $script:failed
+    try { & $Part }
+    catch {
+        Write-Output "FAIL ${Name}: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+        $script:failed++
+    }
+    if ($script:failed -ne $before) { $script:dirty = $true }
+}
+function Complete-Run {
+    if ($script:failed -or $script:notRun) {
+        Write-Output "installed-test: FAIL, $script:failed check(s) failed, $script:notRun part(s) not run"
+        exit 1
+    }
+    Write-Output 'installed-test: ok'
+    exit 0
+}
+
+foreach ($exe in $Installer, $OldInstaller) {
+    Write-Output "testing $(Split-Path $exe -Leaf), SHA-256 $((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash)"
+}
 if (@(Get-Entries).Count -or (Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $new)) {
     Write-Output 'installed-test: this runner already has the app or its data; nothing was done.'
     exit 1
@@ -125,105 +217,112 @@ if (@(Get-Entries).Count -or (Test-Path -LiteralPath $data) -or (Test-Path -Lite
 if (-not (Test-Path $run)) { New-Item -Path $run -Force | Out-Null }
 
 # 1. A first install, then uninstall.
-Check 'install: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Test-Installed 'install'
-Check 'install: start at login is off' ($null -eq (Get-Value $run 'Tellwright'))
-Write-Seeds
-Uninstall-New 'uninstall'
+Invoke-Part '1, install and uninstall' {
+    Check 'install: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Test-Installed 'install'
+    Check 'install: start at login is off' ($null -eq (Get-Value $run 'Tellwright'))
+    Write-Seeds
+    Uninstall-New 'uninstall'
+}
 
 # 2. Upgrade from 1.0 while it runs, with start at login on.
-Install-Old
-$app = Start-Process -FilePath "$data\whisper-core.exe" -PassThru
-Start-Sleep -Seconds 15
-$wasRunning = -not $app.HasExited
-if (-not $wasRunning) { Write-Output 'not run: closing a running 1.0 (it did not stay running on this runner)' }
-# 1.0's own database and settings, as far as it made them here.
-$made = @($appData | Where-Object { Test-Path -LiteralPath $_ })
-foreach ($file in $appData) {
-    if ($made -notcontains $file) { Write-Output "not run: 1.0 made no $(Split-Path $file -Leaf) on this runner" }
+Invoke-Part '2, upgrade while 1.0 runs' {
+    Install-Old
+    $app = Start-Process -FilePath "$data\whisper-core.exe" -PassThru
+    Start-Sleep -Seconds 15
+    $wasRunning = -not $app.HasExited
+    if (-not $wasRunning) { Write-Output 'not run: closing a running 1.0 (it did not stay running on this runner)' }
+    # 1.0's own database and settings, as far as it made them here.
+    $made = @($appData | Where-Object { Test-Path -LiteralPath $_ })
+    foreach ($file in $appData) {
+        if ($made -notcontains $file) { Write-Output "not run: 1.0 made no $(Split-Path $file -Leaf) on this runner" }
+    }
+    Write-Seeds
+    Check 'upgrade: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    if ($wasRunning) { Check 'upgrade: the running 1.0 was closed' ($app.WaitForExit(10000)) }
+    Test-Installed 'upgrade'
+    Check 'upgrade: the old program and uninstaller are gone' (-not (Test-Path -LiteralPath "$data\whisper-core.exe") -and -not (Test-Path -LiteralPath "$data\uninstall.exe"))
+    Check 'upgrade: start at login carried over' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
+    Test-OldProgramGone 'upgrade'
+    Test-Seeds 'upgrade'
+    foreach ($file in $made) { Check "upgrade: kept 1.0's $file" (Test-Path -LiteralPath $file) }
+    # A first start of the new one leaves start at login and the data as they are.
+    $first = Start-Process -FilePath "$new\whisper-core.exe" -PassThru
+    Start-Sleep -Seconds 15
+    if ($first.HasExited) { Write-Output 'not run: a first start of the new one (it did not stay running on this runner)' }
+    else {
+        Check 'first start: start at login is as the upgrade left it' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
+        Test-Seeds 'first start'
+        foreach ($file in $made) { Check "first start: kept 1.0's $file" (Test-Path -LiteralPath $file) }
+        Stop-Process -Id $first.Id -Force -ErrorAction SilentlyContinue
+        [void]$first.WaitForExit(10000)
+    }
+    Uninstall-New 'uninstall after upgrade'
 }
-Write-Seeds
-Check 'upgrade: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-if ($wasRunning) { Check 'upgrade: the running 1.0 was closed' ($app.WaitForExit(10000)) }
-Test-Installed 'upgrade'
-Check 'upgrade: the old program and uninstaller are gone' (-not (Test-Path -LiteralPath "$data\whisper-core.exe") -and -not (Test-Path -LiteralPath "$data\uninstall.exe"))
-Check 'upgrade: start at login carried over' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
-Test-OldProgramGone 'upgrade'
-Test-Seeds 'upgrade'
-foreach ($file in $made) { Check "upgrade: kept 1.0's $file" (Test-Path -LiteralPath $file) }
-# A first start of the new one leaves start at login and the data as they are.
-$first = Start-Process -FilePath "$new\whisper-core.exe" -PassThru
-Start-Sleep -Seconds 15
-if ($first.HasExited) { Write-Output 'not run: a first start of the new one (it did not stay running on this runner)' }
-else {
-    Check 'first start: start at login is as the upgrade left it' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
-    Test-Seeds 'first start'
-    foreach ($file in $made) { Check "first start: kept 1.0's $file" (Test-Path -LiteralPath $file) }
-    Stop-Process -Id $first.Id -Force
-    [void]$first.WaitForExit(10000)
-}
-Uninstall-New 'uninstall after upgrade'
 
 # 3. Upgrade with start at login turned off in Task Manager: it stays off.
-Install-Old
-if (-not (Test-Path $approved)) { New-Item -Path $approved -Force | Out-Null }
-$off = [byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)
-New-ItemProperty -Path $approved -Name 'Whisper' -PropertyType Binary -Value $off -Force | Out-Null
-Check 'upgrade, off: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Test-Installed 'upgrade, off'
-Test-OldProgramGone 'upgrade, off'
-Check 'upgrade, off: start at login stays off' ($null -eq (Get-Value $run 'Tellwright'))
-Check "upgrade, off: 1.0's Task Manager mark is gone" ($null -eq (Get-Value $approved 'Whisper'))
-Test-Seeds 'upgrade, off'
-Uninstall-New 'uninstall after that'
+Invoke-Part '3, upgrade with start at login off in Task Manager' {
+    Install-Old
+    if (-not (Test-Path $approved)) { New-Item -Path $approved -Force | Out-Null }
+    $off = [byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)
+    New-ItemProperty -Path $approved -Name 'Whisper' -PropertyType Binary -Value $off -Force | Out-Null
+    Check 'upgrade, off: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Test-Installed 'upgrade, off'
+    Test-OldProgramGone 'upgrade, off'
+    Check 'upgrade, off: start at login stays off' ($null -eq (Get-Value $run 'Tellwright'))
+    Check "upgrade, off: 1.0's Task Manager mark is gone" ($null -eq (Get-Value $approved 'Whisper'))
+    Test-Seeds 'upgrade, off'
+    Uninstall-New 'uninstall after that'
+}
 
 # Upgrade with start at login never turned on: it stays off. The app does not run between 1.0's
 # install and the upgrade, so every file in the data and notes folders must come through unchanged.
-Install-Old
-Remove-ItemProperty -Path $run -Name 'Whisper'
-foreach ($file in $appData) {
-    if (-not (Test-Path -LiteralPath $file)) { Set-Content -LiteralPath $file -Value 'installed-test: stand-in' -Encoding UTF8 }
+Invoke-Part 'upgrade with start at login never on' {
+    Install-Old
+    Remove-ItemProperty -Path $run -Name 'Whisper'
+    foreach ($file in $appData) {
+        if (-not (Test-Path -LiteralPath $file)) { Set-Content -LiteralPath $file -Value 'installed-test: stand-in' -Encoding UTF8 }
+    }
+    $held = Get-Hashes @(@(Get-Files $data | Where-Object { $script:oldProgram -notcontains $_ }) + @(Get-Files $notes))
+    Check 'upgrade, never on: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Test-Installed 'upgrade, never on'
+    Test-OldProgramGone 'upgrade, never on'
+    Check 'upgrade, never on: start at login stays off' ($null -eq (Get-Value $run 'Tellwright'))
+    $changed = @(Get-Changed $held)
+    Check "upgrade, never on: all $($held.Count) files of the data and notes folders unchanged ($($changed -join ', '))" ($changed.Count -eq 0)
+    Test-Seeds 'upgrade, never on'
+    Uninstall-New 'uninstall after the never-on upgrade'
 }
-$held = Get-Hashes @(@(Get-Files $data | Where-Object { $script:oldProgram -notcontains $_ }) + @(Get-Files $notes))
-Check 'upgrade, never on: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Test-Installed 'upgrade, never on'
-Test-OldProgramGone 'upgrade, never on'
-Check 'upgrade, never on: start at login stays off' ($null -eq (Get-Value $run 'Tellwright'))
-$changed = @(Get-Changed $held)
-Check "upgrade, never on: all $($held.Count) files of the data and notes folders unchanged ($($changed -join ', '))" ($changed.Count -eq 0)
-Test-Seeds 'upgrade, never on'
-Uninstall-New 'uninstall after the never-on upgrade'
 
 # 4. The browser extension's copy (the app makes it by copying the installed one). A real uninstall
 # takes only what the installed extension also has, byte for byte; an upgrade or a reinstall, which
 # runs the uninstaller in place, takes nothing.
-$ext = Join-Path $env:USERPROFILE 'Tellwright-meet-extension'
-$installedExt = Join-Path $new 'resources\meet-extension'
-Check 'extension: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Check 'extension: the installed one has files and no folders' (@(Get-ChildItem -LiteralPath $installedExt -File).Count -gt 0 -and @(Get-ChildItem -LiteralPath $installedExt -Directory).Count -eq 0)
-Copy-Item -LiteralPath $installedExt -Destination $ext -Recurse
-Uninstall-New 'uninstall with an unchanged copy'
-Check 'uninstall with an unchanged copy: the folder is gone' (-not (Test-Path -LiteralPath $ext))
+Invoke-Part '4, an unchanged extension copy' {
+    Check 'extension: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Check 'extension: the installed one has files and no folders' (@(Get-ChildItem -LiteralPath $installedExt -File).Count -gt 0 -and @(Get-ChildItem -LiteralPath $installedExt -Directory).Count -eq 0)
+    Copy-Item -LiteralPath $installedExt -Destination $ext -Recurse
+    Uninstall-New 'uninstall with an unchanged copy'
+    Check 'uninstall with an unchanged copy: the folder is gone' (-not (Test-Path -LiteralPath $ext))
+}
 
-Check 'extension again: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Copy-Item -LiteralPath $installedExt -Destination $ext -Recurse
-Add-Content -LiteralPath "$ext\manifest.json" -Value ' '
-Set-Content -LiteralPath "$ext\mine.txt" -Value 'mine'
-# A link out of the folder, named like a shipped file, to a file with that file's content.
-$outside = Join-Path $env:USERPROFILE 'installed-test-outside.js'
-Copy-Item -LiteralPath "$installedExt\options.js" -Destination $outside
-Remove-Item -LiteralPath "$ext\options.js"
-New-Item -ItemType SymbolicLink -Path "$ext\options.js" -Target $outside | Out-Null
-$count = @(Get-ChildItem -LiteralPath $ext -Force).Count
-$inPlace = Start-Process -FilePath "$new\uninstall.exe" -ArgumentList '/S', "_?=$new" -PassThru -Wait
-Check 'run in place, as an installer does: the uninstaller succeeds' ($inPlace.ExitCode -eq 0)
-Check 'run in place: the copy is whole' (@(Get-ChildItem -LiteralPath $ext -Force).Count -eq ($count))
-Check 'extension, a third time: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-Uninstall-New 'uninstall with a changed copy'
-$left = @(Get-ChildItem -LiteralPath $ext -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object) -join ', '
-Check "uninstall with a changed copy: only the changed file, the added one and the link stay ($left)" ($left -eq 'manifest.json, mine.txt, options.js')
-Check 'uninstall with a changed copy: the file the link points at is untouched' (Test-Path -LiteralPath $outside)
+Invoke-Part '4, a changed extension copy' {
+    Check 'extension again: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Copy-Item -LiteralPath $installedExt -Destination $ext -Recurse
+    Add-Content -LiteralPath "$ext\manifest.json" -Value ' '
+    Set-Content -LiteralPath "$ext\mine.txt" -Value 'mine'
+    # A link out of the folder, named like a shipped file, to a file with that file's content.
+    Copy-Item -LiteralPath "$installedExt\options.js" -Destination $outside
+    Remove-Item -LiteralPath "$ext\options.js"
+    New-Item -ItemType SymbolicLink -Path "$ext\options.js" -Target $outside | Out-Null
+    $count = @(Get-ChildItem -LiteralPath $ext -Force).Count
+    $inPlace = Start-Process -FilePath "$new\uninstall.exe" -ArgumentList '/S', "_?=$new" -PassThru -Wait
+    Check 'run in place, as an installer does: the uninstaller succeeds' ($inPlace.ExitCode -eq 0)
+    Check 'run in place: the copy is whole' (@(Get-ChildItem -LiteralPath $ext -Force).Count -eq ($count))
+    Check 'extension, a third time: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
+    Uninstall-New 'uninstall with a changed copy'
+    $left = @(Get-ChildItem -LiteralPath $ext -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object) -join ', '
+    Check "uninstall with a changed copy: only the changed file, the added one and the link stay ($left)" ($left -eq 'manifest.json, mine.txt, options.js')
+    Check 'uninstall with a changed copy: the file the link points at is untouched' (Test-Path -LiteralPath $outside)
+}
 
-if ($script:failed) { Write-Output "installed-test: FAIL, $script:failed check(s)"; exit 1 }
-Write-Output 'installed-test: ok'
-exit 0
+Complete-Run

@@ -1,6 +1,7 @@
 # Installs, upgrades and uninstalls for real, and checks what is left each time. Only on a
 # GitHub-hosted runner (the release workflow): it refuses to run anywhere else.
-#   installed-test.ps1 -OldInstaller <1.0 setup exe> -Installer <the setup exe to publish>
+#   installed-test.ps1 -OldInstaller <setup exe of an earlier version> -Installer <the setup exe to publish>
+# 1.0 was called Whisper and put its program in the data folder; from 1.1 it is Tellwright, in its own folder.
 # Exit 0: every check passed. 1: a check failed or a part did not run. 2: not a runner, nothing was touched.
 param(
     [Parameter(Mandatory = $true)][string]$OldInstaller,
@@ -33,6 +34,12 @@ $desktop = [Environment]::GetFolderPath('Desktop', 'DoNotVerify')
 $ext = Join-Path $env:USERPROFILE 'Tellwright-meet-extension'
 $installedExt = Join-Path $new 'resources\meet-extension'
 $outside = Join-Path $env:USERPROFILE 'installed-test-outside.js'
+
+# The version to upgrade from: what it is called, where its program is and how this output names it.
+$whisperOld = (Split-Path $OldInstaller -Leaf) -like 'Whisper_*'
+$oldName = if ($whisperOld) { 'Whisper' } else { 'Tellwright' }
+$oldDir = if ($whisperOld) { $data } else { $new }
+$old = ((Split-Path $OldInstaller -Leaf) -split '_')[1] -replace '\.0$', ''
 
 # Files of the person's, under names the app never writes itself.
 $seeded = @(
@@ -111,18 +118,26 @@ function Test-Installed([string]$When) {
     Check "${When}: no start-at-login value of 1.0's" ($null -eq (Get-Value $run 'Whisper'))
 }
 function Test-OldProgramGone([string]$When) {
+    if (-not $whisperOld) {
+        # The same folder: the program there must be the new one.
+        Check "${When}: the program is no longer $old's" ($script:oldProgram.Count -gt 0 -and (Get-FileHash -LiteralPath "$new\whisper-core.exe" -Algorithm SHA256).Hash -ne $script:oldHash)
+        return
+    }
     $left = @($script:oldProgram | Where-Object { Test-Path -LiteralPath $_ })
-    Check "${When}: none of 1.0's program files is left ($($left -join ', '))" ($script:oldProgram.Count -gt 0 -and $left.Count -eq 0)
+    Check "${When}: none of ${old}'s program files is left ($($left -join ', '))" ($script:oldProgram.Count -gt 0 -and $left.Count -eq 0)
 }
 function Install-Old {
     $script:oldProgram = @()
-    $before = @(Get-Files $data)
-    Check '1.0: the installer succeeds' ((Invoke-Setup $OldInstaller) -eq 0)
-    Check '1.0: installed, listed as Whisper' ((Test-Path -LiteralPath "$data\whisper-core.exe") -and @(Get-Entries).Count -eq 1)
-    # What the installer itself put in the data folder: 1.0's program.
-    $script:oldProgram = @(Get-Files $data | Where-Object { $before -notcontains $_ })
-    # As 1.0's own start-at-login switch writes it: the path and a space.
-    Set-ItemProperty -Path $run -Name 'Whisper' -Value "$data\whisper-core.exe "
+    $script:oldHash = ''
+    $before = @(Get-Files $oldDir)
+    Check "${old}: the installer succeeds" ((Invoke-Setup $OldInstaller) -eq 0)
+    $entries = @(Get-Entries)
+    Check "${old}: installed, listed as $oldName" ((Test-Path -LiteralPath "$oldDir\whisper-core.exe") -and $entries.Count -eq 1 -and $entries[0].DisplayName -eq $oldName)
+    # What the installer itself put there: the old program.
+    $script:oldProgram = @(Get-Files $oldDir | Where-Object { $before -notcontains $_ })
+    $script:oldHash = (Get-FileHash -LiteralPath "$oldDir\whisper-core.exe" -Algorithm SHA256).Hash
+    # As the app's own start-at-login switch writes it: the path and a space.
+    Set-ItemProperty -Path $run -Name $oldName -Value "$oldDir\whisper-core.exe "
 }
 function Uninstall-New([string]$When) {
     Check "${When}: the uninstaller succeeds" ((Invoke-Setup "$new\uninstall.exe") -eq 0)
@@ -145,7 +160,8 @@ function Test-Leftovers {
         (Test-Path -LiteralPath $ext) -or
         $null -ne (Get-Value $run 'Whisper') -or
         $null -ne (Get-Value $run 'Tellwright') -or
-        $null -ne (Get-Value $approved 'Whisper'))
+        $null -ne (Get-Value $approved 'Whisper') -or
+        $null -ne (Get-Value $approved 'Tellwright'))
 }
 # Only for this runner's own leftovers: everything the parts make goes.
 function Reset-State {
@@ -225,27 +241,27 @@ Invoke-Part '1, install and uninstall' {
     Uninstall-New 'uninstall'
 }
 
-# 2. Upgrade from 1.0 while it runs, with start at login on.
-Invoke-Part '2, upgrade while 1.0 runs' {
+# 2. Upgrade from the old version while it runs, with start at login on.
+Invoke-Part "2, upgrade while $old runs" {
     Install-Old
-    $app = Start-Process -FilePath "$data\whisper-core.exe" -PassThru
+    $app = Start-Process -FilePath "$oldDir\whisper-core.exe" -PassThru
     Start-Sleep -Seconds 15
     $wasRunning = -not $app.HasExited
-    if (-not $wasRunning) { Write-Output 'not run: closing a running 1.0 (it did not stay running on this runner)' }
-    # 1.0's own database and settings, as far as it made them here.
+    if (-not $wasRunning) { Write-Output "not run: closing a running $old (it did not stay running on this runner)" }
+    # The old version's own database and settings, as far as it made them here.
     $made = @($appData | Where-Object { Test-Path -LiteralPath $_ })
     foreach ($file in $appData) {
-        if ($made -notcontains $file) { Write-Output "not run: 1.0 made no $(Split-Path $file -Leaf) on this runner" }
+        if ($made -notcontains $file) { Write-Output "not run: $old made no $(Split-Path $file -Leaf) on this runner" }
     }
     Write-Seeds
     Check 'upgrade: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
-    if ($wasRunning) { Check 'upgrade: the running 1.0 was closed' ($app.WaitForExit(10000)) }
+    if ($wasRunning) { Check "upgrade: the running $old was closed" ($app.WaitForExit(10000)) }
     Test-Installed 'upgrade'
-    Check 'upgrade: the old program and uninstaller are gone' (-not (Test-Path -LiteralPath "$data\whisper-core.exe") -and -not (Test-Path -LiteralPath "$data\uninstall.exe"))
+    Check 'upgrade: no program or uninstaller in the data folder' (-not (Test-Path -LiteralPath "$data\whisper-core.exe") -and -not (Test-Path -LiteralPath "$data\uninstall.exe"))
     Check 'upgrade: start at login carried over' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
     Test-OldProgramGone 'upgrade'
     Test-Seeds 'upgrade'
-    foreach ($file in $made) { Check "upgrade: kept 1.0's $file" (Test-Path -LiteralPath $file) }
+    foreach ($file in $made) { Check "upgrade: kept ${old}'s $file" (Test-Path -LiteralPath $file) }
     # A first start of the new one leaves start at login and the data as they are.
     $first = Start-Process -FilePath "$new\whisper-core.exe" -PassThru
     Start-Sleep -Seconds 15
@@ -253,7 +269,7 @@ Invoke-Part '2, upgrade while 1.0 runs' {
     else {
         Check 'first start: start at login is as the upgrade left it' ((Get-Value $run 'Tellwright') -eq "$new\whisper-core.exe ")
         Test-Seeds 'first start'
-        foreach ($file in $made) { Check "first start: kept 1.0's $file" (Test-Path -LiteralPath $file) }
+        foreach ($file in $made) { Check "first start: kept ${old}'s $file" (Test-Path -LiteralPath $file) }
         Stop-Process -Id $first.Id -Force -ErrorAction SilentlyContinue
         [void]$first.WaitForExit(10000)
     }
@@ -265,21 +281,25 @@ Invoke-Part '3, upgrade with start at login off in Task Manager' {
     Install-Old
     if (-not (Test-Path $approved)) { New-Item -Path $approved -Force | Out-Null }
     $off = [byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)
-    New-ItemProperty -Path $approved -Name 'Whisper' -PropertyType Binary -Value $off -Force | Out-Null
+    New-ItemProperty -Path $approved -Name $oldName -PropertyType Binary -Value $off -Force | Out-Null
     Check 'upgrade, off: the installer succeeds' ((Invoke-Setup $Installer) -eq 0)
     Test-Installed 'upgrade, off'
     Test-OldProgramGone 'upgrade, off'
-    Check 'upgrade, off: start at login stays off' ($null -eq (Get-Value $run 'Tellwright'))
-    Check "upgrade, off: 1.0's Task Manager mark is gone" ($null -eq (Get-Value $approved 'Whisper'))
+    # Off is no value at all or, from 1.1 on, one that Task Manager's mark (an odd first byte) still holds back.
+    $mark = Get-Value $approved 'Tellwright'
+    Check 'upgrade, off: start at login stays off' ($null -eq (Get-Value $run 'Tellwright') -or (-not $whisperOld -and $mark -and $mark[0] % 2 -eq 1))
+    Check "upgrade, off: no Task Manager mark of 1.0's" ($null -eq (Get-Value $approved 'Whisper'))
     Test-Seeds 'upgrade, off'
     Uninstall-New 'uninstall after that'
+    # The uninstaller may leave this mark; a later part must not start with it.
+    Remove-ItemProperty -Path $approved -Name 'Tellwright' -ErrorAction SilentlyContinue
 }
 
-# Upgrade with start at login never turned on: it stays off. The app does not run between 1.0's
-# install and the upgrade, so every file in the data and notes folders must come through unchanged.
+# Upgrade with start at login never turned on: it stays off. The app does not run between the old
+# version's install and the upgrade, so every file in the data and notes folders must come through unchanged.
 Invoke-Part 'upgrade with start at login never on' {
     Install-Old
-    Remove-ItemProperty -Path $run -Name 'Whisper'
+    Remove-ItemProperty -Path $run -Name $oldName
     foreach ($file in $appData) {
         if (-not (Test-Path -LiteralPath $file)) { Set-Content -LiteralPath $file -Value 'installed-test: stand-in' -Encoding UTF8 }
     }

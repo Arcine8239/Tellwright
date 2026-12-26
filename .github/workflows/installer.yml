@@ -11,6 +11,9 @@ on:
       from_run:
         description: the number of an earlier run of this workflow; its two installers are tested and nothing is built
         required: false
+      old_run:
+        description: with from_run, the run whose old installer to upgrade from; without it, from_run's own
+        required: false
 permissions:
   contents: read
   actions: read
@@ -65,9 +68,11 @@ jobs:
         shell: powershell
         env:
           FROM_RUN: ${{ inputs.from_run }}
+          OLD_RUN: ${{ inputs.old_run }}
         run: |
           if ($env:FROM_RUN -notmatch '^[0-9]+$') { throw 'from_run must be a run number' }
-          Write-Output "testing the installers of run $env:FROM_RUN"
+          if ($env:OLD_RUN -and $env:OLD_RUN -notmatch '^[0-9]+$') { throw 'old_run must be a run number' }
+          Write-Output "testing the installers of run $env:FROM_RUN, old one from run $(if ($env:OLD_RUN) { $env:OLD_RUN } else { $env:FROM_RUN })"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: installer
@@ -78,7 +83,7 @@ jobs:
         with:
           name: old-installer
           path: old
-          run-id: ${{ inputs.from_run || github.run_id }}
+          run-id: ${{ (inputs.from_run != '' && inputs.old_run) || inputs.from_run || github.run_id }}
           github-token: ${{ inputs.from_run != '' && github.token || '' }}
       - name: Install, upgrade and uninstall with no developer tools on PATH
         shell: powershell

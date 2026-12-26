@@ -13,8 +13,9 @@ const inputs = part("\non:", "\npermissions:");
 const build = part("\n  build:\n", "\n  test:\n");
 const tests = part("\n  test:\n");
 
-test("from_run is optional, and only read access is added for it", () => {
+test("from_run and old_run are optional, and only read access is added for them", () => {
   assert.match(inputs, /\n      from_run:\n(        .*\n)*        required: false(\n|$)/);
+  assert.match(inputs, /\n      old_run:\n(        .*\n)*        required: false(\n|$)/);
   assert.match(yml, /\npermissions:\n  contents: read\n  actions: read\njobs:/);
 });
 
@@ -26,21 +27,27 @@ test("with from_run nothing is built; the test job still runs, and not after a f
   );
 });
 
-test("both installers come from the named run, and from this one without it", () => {
+test("the installers come from the named runs, and from this one without them", () => {
   const downloads = tests.split("actions/download-artifact@").slice(1);
   assert.equal(downloads.length, 2);
-  for (const d of downloads) {
+  const runs = [
+    /name: installer\n[^]*run-id: \$\{\{ inputs\.from_run \|\| github\.run_id \}\}\n/,
+    /name: old-installer\n[^]*run-id: \$\{\{ \(inputs\.from_run != '' && inputs\.old_run\) \|\| inputs\.from_run \|\| github\.run_id \}\}\n/,
+  ];
+  for (const [i, d] of downloads.entries()) {
     const step = d.split("\n      - ")[0];
-    assert.match(step, /run-id: \$\{\{ inputs\.from_run \|\| github\.run_id \}\}\n/);
+    assert.match(step, runs[i]);
     assert.match(step, /github-token: \$\{\{ inputs\.from_run != '' && github\.token \|\| '' \}\}/);
   }
 });
 
-test("the input reaches a script through env only, and must be a run number", () => {
-  const expressions = yml.split("\n").filter((line) => line.includes("inputs.from_run"));
-  for (const line of expressions) assert.match(line, /^\s*(if|run-id|github-token|FROM_RUN):/);
+test("the inputs reach a script through env only, and must be run numbers", () => {
+  const expressions = yml.split("\n").filter((line) => /inputs\.(from|old)_run/.test(line));
+  for (const line of expressions) assert.match(line, /^\s*(if|run-id|github-token|FROM_RUN|OLD_RUN):/);
   assert.match(tests, /FROM_RUN: \$\{\{ inputs\.from_run \}\}/);
   assert.match(tests, /\$env:FROM_RUN -notmatch '\^\[0-9\]\+\$'/);
+  assert.match(tests, /OLD_RUN: \$\{\{ inputs\.old_run \}\}/);
+  assert.match(tests, /\$env:OLD_RUN -and \$env:OLD_RUN -notmatch '\^\[0-9\]\+\$'/);
 });
 
 test("the checksum check of the tested installer stays", () => {

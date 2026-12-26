@@ -649,6 +649,7 @@
       "done": "Done, {{when}}",
       "failed": "Didn’t work",
       "stopped": "Stopped",
+      "stepFailed": "The last step didn’t work",
       "more_one": "{{count}} more",
       "more_other": "{{count}} more",
       "openChat": "Open chat",
@@ -809,7 +810,8 @@
         "requests": "Requests",
         "activity": "Activity",
         "scheduled": "Scheduled",
-        "shortcuts": "Shortcuts"
+        "shortcuts": "Shortcuts",
+        "lessons": "Lessons"
       }
     },
     "status": {
@@ -1099,6 +1101,12 @@
         "text": "Said along the way",
         "answer": "Final answer"
       },
+      "didNotWork": "Didn’t work",
+      "reply": {
+        "label": "Reply to the agent",
+        "placeholder": "Say what to do next…",
+        "sent": "Sent. The agent is on it."
+      },
       "noReasoning": "Reasoning isn’t available from this version.",
       "more": "more",
       "less": "less",
@@ -1182,6 +1190,37 @@
       "weekdays": "Weekdays at {{time}}",
       "weekends": "Weekends at {{time}}",
       "days": "{{days}} at {{time}}"
+    },
+    "lessons": {
+      "hint": "Notes the agent wrote when something got in the way. It reads the ones that fit before a job.",
+      "emptyTitle": "Nothing learned yet",
+      "emptyBody": "When the agent gets past a problem, or gets stuck on one, it notes what went wrong and what worked. Those notes show here.",
+      "loadFailed": "Couldn’t read the lessons",
+      "learnedLabel": "What the agent learned",
+      "learned": "Learned:",
+      "undo": "Undo",
+      "undoNamed": "Undo: {{name}}",
+      "removed": "Lesson removed.",
+      "shortcutIs": "Shortcut: {{name}}",
+      "editNamed": "Edit: {{name}}",
+      "deleteNamed": "Delete: {{name}}",
+      "confirm": "Delete this lesson?",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save",
+      "saveFailed": "Couldn’t save the lesson: {{error}}",
+      "deleteFailed": "Couldn’t remove the lesson: {{error}}",
+      "tooLong": "At most {{max}} characters",
+      "field": {
+        "problem": "What went wrong",
+        "cause": "Cause",
+        "worked": "What worked",
+        "site": "Site",
+        "shortcut": "Shortcut"
+      }
+    },
+    "browser": {
+      "setting": "Open BrowserOS with work mode"
     },
     "wake": {
       "setting": "Run scheduled jobs when work mode is off",

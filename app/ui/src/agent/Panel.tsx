@@ -10,6 +10,7 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { registerChatOpener, registerJobOpener, takeParkedChat, takeParkedJob, useAgentState, type AgentState } from "./state";
 import { Shortcuts } from "./Shortcuts";
+import { Lessons } from "./Lessons";
 import { Jobs } from "./Jobs";
 import { ChatPage } from "./chat/ChatPage";
 import { Empty, LoadError, Skeleton } from "./parts";
@@ -21,7 +22,7 @@ import { registerNewChat } from "@/components/shell/newChat";
 import { readScript, readTarget, showsSummary } from "./target";
 import { ScriptLine } from "./RequestScript";
 import { ScheduleDelete } from "./ScheduleDelete";
-import { MissedNotices, WakeSetting } from "./WakeControls";
+import { BrowserSetting, MissedNotices, WakeSetting } from "./WakeControls";
 import { readMissed, runsLineKey, wakeGet, type Missed } from "./wake";
 import { TargetLine } from "./RequestTarget";
 import { describeEvery, formatUsd, nextRunLabel } from "./scheduleText";
@@ -40,8 +41,8 @@ import { still } from "../design/motion";
 
 // t6-31 (decision 70): Requests and Activity fold into Jobs; approvals live in their job.
 // chat-7: Chat is first in the row; the page still opens on Jobs until all of chat is merged.
-type Tab = "chat" | "jobs" | "scheduled" | "shortcuts";
-const TABS: Tab[] = ["chat", "jobs", "scheduled", "shortcuts"];
+type Tab = "chat" | "jobs" | "scheduled" | "shortcuts" | "lessons";
+const TABS: Tab[] = ["chat", "jobs", "scheduled", "shortcuts", "lessons"];
 
 // Summaries past this many characters start clamped, with a Show all toggle.
 const LONG_SUMMARY = 180;
@@ -336,6 +337,7 @@ export function AgentPanel({ program, quiet }: { program?: ReactNode; quiet?: bo
             <Scheduled jobs={jobs} onChanged={() => void loadJobs()} wake={wake} onWake={setWake} />
           ))}
         {tab === "shortcuts" && <Shortcuts />}
+        {tab === "lessons" && <Lessons />}
       </div>
 
       {/* Spending is one quiet line at the foot (today against the cap, the total against $50). */}
@@ -701,6 +703,7 @@ function Scheduled({
     return (
       <div className="agent-scheduled">
         <WakeSetting wake={wake} onWake={onWake} />
+        <BrowserSetting />
         <Empty
           title={t("agent.scheduled.emptyTitle")}
           body={t("agent.scheduled.emptyBody")}
@@ -710,6 +713,7 @@ function Scheduled({
   return (
     <div className="agent-scheduled">
       <WakeSetting wake={wake} onWake={onWake} />
+      <BrowserSetting />
       {schedules.length > 0 && (
         <section aria-labelledby="agent-repeating">
           <h2 id="agent-repeating" className="agent-subhead">

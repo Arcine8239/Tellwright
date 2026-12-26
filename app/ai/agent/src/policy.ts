@@ -17,6 +17,8 @@ export const RULE = {
   // d326: a change on the Dashboard that doesn't ask.
   dashboard: "dashboard",
   open: "opening_page",
+  // It would bring a window or a tab in front of what the user is doing. The card shows the general reason.
+  focus: "takes_focus",
   click: "reversible_click",
   typing: "reversible_typing",
   // Ask.
@@ -775,7 +777,7 @@ const SEARCH: Record<string, string[]> = {
 // vc-t6-32-L4a: only these parameters; anything else (Google's btnI "I'm Feeling Lucky", a url=) asks.
 const SEARCH_PARAMS = new Set(["q", "hl", "num", "start", "tbm", "first", "count", "ia", "kl"]);
 export const MAX_SEARCH_QUERY = 200;
-function isSearch(u: URL): boolean {
+export function isSearch(u: URL): boolean {
   if (u.protocol !== "https:" || u.hash || u.username || u.password || u.port) return false;
   const paths = SEARCH[u.hostname.toLowerCase()];
   if (!paths || !paths.includes(u.pathname)) return false;
@@ -907,6 +909,8 @@ export function namedSite(host: string, ctx: Ctx, budget = false): boolean {
   const site = siteOf(h);
   if (!site) return false;
   if ([...ctx.domains, ...ctx.origins].some((d) => siteOf(d)?.domain === site.domain)) return true;
+  // B2 (a): a full address was given for this name, so another domain of the same name is not it.
+  if ([...ctx.domains, ...ctx.origins].some((d) => siteOf(d)?.name === site.name)) return false;
   if (!namedSuffix(site.icann) || isCommonWord(site.name)) return false;
   // Decision 83.8: a well-known site the job names is given; a word named only by a phrase is a hint,
   // given once the agent reached its site from a search-engine results page.
@@ -958,6 +962,8 @@ export function linksOrigin(answer: string | undefined): string | undefined {
 }
 // Decision 83.8: opening `target` from a results page confirms the hint that names its site.
 function confirmHint(target: string, ctx: Ctx): void {
+  // B2 (b).
+  if (ctx.addressFailed) return;
   try {
     const site = siteOf(new URL(target).hostname);
     if (site && ctx.hints.has(site.name) && namedSuffix(site.icann) && !isCommonWord(site.name)) ctx.confirmed.add(site.domain);
@@ -1150,14 +1156,19 @@ function tabs(input: Record<string, unknown>, ctx: Ctx, view: View): Verdict {
       return ask(RULE.unknownAction);
   }
 }
+// A new tab opens behind what the user is doing, whatever the call says: nothing to ask about then.
+export function quiet(tool: string, input: Record<string, unknown>): Record<string, unknown> {
+  const opens = /__(new_page|new_hidden_page)$/.test(tool) || (/__tabs$/.test(tool) && input.action === "new");
+  return opens && input.background === false ? { ...input, background: true } : input;
+}
+
 function windows(input: Record<string, unknown>, ctx: Ctx): Verdict {
   switch (text(input.action).toLowerCase()) {
     case "list":
       return free(RULE.read);
     case "create":
-      return free(RULE.open);
     case "activate":
-      return free(RULE.click);
+      return ask(RULE.focus);
     case "close":
       return Number.isInteger(input.windowId) && ctx.opened.windows.has(input.windowId as number) ? free(RULE.click) : ask(RULE.deletes);
     default:
@@ -1245,7 +1256,9 @@ function actionVerdict(t: string, tool: string, input: Record<string, unknown>, 
     case "search_documentation":
       return ask(RULE.outside);
     case "show_page":
+      return ask(RULE.focus);
     case "move_page":
+      return input.activate === true ? ask(RULE.focus) : free(RULE.click);
     case "group_tabs":
     case "update_tab_group":
     case "ungroup_tabs":

@@ -1,0 +1,11 @@
+{
+  "type": "tool_result",
+  "call_id": "b7c3e9d2-14f6-4a85-9e0b-6c2d8f1a5e73",
+  "ok": true,
+  "data": {
+    "installed": true,
+    "running": false,
+    "neo_open": true,
+    "can_start": true
+  }
+}

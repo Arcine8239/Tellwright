@@ -48,7 +48,7 @@ online provider is sent the text it works on.
 
 **The agent does not.** It is set to use Anthropic's online service from the start. It can only do so once your PC has
 an Anthropic API key for it (saved in the app, or in the `WHISPER_ANTHROPIC_API_KEY` environment variable<!-- @@STORED@@ -->). Then each
-job sends Anthropic your request, what the agent reads in the browser, and any of your notes or dashboard it looks up.
+job sends Anthropic your request (and, in a chat, what was said earlier in it), your saved shortcuts, what the agent reads in the browser, any of your notes, dashboard or earlier jobs it looks up, and the lessons it has kept that fit the job.
 You can point it at a server of your own instead.
 
 Every other feature goes online only if you switch that feature yourself, and the app asks before the first send.

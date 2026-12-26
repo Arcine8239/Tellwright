@@ -6,16 +6,21 @@ import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import type { CanUseTool, HookCallback, Options, Query, SDKResultMessage, SDKSystemMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, HookCallback, Options, PostToolUseFailureHookInput, PostToolUseHookInput, PreToolUseHookInput, Query, SDKResultMessage, SDKSystemMessage } from "@anthropic-ai/claude-agent-sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { quotedName, ALLOWED_MODELS, hashInput, HAIKU, judge, makeGate, needsSignIn, elementWhere, isNewDocument, newCtx, noteRead, pageOf, sessionOf, summarize, shownText, visible, elementLabel, detailOf, isPageRead, MAX_DETAIL, type BlockInfo, type BlockLookup, type Ctx, type NoteLookup, type Pending, type Shortcut } from "./gate.ts";
-import { popupOf, docIdOf, landingAsks, linkUrls, focusOn, focusResult, PRESS_KINDS, RULE } from "./policy.ts";
+import { quotedName, ALLOWED_MODELS, hashInput, HAIKU, SONNET, judge, makeGate, needsSignIn, elementWhere, isNewDocument, newCtx, noteRead, pageOf, sessionOf, summarize, shownText, visible, elementLabel, detailOf, isPageRead, MAX_DETAIL, ONE_AT_A_TIME, type BlockInfo, type BlockLookup, type Ctx, type NoteLookup, type Pending, type Shortcut } from "./gate.ts";
+import { popupOf, docIdOf, landingAsks, linkPairs, linkUrls, focusOn, focusResult, PRESS_KINDS, RULE, isSearch, namedSite } from "./policy.ts";
 import { parseIn, writer, type DashboardOp, type FromSidecar, type ToSidecar } from "./protocol.ts";
 import { registerTools, WHISPER_TOOLS, type ToolJob } from "./tools.ts";
 import { startWhisperMcp } from "./whisper-mcp.ts";
 import { systemPrompt } from "./prompt.ts";
-import { withHistory } from "./history.ts";
+import { CIRCLE_REFUSAL, circles } from "./circle.ts";
+import { withHistory, type Turn } from "./history.ts";
+import { addressCheck, type Net } from "./address.ts";
+import { causeOf, CAUSES, deadAddress, errorHeading, waitedOut } from "./cause.ts";
+import { withLessons, typedIn, site as siteOf } from "./lessons.ts";
+import { ASK_YOURSELF, changedSomething, gotAround, handBack, LESSON_OWED, lessonTurn, nextTurn, refusal, type Call, type Facts } from "./ending.ts";
 import { localNow, systemTimeZone } from "./clock.ts";
 import { describeEvery } from "./schedule.ts";
 import { costFor, inputFor, REASONING, refusedTitle, resultOf, setPrice, titleFor, tokensOf, type StepOut } from "./steps.ts";
@@ -30,6 +35,14 @@ export { WHISPER_TOOLS };
 const CANCEL_GRACE_MS = 3_000;
 // t8-vf-04: the longest the gate waits for the core's get_block or read_note answer (both are local reads).
 const LOOKUP_TIMEOUT_MS = 10_000;
+// A4: the longest open_browser waits for BrowserOS to answer after the core started it.
+const OPEN_WAIT_MS = 45_000;
+const OPEN = "mcp__whisper__open_browser";
+const OPEN_FAILED: Record<string, string> = {
+  not_installed: "BrowserOS isn't installed on this computer. Tell the user; browser steps can't be done.",
+  only_neo: "Only BrowserOS neo is installed, and Tellwright works with BrowserOS. Tell the user; browser steps can't be done.",
+  start_failed: "BrowserOS didn't start. Tell the user to open it.",
+};
 
 export const BROWSEROS_CANDIDATES = ["http://127.0.0.1:9000/mcp", "http://127.0.0.1:9239/mcp"];
 const ENV_KEYS = [
@@ -164,6 +177,10 @@ export function lockedOptions(o: {
   resume?: string;
   // vc-t6-32-M3: the rest of today's spend cap, as the SDK's own limit for this run.
   maxBudgetUsd?: number;
+  // B4: our own job on Sonnet runs at high effort.
+  raised?: boolean;
+  // B+5: after a tool ran, whether it worked or not.
+  after?: HookCallback;
   // The SDK's native program where the app fetched it; unset, the SDK's own from node_modules.
   program?: string;
 }): Options {
@@ -182,14 +199,18 @@ export function lockedOptions(o: {
     cwd: join(o.dataDir, "agent", "work"),
     env: o.env,
     canUseTool: o.canUseTool,
-    hooks: { PreToolUse: [{ hooks: [o.hook] }] },
+    hooks: Object.fromEntries([
+      ["PreToolUse", [{ hooks: [o.hook] }]],
+      ...["PostToolUse", "PostToolUseFailure"].map((name) => [name, [{ hooks: [o.after ?? (async () => ({}))] }]]),
+    ]),
     ...(o.resume ? { resume: o.resume } : {}),
     ...(o.program ? { pathToClaudeCodeExecutable: o.program } : {}),
     ...(o.maxBudgetUsd !== undefined ? { maxBudgetUsd: o.maxBudgetUsd } : {}),
     // t6-31 (decision 70): adaptive thinking with its summary shown (the default omits it), at
-    // medium effort on both models. Checked against the pinned SDK's types (ThinkingAdaptive.display).
+    // medium effort; high once our own job is on Sonnet (B4). Checked against the pinned SDK's types
+    // (ThinkingAdaptive.display).
     thinking: { type: "adaptive", display: "summarized" },
-    effort: "medium",
+    effort: o.raised ? "high" : "medium",
   };
 }
 
@@ -226,7 +247,7 @@ export function assertLocked(o: Options, dataDir: string, testStub = false, own?
   if (o.pathToClaudeCodeExecutable !== program) fail("program");
   if ("maxBudgetUsd" in o && !(typeof o.maxBudgetUsd === "number" && Number.isFinite(o.maxBudgetUsd) && o.maxBudgetUsd > 0)) fail("maxBudgetUsd");
   if (JSON.stringify(o.thinking) !== JSON.stringify({ type: "adaptive", display: "summarized" })) fail("thinking");
-  if (o.effort !== "medium") fail("effort");
+  if (o.effort !== (!chosen && !own && o.model === SONNET ? "high" : "medium")) fail("effort");
   if (!isEmpty(o.settingSources)) fail("settingSources");
   if (o.permissionMode !== "default") fail("permissionMode");
   if (o.strictMcpConfig !== true) fail("strictMcpConfig");
@@ -248,9 +269,8 @@ export function assertLocked(o: Options, dataDir: string, testStub = false, own?
   if (env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC !== "1" || env.CLAUDE_CODE_DISABLE_AUTO_MEMORY !== "1" || env.CLAUDE_CODE_DISABLE_ATTACHMENTS !== "1") fail("env flags");
   if (typeof o.canUseTool !== "function") fail("canUseTool");
   const hooks = o.hooks ?? {};
-  if (Object.keys(hooks).join() !== "PreToolUse") fail("hooks");
-  const pre = hooks.PreToolUse ?? [];
-  if (pre.length !== 1 || pre[0].hooks.length !== 1 || pre[0].matcher !== undefined) fail("PreToolUse hook");
+  if (Object.keys(hooks).join() !== "PreToolUse,PostToolUse,PostToolUseFailure") fail("hooks");
+  for (const [name, set] of Object.entries(hooks)) if (set.length !== 1 || set[0].hooks.length !== 1 || set[0].matcher !== undefined) fail(`${name} hook`);
 }
 
 // The SDK's init message must list exactly the two MCP servers and only their tools, an allowed model, and only built-ins.
@@ -268,7 +288,8 @@ export function checkInit(m: SDKSystemMessage, chosen?: string): void {
   const names = m.mcp_servers.map((s) => s.name).sort();
   if (names.join() !== "browseros,whisper") throw new Error(`unexpected MCP servers: ${names.join(", ")}`);
   const status = (n: string) => m.mcp_servers.find((s) => s.name === n)?.status;
-  if (status("browseros") !== "connected") throw new Error("BrowserOS isn't reachable. Open BrowserOS, then send the job again.");
+  // A4: BrowserOS closed is fine when none of its tools are listed; open_browser starts it.
+  if (status("browseros") !== "connected" && m.tools.some((t) => t.startsWith("mcp__browseros__"))) throw new Error("BrowserOS isn't reachable. Open BrowserOS, then send the job again.");
   if (status("whisper") !== "connected") throw new Error("Tellwright's own tools didn't connect.");
   const whisper = m.tools.filter((t) => t.startsWith("mcp__whisper__")).map((t) => t.slice("mcp__whisper__".length));
   for (const t of m.tools)
@@ -565,6 +586,13 @@ type Job = ToolJob & {
   abort: AbortController;
   // t6-26 G12: the agent's latest page snapshot, and its tool calls' names by tool_use_id.
   lastSnapshot?: string;
+  // AI-13: a lesson is asked for once, and a question the agent could answer itself is held once.
+  lessonAsked?: boolean;
+  lessonSaved?: boolean;
+  askHeld?: boolean;
+  unopened?: boolean;
+  // The answer a finished job gave before its turn for the lesson; calls: the steps done by then.
+  held?: { said: string; stuck?: boolean; calls: number };
   toolNames: Map<string, string>;
   // The #11 live findings (F8): the BrowserOS session handle the job's calls carry, and each opened tab's.
   browserSession?: string;
@@ -580,7 +608,31 @@ type Job = ToolJob & {
   budget?: number;
   // t6-31: tool calls waiting for their result, and an API turn's tokens not yet on a step.
   calls: Map<string, { name: string; input: Record<string, unknown>; started: number; model: string; element?: { name: string; label?: string; line?: string } }>;
-  usageCarry?: { input: number; output: number; model: string };
+  // AI-13: the job's own record of its calls, how often its ending was refused with nothing new tried, and the
+  // words the next turn starts with.
+  log: Call[];
+  // Calls that opened an address whose name does not exist, by tool_use_id: they did not work.
+  dead: Set<string>;
+  gone: ReturnType<typeof addressCheck>["gone"];
+  // AI-14: what was read from pages (this job's and, in a chat, the replayed turns') and typed into fields.
+  pages: string[];
+  entered: string[];
+  seen: Set<string>;
+  refusals: number;
+  next?: string;
+  // C3: how the job is ending. notDone: it needs the user or is stuck; stopped: the user's Stop; declined: the user
+  // said no and nothing has worked since. lastPage: the page its latest browser call was on.
+  // saidNo: the user said no at least once, so the sidecar starts no turn of its own any more.
+  saidNo?: boolean;
+  notDone?: boolean;
+  stopped?: boolean;
+  declined?: boolean;
+  lastPage?: number;
+  // B3: the calls that keep failing the same way.
+  circles: ReturnType<typeof circles>;
+  usageCarry?: { input: number; output: number; cost: number; model: string };
+  // B4: why the job moved to Sonnet, to be said after the step that caused it.
+  routeNote?: string;
   pendingText: { text: string; model: string }[];
 };
 
@@ -599,6 +651,43 @@ export function costOf(total: unknown, lastSeen: number): { cost_usd: number; to
   return { cost_usd: add, total: Math.max(lastSeen, t), estimated: false };
 }
 
+// The agent's word on its own job, and its choice of model: neither is work done for the user.
+const END = "mcp__whisper__end_job";
+const ROUTE = "mcp__whisper__route_to_sonnet";
+// B4: what makes a job a browser job: BrowserOS's own tools, and ours that look at the browser or a site.
+const BROWSER_OWN = new Set(["mcp__whisper__open_browser", "mcp__whisper__browser_status", "mcp__whisper__check_address"]);
+const isBrowserCall = (tool: string) => tool.startsWith("mcp__browseros__") || BROWSER_OWN.has(tool);
+const userNo = (result: string) => /^The user said no/.test(result);
+// B+5: BrowserOS can report a failed load as a result that worked, on its error page.
+const errorPage = (tool: string, response: unknown) => {
+  if (!["mcp__browseros__navigate", "mcp__browseros__tabs", "mcp__browseros__snapshot"].includes(tool)) return undefined;
+  const said = JSON.stringify(response ?? "");
+  return tool !== "mcp__browseros__snapshot" && said.includes("chrome-error://") ? said : errorHeading(said);
+};
+const NAVIGATION = new Set(["mcp__browseros__navigate", "mcp__browseros__tabs", "mcp__browseros__navigate_page", "mcp__browseros__new_page", "mcp__browseros__new_hidden_page"]);
+// B2 (b): a named address that does not exist or does not answer counts as failed too.
+const marking = (check: ToolJob["checkAddress"], failed: () => void): ToolJob["checkAddress"] => async (address, endings) => {
+  const r = await check(address, endings);
+  if (r.ok && /"(exists|answers)":false/.test(r.text)) failed();
+  return r;
+};
+// In a replayed history only a browser step is given a page, an address or a tab action.
+const usedBrowser = (history: Turn[]) =>
+  history.some((t) =>
+    t.steps?.some((s) => {
+      if (s.kind === "screenshot" || s.title === "Opened BrowserOS") return true;
+      try {
+        const input = JSON.parse(s.input ?? "") as Record<string, unknown>;
+        return ["page", "url", "action", "address"].some((k) => k in input);
+      } catch {
+        return false;
+      }
+    }),
+  );
+// A lesson is no step towards the job: saved or refused, it counts for nothing.
+const LESSON = "mcp__whisper__save_lesson";
+const OWN_WORD = new Set([END, ROUTE, LESSON]);
+
 export async function runSidecar(o: {
   input: Readable;
   output: Writable;
@@ -615,6 +704,12 @@ export async function runSidecar(o: {
   browserosCandidates?: string[];
   // Tests only: how long the gate waits for the core's get_block or read_note answer (else LOOKUP_TIMEOUT_MS).
   lookupTimeoutMs?: number;
+  // Tests only: the lookups and HEAD check_address uses (else the machine's own).
+  net?: Net;
+  // Tests only: how long open_browser waits for BrowserOS to answer (else OPEN_WAIT_MS).
+  openWaitMs?: number;
+  // Tests only: every new job starts on Sonnet, so its first turn already runs at high effort.
+  startSonnet?: boolean;
 }): Promise<void> {
   const now = o.now ?? Date.now;
   const timeZone = o.timeZone ?? systemTimeZone();
@@ -692,6 +787,7 @@ export async function runSidecar(o: {
         job: (id) => (id ? callJob.get(id) : undefined),
         now,
         timeZone,
+        answering: async () => (await findBrowserOS([browserosUrl])) !== undefined,
         op: async (job, op: DashboardOp, request_id) => {
           const op_id = randomUUID();
           const r = await ask<Extract<ToSidecar, { type: "op_result" }>>(op_id, { type: "op", op_id, job: job.id, op, ...(request_id ? { request_id } : {}) });
@@ -747,7 +843,7 @@ export async function runSidecar(o: {
       job.usageCarry = undefined;
       s.input_tokens = (s.input_tokens ?? 0) + carry.input;
       s.output_tokens = (s.output_tokens ?? 0) + carry.output;
-      s.cost_usd = (s.cost_usd ?? 0) + costFor(carry.model, carry.input, carry.output);
+      s.cost_usd = (s.cost_usd ?? 0) + carry.cost;
       s.model ??= carry.model;
     }
     emit({ type: "step", job: job.id, step: s });
@@ -756,7 +852,8 @@ export async function runSidecar(o: {
     const model = typeof m.model === "string" ? m.model : job.model;
     const blocks = Array.isArray(m.content) ? (m.content as Record<string, unknown>[]) : [];
     const t = tokensOf(m.usage);
-    job.usageCarry = { input: (job.usageCarry?.input ?? 0) + t.input, output: (job.usageCarry?.output ?? 0) + t.output, model };
+    const cost = (job.usageCarry?.cost ?? 0) + costFor(model, t.input, t.output, t.cached);
+    job.usageCarry = { input: (job.usageCarry?.input ?? 0) + t.input, output: (job.usageCarry?.output ?? 0) + t.output, cost, model };
     for (const b of blocks) {
       if (b?.type === "thinking" && typeof b.thinking === "string" && b.thinking.trim()) step(job, { kind: "reasoning", title: REASONING, thinking: b.thinking, model });
       // Text waits: a tool call after it makes it text between tools; the run's end makes it the answer.
@@ -765,6 +862,31 @@ export async function runSidecar(o: {
       if (b?.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")
         job.calls.set(b.id, { name: b.name, input: (b.input ?? {}) as Record<string, unknown>, started: Date.now(), model, element: elementOf(job, (b.input ?? {}) as Record<string, unknown>) });
     }
+  };
+  // B4: the one place a run's model changes: our own job, from Haiku to Sonnet, never back. It leaves the job's
+  // money as it is. The program fixes the effort for a whole turn, so "high" comes with the job's next run.
+  const toSonnet = async (job: Job, why?: string) => {
+    if (job.fixedModel || job.model === SONNET) return;
+    job.model = SONNET;
+    job.routeNote = why;
+    try {
+      await job.query?.setModel(SONNET);
+    } catch (e) {
+      // No run left to change: the next one starts on Sonnet.
+      emit({ type: "log", job: job.id, text: `The switch to Sonnet waits for the next run: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+  // A wrong or refused result: finding its cause is what the stronger model is for.
+  const failed = async (job: Job, tool: string, reason: string) => {
+    if (tool !== ROUTE && !userNo(reason) && !reason.includes(ONE_AT_A_TIME)) await toSonnet(job, "Switched to Sonnet: a step failed");
+  };
+  // B2 (b): an address that did not load: a site found by search afterwards is never confirmed.
+  const noteAddressFailed = (job: Job, tool: string, reason: string) => {
+    if (NAVIGATION.has(tool) && !["browser_closed", "no_page"].includes(causeOf(reason))) job.ctx.addressFailed = true;
+  };
+  const sayRoute = (job: Job) => {
+    if (job.routeNote) step(job, { kind: "route", title: job.routeNote });
+    job.routeNote = undefined;
   };
   const flushText = (job: Job) => {
     for (const t of job.pendingText.splice(0)) step(job, { kind: "text", title: shownText(t.text, 300), result_full: t.text, model: t.model });
@@ -787,6 +909,12 @@ export async function runSidecar(o: {
       if (!call) continue;
       job.calls.delete(b.tool_use_id);
       const r = resultOf(b.content);
+      // B3: a failure counts towards going in circles; the user's no and the gate's "one at a time" are no failures.
+      if (!b.is_error) job.circles.note(call.name, call.input);
+      else if (![CIRCLE_REFUSAL, ONE_AT_A_TIME].some((s) => r.full.includes(s)) && !/^The user said no/.test(r.summary)) job.circles.note(call.name, call.input, r.full);
+      // The core's rule for "declined", and its own two tools aren't work done after a no.
+      if (/^The user said no/.test(r.summary)) job.declined = job.saidNo = true;
+      else if (!b.is_error && !OWN_WORD.has(call.name)) job.declined = false;
       const verdict = verdicts.get(b.tool_use_id);
       const decided = verdict ? { auto: verdict.auto, rule: verdict.rule } : undefined;
       // The #11 live findings (F5): an asked call ran from the user's yes; the wait before it is its own field.
@@ -796,26 +924,49 @@ export async function runSidecar(o: {
         model: call.model,
         duration_ms: Math.max(0, Date.now() - ranFrom),
         ...(asked ? { wait_ms: Math.max(0, ranFrom - call.started) } : {}),
-        status: (b.is_error ? "error" : "ok") as "error" | "ok",
+        // "info" for end_job, as for closing tabs: it is no work done after the user's no.
+        status: (b.is_error ? "error" : call.name === END ? "info" : "ok") as "error" | "info" | "ok",
         ...(decided ? { decided } : {}),
       };
+      if (/^mcp__browseros__(act|fill|type|type_at|select|select_option|handle_dialog)$/.test(call.name)) {
+        job.entered.push(...typedIn((call.input ?? {}) as Record<string, unknown>));
+      }
       // F3: a call the user said no to is titled by what didn't happen.
       const refused = asked && b.is_error && /^The user said no/.test(r.summary);
-      if (call.name === "mcp__whisper__route_to_sonnet") {
+      if (b.is_error && !userNo(r.summary) && call.name !== LESSON) {
+        noteAddressFailed(job, call.name, r.full);
+        void failed(job, call.name, r.full);
+      }
+      if (call.name === ROUTE) {
         const stays = provider?.model ?? chosen;
+        // Already there: the switch has been said.
+        if (!stays && call.model === SONNET) continue;
         const title = stays ? `Stayed on ${shownText(stays, 80)}` : `Switched to Sonnet: ${JSON.stringify(String(call.input.reason ?? ""))}`;
         step(job, { ...base, kind: "route", title });
+        sayRoute(job);
         continue;
+      }
+      if (call.name === LESSON && !b.is_error) job.lessonSaved = true;
+      // AI-13: what was really done. The gate's own refusals of a repeat and the user's no are not tries.
+      if (!OWN_WORD.has(call.name) && !userNo(r.summary) && ![CIRCLE_REFUSAL, ONE_AT_A_TIME].some((s) => r.full.includes(s))) {
+        const ok = !b.is_error && !job.dead.has(b.tool_use_id) && errorPage(call.name, b.content) === undefined;
+        job.log.push({ tool: call.name, input: call.input, ok, title: titleFor(call.name, call.input, call.element) });
+        const key = `${call.name} ${JSON.stringify(call.input)}`;
+        if (!job.seen.has(key)) {
+          job.seen.add(key);
+          job.refusals = 0;
+        }
       }
       const shot = r.image || call.name.endsWith("take_screenshot");
       step(job, {
         ...base,
         kind: shot ? "screenshot" : "tool",
-        title: refused ? refusedTitle(call.name, call.input, call.element) : titleFor(call.name, call.input, call.element),
+        title: refused ? refusedTitle(call.name, call.input, call.element) : b.is_error && call.name === OPEN ? "Couldn't open BrowserOS" : titleFor(call.name, call.input, call.element),
         input: inputFor(call.input, call.element),
         result_summary: shot && !b.is_error ? "Took a screenshot (deleted when the job ends)" : r.summary,
         ...(shot ? {} : { result_full: r.full }),
       });
+      sayRoute(job);
     }
   };
 
@@ -905,6 +1056,20 @@ export async function runSidecar(o: {
         (element.line === undefined || typeof element.line === "string"));
     return !!v && typeof v.name === "string" && typeof v.model === "string" && typeof v.started === "number" && !!v.input && typeof v.input === "object" && elementOk;
   };
+
+  // AI-14: what a kept session read and typed, and whether the user said no in it, in memory only: none of it
+  // goes to disk.
+  const sessionKnown = new Map<string, { pages: string[]; entered: string[]; partial?: boolean; saidNo?: boolean }>();
+  // What earlier turns of the chat typed, from their steps' inputs (stored as JSON).
+  const typedBefore = (history: { steps?: { input?: string }[] }[]) =>
+    history.flatMap((t) => (t.steps ?? []).flatMap((s) => {
+      try {
+        const i = JSON.parse(s.input ?? "") as unknown;
+        return i && typeof i === "object" ? typedIn(i as Record<string, unknown>) : [];
+      } catch {
+        return [];
+      }
+    }));
 
   // vc-t6-26-M1: each session's last reported total cost, in memory and in costDir (above).
   const sessionCost = new Map<string, number>();
@@ -1113,7 +1278,34 @@ export async function runSidecar(o: {
   // d233: a page's address; with no page number, the front tab's.
   const targetUrl = async (page: number | undefined, session?: string) => (await pageInfoOf(browserosUrl, page, session, true).catch(() => undefined))?.url;
   see.url = targetUrl;
+  // A3: the core starts BrowserOS; the sidecar alone can tell when it answers.
+  const openBrowser = async (job: Job): Promise<{ ok: boolean; text: string }> => {
+    step(job, { kind: "tool", title: "Opening BrowserOS", status: "info" });
+    const call_id = randomUUID();
+    const r = await ask<Extract<ToSidecar, { type: "tool_result" }>>(call_id, { type: "tool_call", call_id, job: job.id, tool: "open_browser", input: {} });
+    if (!r.ok) return { ok: false, text: OPEN_FAILED[r.error ?? ""] ?? OPEN_FAILED.start_failed };
+    const until = Date.now() + (o.openWaitMs ?? OPEN_WAIT_MS);
+    for (;;) {
+      const url = await findBrowserOS(o.env.BROWSEROS_MCP_URL ? [o.env.BROWSEROS_MCP_URL] : candidates);
+      if (url) {
+        [browserosUrl, browserosFound] = [url, true];
+        return { ok: true, text: "BrowserOS is running. Its tools are yours now." };
+      }
+      if (job.closed || shuttingDown || Date.now() >= until) return { ok: false, text: "BrowserOS was started but did not answer in time. Tell the user to check it." };
+      await new Promise((done) => setTimeout(done, 500).unref());
+    }
+  };
   const paused = async (job: Job, d: { id: string; name: string; input: Record<string, unknown> }) => {
+    if (d.name === OPEN) {
+      // A shutdown defers every call: nothing is started on the way out.
+      if (shuttingDown) return;
+      const result = await openBrowser(job);
+      if (job.closed) return;
+      job.opened.set(d.id, result);
+      // The resumed run connects to BrowserOS afresh and passes the same start check; its hook lets the call run.
+      job.resumeAfter = true;
+      return;
+    }
     // Deferred only for shutdown: a free call runs on resume, a missing block is denied then.
     // t6-32 (decision 71): the rule that made it ask goes with the request.
     const judged = await judge(d.name, d.input, job.ctx, blockInfo(job), see, noteState(job));
@@ -1142,8 +1334,17 @@ export async function runSidecar(o: {
     if (!saved) {
       const snapshot = browser ? await snapshotOf(browserosUrl, pageOf(d.input), sessionOf(d.input)).catch(() => undefined) : undefined;
       if (job.closed) return;
-      if (snapshot !== undefined && needsSignIn(snapshot))
-        return fail(job, "This page needs your sign-in. Sign in in BrowserOS, then send the job again.");
+      // B+5: the page asks for a sign-in: no card. The call is marked, and the hook refuses it on the resume.
+      // Not a file: the hook does not refuse one for that, so it would be asked and paused for ever.
+      const asksSignIn = snapshot !== undefined && needsSignIn(snapshot);
+      const signInAt = asksSignIn ? await targetUrl(pageOf(d.input), sessionOf(d.input)) : undefined;
+      if (job.closed) return;
+      if (asksSignIn && !isFileUrl(signInAt ?? "")) {
+        const page = pageOf(d.input);
+        if (page !== undefined) (job.ctx.signIn ??= new Map()).set(page, signInAt);
+        job.resumeAfter = true;
+        return;
+      }
       // vb L1: only an element action or a page script with no page acts on the front tab; a tabs or
       // windows call names its own target, so it gets no front-tab page line.
       // d233: a browser-wide script has no one page, so none is looked up or named.
@@ -1257,6 +1458,8 @@ export async function runSidecar(o: {
     if (!Array.isArray(content)) return;
     for (const b of content as { type?: string; id?: string; name?: string; input?: Record<string, unknown> }[]) {
       if (b?.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string") job.toolNames.set(b.id, b.name);
+      // C3: the page the job was last on (a close leaves nothing to look at).
+      if (b?.type === "tool_use" && b.name?.startsWith("mcp__browseros__") && b.input?.action !== "close") job.lastPage = pageOf(b.input ?? {}) ?? job.lastPage;
       // The #11 live findings (F8): the BrowserOS session the job's tabs belong to.
       if (b?.type === "tool_use" && b.name?.startsWith("mcp__browseros__") && sessionOf(b.input ?? {})) job.browserSession = sessionOf(b.input ?? {});
       // What this job opens: its id comes back in the result (closing it later is then free).
@@ -1329,6 +1532,7 @@ export async function runSidecar(o: {
       if (kind === "groups") job.ctx.opened.groups.add(String(id));
       else job.ctx.opened[kind].add(Number(id));
       if (kind === "tabs") job.tabSessions.set(Number(id), session);
+      if (kind === "tabs") job.lastPage = Number(id);
     }
   };
   const noteSnapshot = (job: Job, content: unknown) => {
@@ -1342,6 +1546,7 @@ export async function runSidecar(o: {
       const parts = typeof b.content === "string" ? [b.content] : Array.isArray(b.content) ? (b.content as { text?: unknown }[]).map((c) => (typeof c?.text === "string" ? c.text : "")) : [];
       const text = parts.join(String.fromCharCode(10));
       if (name.includes("snapshot") || text.includes("[ref=")) job.lastSnapshot = text;
+      job.pages.push(text);
       if (!b.is_error) noteRead(job.ctx, name, text);
     }
   };
@@ -1393,6 +1598,87 @@ export async function runSidecar(o: {
     emit({ type: "cost", job: job.id, cost_usd, input_tokens: u.input, output_tokens: u.output });
   };
 
+  const facts = (job: Job): Facts => ({
+    calls: job.log,
+    wayOf: (raw) => {
+      try {
+        const u = new URL(raw);
+        return isSearch(u) ? "search" : namedSite(u.hostname, job.ctx) ? "site" : "page";
+      } catch {
+        return "page";
+      }
+    },
+    hasSite: job.ctx.origins.size + job.ctx.words.size + job.ctx.hints.size > 0,
+    signIn: !!job.ctx.signIn?.size || (job.lastSnapshot !== undefined && needsSignIn(job.lastSnapshot)),
+    unopened: job.unopened,
+  });
+
+  // AI-13: the turn ended. Either the job may end here (its last message comes back), or the next turn starts.
+  const endingOf = (job: Job, said: string): { said: string; stuck?: boolean } | undefined => {
+    // The turn that only wrote the lesson: the answer already given stands.
+    const held = job.held;
+    job.held = undefined;
+    // Whatever it says, the answer stands; its words are added only if it did something more.
+    if (held) return changedSomething(job.log.slice(held.calls)) ? { ...held, said: `${held.said}\n\n${said}`.trim() } : held;
+    const claim = job.claim;
+    const f = facts(job);
+    const why = refusal(claim, f);
+    // Never a next turn after the user's no, at Stop, at a shutdown or with nothing left to spend.
+    const noMore = job.saidNo || job.stopped || shuttingDown || (job.budget !== undefined && job.budget < MIN_RUN_BUDGET);
+    const owed = !noMore && !job.lessonAsked && !job.lessonSaved && claim?.ending !== "needs_user" && !job.known().partial && gotAround(f.calls);
+    if (why === undefined) {
+      if (claim?.ending === "needs_user" || claim?.ending === "stuck") job.notDone = true;
+      const end = { said: said || claim?.ask || claim?.blocked || "", stuck: claim?.ending === "stuck" };
+      if (!owed) return end;
+      job.lessonAsked = true;
+      job.held = { ...end, calls: job.log.length };
+      job.next = lessonTurn;
+      return undefined;
+    }
+    if (noMore) {
+      job.notDone = true;
+      return { said: said || claim?.ask || claim?.blocked || "", stuck: claim?.ending === "stuck" };
+    }
+    if (job.refusals >= 2) {
+      // Refused twice with nothing new in between: the user decides.
+      job.notDone = true;
+      return { said: `${said}\n\n${handBack(f)}`.trim() };
+    }
+    job.refusals++;
+    job.claim = undefined;
+    if (why === ASK_YOURSELF) job.askHeld = true;
+    // The lesson goes in the same turn: no extra round.
+    if (owed) job.lessonAsked = true;
+    job.next = nextTurn(job.text, owed ? `${why} Also: ${LESSON_OWED}` : why, f, job.refusals > 1);
+    return undefined;
+  };
+
+  // AI-13: whether the page the job was last on has a link on its own site that was never opened or pressed.
+  // The sidecar's own look, for a web page only; the model sees nothing of it.
+  const unopenedLinks = async (job: Job): Promise<boolean> => {
+    const page = job.lastPage;
+    if (page === undefined) return false;
+    const session = job.tabSessions.get(page);
+    const url = await targetUrl(page, session);
+    if (!url || !/^https?:/i.test(url)) return false;
+    const bare = (u: string) => u.replace(/#.*$/, "").replace(/\/$/, "");
+    const opened = new Set([url, ...job.log.flatMap((c) => (typeof c.input.url === "string" ? [c.input.url] : []))].map(bare));
+    const home = siteOf(new URL(url).hostname);
+    const links = linkPairs(await linksOf(browserosUrl, page, session).catch(() => ""), url);
+    return links.some(
+      (l) => URL.canParse(l.url) && /^https?:/i.test(l.url) && siteOf(new URL(l.url).hostname) === home && !opened.has(bare(l.url)) && !job.log.some((c) => c.title.includes(`"${l.text}"`)),
+    );
+  };
+
+  // The job's last word.
+  const conclude = (job: Job, ending: { said: string; stuck?: boolean }) => {
+    job.pendingText.length = 0;
+    step(job, { kind: "answer", title: shownText(ending.said || "(no answer)", 300), result_full: ending.said });
+    if (ending.stuck) return fail(job, ending.said);
+    job.closed = true;
+    job.outcome = { type: "done", job: job.id, result: ending.said };
+  };
+
   const finish = async (job: Job, m: SDKResultMessage, run?: Run) => {
     if (run) reportUsage(job, run);
     else reportCost(job, m);
@@ -1403,10 +1689,29 @@ export async function runSidecar(o: {
       return paused(job, d);
     }
     if (m.subtype === "success" && !m.is_error) {
-      job.closed = true;
-      job.outcome = { type: "done", job: job.id, result: m.result };
-      job.pendingText.length = 0;
-      step(job, { kind: "answer", title: shownText(m.result || "(no answer)", 300), result_full: m.result });
+      const asks = job.claim?.ending === "needs_user" && !job.askHeld;
+      job.unopened = asks ? await unopenedLinks(job) : false;
+      if (job.closed) return;
+      const ending = endingOf(job, m.result);
+      if (!ending) {
+        // Only a lesson is owed: the answer is shown once, at the end.
+        if (job.held) {
+          job.pendingText.length = 0;
+          step(job, { kind: "tool", title: "Writing down a lesson", status: "info" });
+        } else {
+          flushText(job);
+          step(job, { kind: "tool", title: "Not finished: looking further", status: "info" });
+          // A new turn is where high effort takes effect: a wall is thought about there.
+          await toSonnet(job, "Switched to Sonnet to think it through");
+          sayRoute(job);
+        }
+        job.resumeAfter = true;
+        return;
+      }
+      conclude(job, ending);
+    } else if (job.held) {
+      // The turn for the lesson broke or ran out of money: the job was already answered.
+      conclude(job, job.held);
     } else if ((flushText(job), (m.subtype as string) === "error_max_budget_usd" || run?.over())) {
       // vb-t6-31-L3: neutral: the core names the limit (the job's own $2 asks "Continue?").
       step(job, { kind: "error", title: "Stopped at a spending limit", result_full: CAP_REACHED, status: "error" });
@@ -1438,6 +1743,8 @@ export async function runSidecar(o: {
         targetUrl,
         pageLinks: (page, session) => linksOf(browserosUrl, page, session),
         shuttingDown: () => shuttingDown,
+        opened: (id) => job.opened.has(id),
+        reachable: async () => (await findBrowserOS([browserosUrl])) !== undefined,
         log: (text) => emit({ type: "log", job: job.id, text }),
         blockInfo: blockInfo(job),
         notes: noteState(job),
@@ -1445,6 +1752,7 @@ export async function runSidecar(o: {
       const canUseTool: CanUseTool = async (tool, input, opts) => {
         const r = await gate.canUseTool(tool, input, opts);
         if (r.behavior === "allow") callJob.set(opts.toolUseID, job);
+        else await failed(job, tool, r.message);
         return r;
       };
       let release = () => {};
@@ -1458,10 +1766,46 @@ export async function runSidecar(o: {
           browserosUrl,
           whisperUrl: whisper.url,
           model: job.model,
+          raised: !job.fixedModel && job.model === SONNET,
+          // B+5: a failure gets its cause added. The hook only adds that sentence: it allows, changes and repeats nothing.
+          after: async (raw) => {
+            const i = raw as PostToolUseHookInput | PostToolUseFailureHookInput;
+            if (i.hook_event_name === "PostToolUse" && NAVIGATION.has(i.tool_name)) {
+              const url = (i.tool_input as { url?: unknown } | undefined)?.url;
+              const endings = typeof url === "string" ? await job.gone(url) : undefined;
+              if (endings !== undefined) {
+                job.dead.add(i.tool_use_id);
+                job.ctx.addressFailed = true;
+                await failed(job, i.tool_name, "net::ERR_NAME_NOT_RESOLVED");
+                return { hookSpecificOutput: { hookEventName: i.hook_event_name, additionalContext: deadAddress(endings) } };
+              }
+            }
+            const error = i.hook_event_name === "PostToolUseFailure" ? (i.is_interrupt ? undefined : i.error) : errorPage(i.tool_name, i.tool_response);
+            if (i.hook_event_name === "PostToolUse" && i.tool_name === "mcp__browseros__wait" && waitedOut(JSON.stringify(i.tool_response ?? "")))
+              return { hookSpecificOutput: { hookEventName: i.hook_event_name, additionalContext: CAUSES.waited } };
+            if (error === undefined || userNo(error)) return {};
+            noteAddressFailed(job, i.tool_name, error);
+            await failed(job, i.tool_name, error);
+            if (!i.tool_name.startsWith("mcp__browseros__")) return {};
+            return { hookSpecificOutput: { hookEventName: i.hook_event_name, additionalContext: CAUSES[causeOf(error)] } };
+          },
           // The user's local time as each run starts, so a scheduled run knows it too (t6-26 G4).
           systemPrompt: systemPrompt(job.shortcuts, localNow(now(), timeZone).text),
           canUseTool,
-          hook: o.testNoHook ? async () => ({}) : gate.hook,
+          hook: o.testNoHook
+            ? async () => ({})
+            : // B3: a call that has failed three times the same way is refused before it can run or ask.
+              async (raw, id, opts) => {
+                const i = raw as PreToolUseHookInput;
+                if (isBrowserCall(i.tool_name)) await toSonnet(job, "Switched to Sonnet to use the browser");
+                const out =
+                  !shuttingDown && job.circles.refuses(i.tool_name, i.tool_input ?? {})
+                    ? { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: CIRCLE_REFUSAL } }
+                    : await gate.hook(raw, id, opts);
+                const said = (out as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } }).hookSpecificOutput;
+                if (said?.permissionDecision === "deny") await failed(job, i.tool_name, said.permissionDecisionReason ?? "");
+                return out;
+              },
           resume: job.session,
           program,
           // With a provider the SDK would price the run as Claude's; the proxy holds the limit instead.
@@ -1497,7 +1841,10 @@ export async function runSidecar(o: {
           }
         }
       } catch (e) {
-        if (!job.closed && !job.abort.signal.aborted) fail(job, e instanceof Error ? e.message : String(e));
+        if (!job.closed && !job.abort.signal.aborted) {
+          if (job.held) conclude(job, job.held);
+          else fail(job, e instanceof Error ? e.message : String(e));
+        }
       } finally {
         release();
         // A cancelled or broken run gives no result: what it used still counts.
@@ -1510,7 +1857,9 @@ export async function runSidecar(o: {
         if (job.closed) endJob(job);
         else if (job.resumeAfter && !shuttingDown) {
           job.resumeAfter = false;
-          run(job);
+          const next = job.next;
+          job.next = undefined;
+          run(job, next);
         }
       }
     })();
@@ -1518,8 +1867,11 @@ export async function runSidecar(o: {
 
   // The #11 live findings (F8): close each tab the job opened, in its own BrowserOS session, and log it.
   const closeOwnTabs = async (job: Job) => {
-    const ids = [...job.ctx.opened.tabs];
+    let ids = [...job.ctx.opened.tabs];
     job.ctx.opened.tabs.clear();
+    // C3: without success, the page the job was last on stays open (when that is the user's own tab, it stays anyway).
+    const failed = job.notDone || job.stopped || job.declined || job.outcome?.type === "error";
+    const keep = failed ? (job.lastPage ?? ids.at(-1)) : undefined;
     // #12 live (F8): each close, or why a tab stayed open, is in the timeline as well as the log. Its
     // status is "info", so it never counts as work done after the user's no.
     const said = (title: string, log: string) => {
@@ -1527,6 +1879,14 @@ export async function runSidecar(o: {
       emit({ type: "log", job: job.id, text: log });
     };
     const left = (page: number, why: string) => said(`Left tab ${page} open: ${why}`, `left tab ${page} open: ${why}`);
+    // B+5: a page that asked for a sign-in stays, so the user can sign in there. Said first: it is why.
+    for (const page of ids.filter((p) => job.ctx.signIn?.has(p))) left(page, "it needs your sign-in");
+    ids = ids.filter((p) => !job.ctx.signIn?.has(p));
+    if (keep !== undefined && ids.includes(keep)) {
+      ids = ids.filter((page) => page !== keep);
+      said(`Left tab ${keep} open, so you can see where the job stopped`, `left tab ${keep} open: the job didn't succeed`);
+    }
+    if (!ids.length) return;
     const client = new Client({ name: "whisper-gate", version: "0.1.0" });
     const todo = new Set(ids);
     try {
@@ -1569,6 +1929,7 @@ export async function runSidecar(o: {
     // "Continue?"; any other end forgets them.
     const keep = !!job.keep && sessionOk(job.session) && writeKept(job.id, job.session);
     if (!keep) forget(job.session);
+    else sessionKnown.set(job.session!, { pages: job.pages, entered: job.entered, partial: job.known().partial, saidNo: job.saidNo });
     // vb-b4-L1 (b): the core ends a job that can't continue instead of asking "Continue?".
     if (job.keep && !keep) emit({ type: "not_kept", job: job.id });
     for (const id of job.savedIds) dropSaved(id);
@@ -1601,15 +1962,22 @@ export async function runSidecar(o: {
             forget(kept);
             dropCost(kept);
             dropVersions(kept);
+            sessionKnown.delete(kept);
           }
         }
+        // AI-14: what this session read and typed before a spending limit, for checking its lessons. A resumed
+        // session this process knows nothing of saves none.
+        const earlier = msg.resume_session ? sessionKnown.get(msg.resume_session) : undefined;
+        if (msg.resume_session) sessionKnown.delete(msg.resume_session);
+        // B+1: what the user typed themself in this chat, and no other text of the replay.
+        const addresses = addressCheck([msg.text, ...msg.shortcuts.map((s) => s.steps), ...(msg.history ?? []).filter((t) => t.typed === true).map((t) => t.user)], o.net);
         const job: Job = {
           id: msg.id,
           text: msg.text,
           shortcuts: msg.shortcuts,
           ctx: jobContext(msg),
-          // shortcut: a job resumed after a restart starts on Haiku again even if it had routed to Sonnet; upgrade by reading the model from the transcript.
-          model: chosen ?? HAIKU,
+          // B4: a resumed job, and a reply to a job that used the browser, start on Sonnet at once.
+          model: chosen ?? (!provider && (o.startSonnet || msg.resume_session || usedBrowser(msg.history ?? [])) ? SONNET : HAIKU),
           session: msg.resume_session,
           // A Continue isn't a restart: a job stopped at its limit had no ask open.
           resumed: !!msg.resume_session && !continuing,
@@ -1621,21 +1989,36 @@ export async function runSidecar(o: {
           tabSessions: new Map(),
           openingSession: new Map(),
           calls: new Map(),
+          circles: circles(),
           pendingText: [],
+          log: [],
+          dead: new Set(),
+          pages: [...(earlier?.pages ?? []), ...(msg.history ?? []).flatMap((t) => [t.answer, ...(t.steps ?? []).map((s) => s.result ?? "")])],
+          entered: [...(earlier?.entered ?? []), ...typedBefore(msg.history ?? [])],
+          known: () => ({
+            own: [msg.text, ...msg.shortcuts.map((s) => s.steps), ...(msg.history ?? []).filter((t) => t.typed === true).map((t) => t.user)],
+            pages: job!.pages,
+            typed: job!.entered,
+            // A record that was once incomplete stays so over a later Continue.
+            partial: !!msg.resume_session && (!earlier || !!earlier.partial),
+          }),
+          seen: new Set(),
+          refusals: 0,
           abort: new AbortController(),
           budget: typeof msg.budget_usd === "number" && Number.isFinite(msg.budget_usd) ? Math.max(0, msg.budget_usd) : undefined,
           fixedModel: provider?.model ?? chosen,
-          setModel: async (model) => {
-            if (provider || chosen) return;
-            job.model = model;
-            await job.query?.setModel(model);
-          },
+          toSonnet: () => toSonnet(job),
+          saidNo: earlier?.saidNo,
+          opened: new Map(),
+          checkAddress: marking(addresses, () => (job!.ctx.addressFailed = true)),
+          gone: addresses.gone,
         };
         // vb-b4-M4: a resumed job starts from the block versions its agent read before the stop.
         job.ctx.versions = savedVersions(() => job.session, readVersions(msg.resume_session));
         jobs.set(job.id, job);
         if (provider && !provider.price) emit({ type: "log", job: job.id, text: "No price is entered for this model: its tokens count at $2 and $10 per million, so the spending limits still hold." });
-        return run(job, continuing ? CONTINUE : msg.resume_session ? undefined : withHistory(msg.text, msg.history ?? [], msg.history_cut ?? false));
+        const asked = withHistory(msg.text, msg.history ?? [], msg.history_cut ?? false);
+        return run(job, continuing ? CONTINUE : msg.resume_session ? undefined : withLessons(asked, msg.lessons ?? [], asked !== msg.text));
       }
       case "approval": {
         answers.set(msg.request_id, msg.allow);
@@ -1648,6 +2031,7 @@ export async function runSidecar(o: {
         const job = jobs.get(msg.id);
         if (!job) return;
         job.closed = true;
+        job.stopped = true;
         job.outcome = { type: "done", job: msg.id, result: "Cancelled." };
         // A running job stops; its run's end deletes its saved requests, then sends done. If the run
         // doesn't end within 10 s, it is ended anyway, so a cancel never hangs (t8-vf-32b).

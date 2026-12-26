@@ -50,7 +50,23 @@ async function longChat(page: Page) {
   await goSection(page, "Agent");
   await page.getByRole("tab", { name: "Chat" }).click();
   await expect(page.getByRole("cell", { name: "Order 1", exact: true })).toBeVisible();
+  await replyMeasured(page);
 }
+
+/** The scroller learns the reply box's height in the next frame drawn (a ResizeObserver): on a busy
+ * machine keys and scripts get in before that frame, so wait for it before measuring. */
+const replyMeasured = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.locator(".shell-scroll").evaluate((s) => {
+          const tall = document.querySelector<HTMLElement>(".cc")!.offsetHeight;
+          const style = getComputedStyle(s);
+          return parseFloat(style.scrollPaddingBottom) >= tall && parseFloat(style.getPropertyValue("--chat-reply-h")) === tall;
+        }),
+      { message: "the scroller has the reply box's height" },
+    )
+    .toBe(true);
 
 const reply = (page: Page) => page.getByRole("textbox", { name: "Message the agent" });
 
@@ -143,6 +159,7 @@ for (const size of SIZES) {
     await longChat(page);
     await reply(page).fill(Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of a long message`).join("\n"));
     await replyInView(page, "with a long draft");
+    await replyMeasured(page);
     // Every control of the chat, the ones under the long table too: brought up from below, as focus does.
     const buttons = page.locator(".th button");
     expect(await buttons.count()).toBeGreaterThan(5);

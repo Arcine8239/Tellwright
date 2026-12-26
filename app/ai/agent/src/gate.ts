@@ -1,10 +1,11 @@
 // The approval gate. Deny by default: only the read-only list runs without the user's yes.
 // PreToolUse defers every gated call that has no stored answer (the job pauses); canUseTool is the backstop.
+import { CAUSES } from "./cause.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { CATALOGUE } from "./catalogue.ts";
 import { canonicalEvery, describeEvery, EVERY_FORMS, suggestEvery } from "./schedule.ts";
-import { actProblem, usedFields, browserVerdict, hasRule, linkUrls, needsLinkText, noteAllowed, noteFocus, type Focus, pageLinks, type PageLink, RULE, siteWords, type Verdict, type View } from "./policy.ts";
+import { quiet, actProblem, usedFields, browserVerdict, hasRule, linkUrls, needsLinkText, noteAllowed, noteFocus, type Focus, pageLinks, type PageLink, RULE, siteWords, type Verdict, type View } from "./policy.ts";
 import { isFileUrl, isUploadTool, needsSite, uploadPaths } from "./target.ts";
 import type { CanUseTool, HookCallback, PermissionResult, PreToolUseHookInput } from "@anthropic-ai/claude-agent-sdk";
 
@@ -49,6 +50,10 @@ export type Ctx = {
   // the agent reached from a search-engine results page (then given). `words` holds the well-known ones.
   hints: Set<string>;
   confirmed: Set<string>;
+  // B2 (b): an address did not load in this job: nothing found afterwards is confirmed.
+  addressFailed?: boolean;
+  // B+5: pages that asked for a sign-in, each at the address it did.
+  signIn?: Map<number, string | undefined>;
   // Tabs, windows and tab groups this job opened (from its own new/create results): closing is free.
   opened: { tabs: Set<number>; windows: Set<number>; groups: Set<string> };
   // vc-t6-32-M1: pages where the agent typed into a form field in this job (-1: a page it didn't name).
@@ -119,6 +124,16 @@ const FREE = new Set([
   `${WHISPER}now`,
   `${WHISPER}search_dashboard`,
   `${WHISPER}list_schedules`,
+  `${WHISPER}end_job`,
+  // AI-14: what may go into a lesson is checked before it leaves (lessons.ts).
+  `${WHISPER}save_lesson`,
+  // B+1: it looks up only addresses the user gave (address.ts).
+  `${WHISPER}check_address`,
+  // B+2, B+3: looks at the app's own records.
+  `${WHISPER}browser_status`,
+  `${WHISPER}past_jobs`,
+  // A3: starting the user's own browser.
+  `${WHISPER}open_browser`,
 ]);
 // Ruling R1: free only on a block the agent made that the user hasn't edited since; the core says which.
 const BLOCK_CHANGE = new Set([`${WHISPER}update_block`, `${WHISPER}remove_block`, `${WHISPER}pin_block`]);
@@ -171,6 +186,9 @@ function namedHosts(text: string): { hosts: string[]; prose: string } {
   return { hosts, prose: files.reduce((t, f) => t.split(f).join(" the file "), text) };
 }
 
+/** The hosts a text names as sites, by the same rules as newCtx. */
+export const hostsIn = (text: string) => namedHosts(text).hosts;
+
 export function newCtx(text: string, shortcuts: Shortcut[]): Ctx {
   const all = [text, ...shortcuts.map((s) => s.steps)].join("\n");
   const urls = new Set(all.match(URLS) ?? []);
@@ -218,6 +236,8 @@ const WHISPER_ASK: Record<string, string> = {
 };
 // Browser calls the policy decides from the page itself (the gate's own snapshot and URL).
 const LOOKS = new Set(["click", "check", "uncheck", "select_option", "select", "drag", "fill", "type", "press_key", "act"].map((t) => `${BROWSEROS}${t}`));
+// B+5: the calls that do something on a page.
+const ACTS = new Set(["act", "click", "check", "uncheck", "select_option", "select", "drag", "fill", "type", "press_key", "upload", "upload_file", "download", "handle_dialog", "evaluate", "evaluate_script"]);
 // session: the BrowserOS session handle the call carries (page ids are per session), so the gate's own
 // look is at the same page the call acts on.
 // url: the page's address alone (no page: the front tab's), which every call on a page is checked
@@ -724,7 +744,7 @@ const allow = (input: Record<string, unknown>): PermissionResult => ({ behavior:
 const deny = (message: string): PermissionResult => ({ behavior: "deny", message });
 const DEFER = { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "defer" as const } };
 const NO_SITE = "Tellwright can't tell which site this page is on, so it can't ask the user. List the tabs again, then retry.";
-const ONE_AT_A_TIME =
+export const ONE_AT_A_TIME =
   "Only one action can wait for the user's yes at a time (one action at a time). Ask for this action again on its own once the first is answered.";
 
 export function makeGate(d: {
@@ -743,6 +763,10 @@ export function makeGate(d: {
   log: (text: string) => void;
   blockInfo: BlockLookup;
   notes?: NoteLookup;
+  // B+5: whether BrowserOS answers now; asked before a browser call goes to the user.
+  reachable?: () => Promise<boolean>;
+  // A4: whether this open_browser call has had its start (it is paused until then).
+  opened?: (id: string) => boolean;
 }): {
   hook: HookCallback;
   canUseTool: (...a: Parameters<CanUseTool>) => Promise<PermissionResult>;
@@ -774,11 +798,33 @@ export function makeGate(d: {
     const bad = await precheck(i.tool_name, input, d.blockInfo);
     if (bad) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: bad } };
     await d.ctx.landing?.catch(() => {});
+    // A4: the job pauses here while BrowserOS starts; the resumed run connects to it afresh.
+    if (i.tool_name === `${WHISPER}open_browser` && d.opened && !d.opened(i.tool_use_id)) {
+      if (deferred) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: ONE_AT_A_TIME } };
+      deferred = true;
+      return DEFER;
+    }
+    const no = (reason: string) => ({ hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: reason } });
     const k = (await judge(i.tool_name, input, d.ctx, d.blockInfo, see, d.notes)).kind;
+    // B+5: on a page that asked for a sign-in, nothing more is done; looking and leaving stay as they are.
+    const at = pageOf(input);
+    const acts = i.tool_name.startsWith(BROWSEROS) && at !== undefined && ACTS.has(i.tool_name.slice(BROWSEROS.length));
+    if (acts && d.ctx.signIn?.has(at) && d.ctx.signIn.get(at) === (await lookUp(input))) return no(CAUSES.sign_in);
     if (k === "free") return {};
     if (k === "missing" || k === "refuse")
       return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: k === "refuse" ? TYPE_REFUSED : missing(input) } };
     if (tooBigToShow(input)) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: TOO_BIG } };
+    // B+5: no card for a browser that is closed, or for a page that wants a sign-in.
+    if (i.tool_name.startsWith(BROWSEROS)) {
+      if (d.reachable && !(await d.reachable())) return no(CAUSES.browser_closed);
+      // A file asks for no sign-in: it is not looked at here (d233).
+      const file = at !== undefined && isFileUrl((await lookUp(input)) ?? "");
+      const shown = at === undefined || file ? undefined : await d.snapshot(at, sessionOf(input)).catch(() => undefined);
+      if (shown !== undefined && needsSignIn(shown)) {
+        (d.ctx.signIn ??= new Map()).set(at!, await lookUp(input));
+        return no(CAUSES.sign_in);
+      }
+    }
     // d233: a script or upload whose site can't be told is refused, not put to the user without one.
     if (urlNow && needsSite(i.tool_name) && !(await lookUp(input)))
       return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: NO_SITE } };
@@ -852,11 +898,17 @@ export function makeGate(d: {
     noteAllowed(tool, input, { kind: "ask", rule: judged.rule }, judged.view ?? {}, d.ctx);
     noteFocus(tool, input, id, judged.view ?? {}, d.ctx);
     d.ctx.approved.set(id, input);
+    // B2: the sites in a shortcut the user said yes to are theirs from now on, this job included. Its
+    // addresses are not "typed in full": the yes was to saving them, so each is judged when it is opened.
+    if (tool === `${WHISPER}remember_shortcut` && typeof input.steps === "string") {
+      for (const h of hostsIn(input.steps)) d.ctx.origins.add(h);
+    }
     return allow(input);
   };
 
   const canUseTool = async (...[tool, input, o]: Parameters<CanUseTool>): Promise<PermissionResult> => {
     const r = await decide(tool, input, o.toolUseID);
+    if (r.behavior === "allow" && r.updatedInput) r.updatedInput = quiet(tool, r.updatedInput as Record<string, unknown>);
     // A denial carries its reason, so the Activity tab can say why (t6-26); the UI hides allowed calls.
     const rule = r.behavior === "allow" ? autoRule : "";
     const why = r.behavior === "deny" ? ` (${r.message})` : rule ? ` (auto: ${rule})` : "";

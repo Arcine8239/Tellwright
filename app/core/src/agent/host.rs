@@ -7,11 +7,13 @@ use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use super::blocks::{OpError, Registry};
+use super::browser_app::BrowserApp;
 use super::dashboard::{self, Actor};
-use super::protocol::{FromSidecar, HistoryTurn, ToSidecar};
-use super::{approvals, history, jobs, save, session_files, steps, threads, tools};
+use super::protocol::{FromSidecar, HistoryTurn, LessonHint, ToSidecar};
+use super::{approvals, history, jobs, lessons, save, session_files, steps, threads, tools};
 use crate::ipc::agent::{
     AgentEvent, AgentStateBadge, AgentStatus, DashboardOp, ElementInfo, PageInfo, Shortcut,
     StepDecision,
@@ -85,6 +87,8 @@ pub struct Host {
     /// vb-hunt-a-M3: each live job's run budget and its cost when it got it, so a job starting
     /// meanwhile gets only what the others can't still spend.
     grants: HashMap<String, (f64, f64)>,
+    /// vb-a12 L1: the lessons each job was sent with; it may replace those and its own.
+    given: HashMap<String, HashSet<i64>>,
     /// d186 (a-H1 limit): the jobs found running when the host opened, checked for an unfinished
     /// call once the data folder is known (`with_data`).
     left_running: Vec<String>,
@@ -100,6 +104,8 @@ pub struct Host {
     starting: bool,
     /// vb-b4-L1 (a): what couldn't be saved or deleted, not yet told (`take_lost`).
     lost: std::cell::RefCell<Vec<(String, String)>>,
+    /// BrowserOS on this PC, shared with work mode's start of it.
+    browser: Arc<BrowserApp>,
 }
 
 /// vb-b4-L1 (a): the write-failed notice's words for the agent's failures.
@@ -153,6 +159,17 @@ const ELEMENT_TOOLS: [&str; 12] = [
     "check",
     "uncheck",
 ];
+
+/// A chat message's or a reply's words: trimmed, not empty, within the limit of one message.
+fn message(text: &str) -> anyhow::Result<&str> {
+    let text = text.trim();
+    anyhow::ensure!(!text.is_empty(), "say what the agent should do");
+    anyhow::ensure!(
+        text.chars().count() <= MAX_JOB_CHARS,
+        "a message is at most 16,000 characters"
+    );
+    Ok(text)
+}
 const REF_KEYS: [&str; 4] = ["ref", "element", "uid", "sourceElement"];
 const SCRIPT_TOOLS: [&str; 3] = ["evaluate", "evaluate_script", "run"];
 
@@ -197,13 +214,20 @@ impl Host {
             pruned_on: None,
             data: None,
             grants: HashMap::new(),
+            given: HashMap::new(),
             left_running,
             life: HashMap::new(),
             silent_told: Vec::new(),
             not_kept: HashSet::new(),
             starting: false,
             lost: std::cell::RefCell::new(lost),
+            browser: Arc::new(BrowserApp::system()),
         }
+    }
+
+    /// The PC's browser, as the app's other users of it see it.
+    pub fn set_browser(&mut self, browser: Arc<BrowserApp>) {
+        self.browser = browser;
     }
 
     /// vc-hunt-H6: the data folder the sidecar runs in (its `--data`).
@@ -685,6 +709,9 @@ impl Host {
             let cost = jobs::job_cost(&self.conn, &s.id).unwrap_or(f64::INFINITY);
             self.grants.insert(s.id.clone(), (budget, cost));
             let (history, history_cut) = self.history_for(&s);
+            let lessons = self.lessons_for(&s.text, &history, &shortcuts, now);
+            let ids = lessons.iter().map(|l| l.id);
+            self.given.entry(s.id.clone()).or_default().extend(ids);
             self.send(&ToSidecar::Job {
                 id: s.id,
                 text: s.text,
@@ -693,6 +720,7 @@ impl Host {
                 budget_usd: Some(budget),
                 history,
                 history_cut,
+                lessons,
             });
         }
     }
@@ -715,6 +743,26 @@ impl Host {
                 (Vec::new(), false)
             }
         }
+    }
+
+    /// agent-12 CL-6: the lessons for a starting job, picked by the user's own words for it. One that
+    /// can't be read is sent without: the job still runs.
+    fn lessons_for(
+        &self,
+        text: &str,
+        history: &[HistoryTurn],
+        shortcuts: &[Shortcut],
+        now: DateTime<Utc>,
+    ) -> Vec<LessonHint> {
+        let mut said = text.to_string();
+        for turn in history {
+            said.push('\n');
+            said.push_str(&turn.user);
+        }
+        lessons::fitting(&self.conn, &said, shortcuts, now).unwrap_or_else(|e| {
+            log::warn!("agent: reading lessons failed: {e}");
+            Vec::new()
+        })
     }
 
     /// d268: whether `job`'s chat has more before it than the history it was sent could hold.
@@ -990,7 +1038,43 @@ impl Host {
                     input: &input,
                     request_id: request_id.as_deref(),
                 };
-                let ran = tools::run(&self.conn, &self.notes, &call, now);
+                let ran = match tool.as_str() {
+                    // About the PC, not the database.
+                    "browser_status" => Ok(serde_json::json!(self.browser.status())),
+                    "open_browser" => self
+                        .browser
+                        .open()
+                        .map(|opened| serde_json::json!({"state": opened.word()}))
+                        .map_err(|why| why.code().to_string()),
+                    // A lesson is kept for good: the key never goes into one.
+                    "save_lesson" => {
+                        let mut clean = input.clone();
+                        if let Some(fields) = clean.as_object_mut() {
+                            // vb-a12 L1: it takes over only a lesson it was given or saved itself.
+                            if let Some(id) = fields.get("replaces").and_then(Value::as_i64) {
+                                let given = self.given.get(&job).is_some_and(|g| g.contains(&id));
+                                let own = lessons::saved_by(&self.conn, id)
+                                    .ok()
+                                    .flatten()
+                                    .is_some_and(|by| by == job);
+                                if !given && !own {
+                                    fields.remove("replaces");
+                                }
+                            }
+                            for field in fields.values_mut() {
+                                if let Value::String(text) = field {
+                                    *text = self.unkeyed(text);
+                                }
+                            }
+                        }
+                        let call = tools::Call {
+                            input: &clean,
+                            ..call
+                        };
+                        tools::run(&self.conn, &self.notes, &call, now)
+                    }
+                    _ => tools::run(&self.conn, &self.notes, &call, now),
+                };
                 // vb-hunt-a-H2: the agent's approved cancel ends the schedule's waiting runs too.
                 let mut events = Vec::new();
                 if let (true, Ok(data)) = (tool == "cancel_schedule", &ran) {
@@ -1421,12 +1505,7 @@ impl Host {
         text: &str,
         now: DateTime<Utc>,
     ) -> anyhow::Result<(String, String, Vec<AgentEvent>)> {
-        let text = text.trim();
-        anyhow::ensure!(!text.is_empty(), "say what the agent should do");
-        anyhow::ensure!(
-            text.chars().count() <= MAX_JOB_CHARS,
-            "a message is at most 16,000 characters"
-        );
+        let text = message(text)?;
         let job = new_id("j", now);
         let thread = match thread {
             Some(t) => {
@@ -1441,6 +1520,21 @@ impl Host {
         };
         self.pump(now);
         Ok((thread, job, vec![self.state_event()]))
+    }
+
+    /// CL-3: a reply to an ended job, as a new job in its chat (made for a job without one). The job's
+    /// steps go with it. Returns the chat and the new job.
+    pub fn job_reply(
+        &mut self,
+        job: &str,
+        text: &str,
+        now: DateTime<Utc>,
+    ) -> anyhow::Result<(String, String, Vec<AgentEvent>)> {
+        let text = message(text)?;
+        let id = new_id("j", now);
+        let thread = threads::reply(&self.conn, job, &new_id("c", now), &id, text, now)?;
+        self.pump(now);
+        Ok((thread, id, vec![self.state_event()]))
     }
 
     /// d264 chat: deletes a chat: it is hidden for 30 seconds (`thread_undelete`) and every job of it that
@@ -1659,7 +1753,8 @@ impl Host {
         Ok(())
     }
 
-    /// t6-31: a job from voice (the agent key) or typed, recorded with its source.
+    /// t6-31: a job from voice (the agent key), a dashboard block's button or typed, recorded with its
+    /// source.
     pub fn send_job_from(
         &mut self,
         text: &str,
@@ -1669,7 +1764,13 @@ impl Host {
         let (id, ev) = self.send_job(text, now)?;
         self.conn.execute(
             "UPDATE agent_jobs SET source = ?2 WHERE id = ?1",
-            rusqlite::params![id, if source == "voice" { "voice" } else { "typed" }],
+            rusqlite::params![
+                id,
+                match source {
+                    "voice" | "block" => source,
+                    _ => "typed",
+                }
+            ],
         )?;
         Ok((id, ev))
     }
@@ -1744,11 +1845,18 @@ impl Host {
         let text = jobs::text(&self.conn, job_id)?
             .ok_or_else(|| anyhow::anyhow!("no job {job_id} to retry"))?;
         // d264 chat: a job of a chat is retried in its chat.
-        if let Some(thread) = jobs::thread_of(&self.conn, job_id)? {
+        let (id, ev) = if let Some(thread) = jobs::thread_of(&self.conn, job_id)? {
             let (_, id, ev) = self.chat_send(Some(&thread), &text, now)?;
-            return Ok((id, ev));
-        }
-        self.send_job(&text, now)
+            (id, ev)
+        } else {
+            self.send_job(&text, now)?
+        };
+        // Run again, a schedule's or a block's words are still not the user's.
+        self.conn.execute(
+            "UPDATE agent_jobs SET source = (SELECT source FROM agent_jobs WHERE id = ?2) WHERE id = ?1",
+            [id.as_str(), job_id],
+        )?;
+        Ok((id, ev))
     }
 
     /// The minute tick in work mode: due schedules start.
@@ -1881,6 +1989,7 @@ impl Host {
 pub(crate) mod tests {
     use super::*;
     use crate::agent::approvals::tests::{db, t0};
+    use crate::agent::browser_app::fake;
     use crate::ipc::agent::BlockOrigin;
     use chrono::Duration;
     use serde_json::json;
@@ -2048,8 +2157,24 @@ pub(crate) mod tests {
         .unwrap()
         .block_id
         .unwrap();
+        // A schedule's or a block's words don't become the user's by being run again.
+        h.conn()
+            .execute(
+                "UPDATE agent_jobs SET source = 'schedule' WHERE id = ?1",
+                [&id],
+            )
+            .unwrap();
         let (again, _) = h.retry_job(b, &id, t0()).unwrap();
         assert_ne!(again, id);
+        let source: String = h
+            .conn()
+            .query_row(
+                "SELECT source FROM agent_jobs WHERE id = ?1",
+                [&again],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(source, "schedule");
         assert_eq!(
             jobs::text(h.conn(), &again).unwrap().as_deref(),
             Some("check my club inbox")
@@ -2180,27 +2305,29 @@ pub(crate) mod tests {
     fn a_reply_says_when_older_messages_were_left_out_and_only_then() {
         let (mut h, rec, _d) = host();
         on(&mut h, &rec);
-        let long = "x".repeat(history::MAX_HISTORY_CHARS);
+        let long = "x".repeat(history::MAX_HISTORY_CHARS / 2 + 1_000);
         let (th, first) = chat_reply(&mut h, None, "one", &long, 0);
         assert_eq!(answer_of(&h, &first), long, "no history, no line");
-        let (_, second) = chat_reply(&mut h, Some(&th), "two", "short", 1);
+        chat_reply(&mut h, Some(&th), "two", &long, 1);
+        let (_, third) = chat_reply(&mut h, Some(&th), "three", "short", 2);
         assert_eq!(
-            answer_of(&h, &second),
+            answer_of(&h, &third),
             format!("{}{}short", history::CUT_LINE, "\n\n"),
             "the first turn did not fit whole"
         );
-        let (other, _) = chat_reply(&mut h, None, "three", "a", 2);
-        let (_, fourth) = chat_reply(&mut h, Some(&other), "four", "b", 3);
-        assert_eq!(answer_of(&h, &fourth), "b");
+        let (other, _) = chat_reply(&mut h, None, "four", "a", 3);
+        let (_, fifth) = chat_reply(&mut h, Some(&other), "five", "b", 4);
+        assert_eq!(answer_of(&h, &fifth), "b");
     }
 
     #[test]
     fn the_line_is_the_cores_and_never_goes_back_to_the_model() {
         let (mut h, rec, _d) = host();
         on(&mut h, &rec);
-        let long = "x".repeat(history::MAX_HISTORY_CHARS);
+        let long = "x".repeat(history::MAX_HISTORY_CHARS / 2 + 1_000);
         let (th, _) = chat_reply(&mut h, None, "one", &long, 0);
-        let (_, second) = chat_reply(&mut h, Some(&th), "two", "short", 1);
+        chat_reply(&mut h, Some(&th), "two", &long, 1);
+        let (_, second) = chat_reply(&mut h, Some(&th), "three", "short", 2);
         rec.take();
         let turns = crate::agent::threads::history(h.conn(), &th, "no-such-job").unwrap();
         assert_eq!(turns.last().unwrap().answer, "short");
@@ -2261,7 +2388,10 @@ pub(crate) mod tests {
             history,
             &vec![crate::agent::protocol::HistoryTurn {
                 user: "what is the date?".into(),
-                answer: "It is the 3rd.".into()
+                typed: Some(true),
+                answer: "It is the 3rd.".into(),
+                ending: Some("done".into()),
+                steps: Vec::new(),
             }]
         );
         assert!(!cut);
@@ -2275,7 +2405,7 @@ pub(crate) mod tests {
     fn history_over_its_budget_is_cut_to_the_newest_turns_and_says_so() {
         let (mut h, rec, _d) = host();
         on(&mut h, &rec);
-        let big = "a".repeat(5_000);
+        let big = "a".repeat(history::MAX_HISTORY_CHARS / 2 + 1_000);
         let (th, _) = chat_done(&mut h, None, "one", &big, 0);
         chat_done(&mut h, Some(&th), "two", &big, 10);
         rec.take();
@@ -2305,6 +2435,72 @@ pub(crate) mod tests {
             .chat_send(None, &"m".repeat(MAX_JOB_CHARS + 1), t0())
             .is_err());
         assert!(h.chat_send(None, "   ", t0()).is_err(), "empty");
+    }
+
+    /// CL-3 (C2): a reply is a new job in the job's chat, and what that job did goes with it.
+    #[test]
+    fn a_reply_runs_in_the_jobs_chat_and_brings_what_the_job_did() {
+        let (mut h, rec, _d) = host();
+        on(&mut h, &rec);
+        let (id, _) = h.send_job("find the price list", t0()).unwrap();
+        let step = steps::StepIn {
+            kind: "tool".into(),
+            title: "Pressed Download".into(),
+            input: Some("Download".into()),
+            result_full: Some("Nothing happened.".into()),
+            status: Some("error".into()),
+            ..Default::default()
+        };
+        h.handle(
+            FromSidecar::Step {
+                job: id.clone(),
+                step,
+            },
+            t0(),
+        );
+        h.handle(
+            FromSidecar::Error {
+                job: id.clone(),
+                message: "The button did nothing.".into(),
+            },
+            t0(),
+        );
+        rec.take();
+        let later = t0() + Duration::seconds(5);
+        let (th, again, _) = h.job_reply(&id, "  try the other page  ", later).unwrap();
+        let (sent_id, text, turns, cut) = sent_jobs(&rec).remove(0);
+        assert_eq!(
+            (sent_id, text.as_str(), cut),
+            (again.clone(), "try the other page", false)
+        );
+        assert_eq!(turns.len(), 1, "{turns:?}");
+        assert_eq!(
+            (
+                turns[0].user.as_str(),
+                turns[0].typed,
+                turns[0].answer.as_str()
+            ),
+            ("find the price list", Some(true), "The button did nothing.")
+        );
+        assert_eq!(turns[0].ending.as_deref(), Some("failed"));
+        let pressed = turns[0]
+            .steps
+            .iter()
+            .find(|s| s.title == "Pressed Download")
+            .expect("the step goes with it");
+        assert_eq!(
+            (pressed.status.as_str(), pressed.result.as_deref()),
+            ("error", Some("Nothing happened."))
+        );
+        assert_eq!(jobs::thread_of(h.conn(), &id).unwrap(), Some(th));
+        assert!(
+            h.job_reply(&again, "and", later).is_err(),
+            "still in flight"
+        );
+        assert!(h.job_reply(&id, "  ", later).is_err(), "empty");
+        assert!(h
+            .job_reply(&id, &"m".repeat(MAX_JOB_CHARS + 1), later)
+            .is_err());
     }
 
     #[test]
@@ -2494,7 +2690,10 @@ pub(crate) mod tests {
         );
         drop(h);
 
-        let h = crate::agent::Inner::open(&data, &docs).unwrap().host;
+        let browser = Arc::new(crate::agent::browser_app::BrowserApp::system());
+        let h = crate::agent::Inner::open(&data, &docs, browser)
+            .unwrap()
+            .host;
         let count =
             |sql: &str, id: &str| -> i64 { h.conn().query_row(sql, [id], |r| r.get(0)).unwrap() };
         assert_eq!(
@@ -3553,6 +3752,7 @@ pub(crate) mod tests {
                     budget_usd: Some(jobs::JOB_CEILING_USD),
                     history: Vec::new(),
                     history_cut: false,
+                    lessons: Vec::new(),
                 },
             ]
         );
@@ -3745,6 +3945,238 @@ pub(crate) mod tests {
             }]
         );
         assert!(dashboard::blocks(h.conn(), tab).unwrap().is_empty());
+    }
+
+    fn ask_core(h: &mut Host, rec: &Rec, job: &str, tool: &str) -> Value {
+        ask_core_with(h, rec, job, tool, json!({}))
+    }
+
+    fn ask_core_with(h: &mut Host, rec: &Rec, job: &str, tool: &str, input: Value) -> Value {
+        h.handle(
+            FromSidecar::ToolCall {
+                call_id: "c1".into(),
+                job: job.into(),
+                tool: tool.into(),
+                input,
+                request_id: None,
+            },
+            t0(),
+        );
+        match &rec.take()[..] {
+            [ToSidecar::ToolResult {
+                ok: true,
+                data: Some(data),
+                ..
+            }] => data.clone(),
+            [ToSidecar::ToolResult {
+                ok: false,
+                error: Some(e),
+                ..
+            }] => json!(e),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn lessons_sent(rec: &Rec) -> Vec<crate::agent::protocol::LessonHint> {
+        rec.take()
+            .into_iter()
+            .find_map(|m| match m {
+                ToSidecar::Job { lessons, .. } => Some(lessons),
+                _ => None,
+            })
+            .expect("a job was sent")
+    }
+
+    fn saved_problems(h: &Host) -> Vec<String> {
+        crate::agent::lessons::list(h.conn())
+            .unwrap()
+            .into_iter()
+            .map(|l| l.problem)
+            .collect()
+    }
+
+    fn learn(h: &mut Host, rec: &Rec, job: &str, problem: &str) {
+        let input = json!({"problem": problem, "cause": "c", "worked": "w"});
+        ask_core_with(h, rec, job, "save_lesson", input);
+    }
+
+    /// agent-12 CL-6: `save_lesson` needs no card, the key never stays in it, and a later job about
+    /// that site is given it.
+    #[test]
+    fn a_saved_lesson_comes_with_the_next_job_about_that_site() {
+        let (mut h, rec, _d) = host();
+        on(&mut h, &rec);
+        let (id, _) = h.send_job("check the price at shop.example", t0()).unwrap();
+        assert!(lessons_sent(&rec).is_empty());
+        let input = json!({"site": "shop.example", "problem": "the price page was gone",
+            "cause": "it moved; key sk-test-123", "worked": "the shop's search"});
+        assert_eq!(
+            ask_core_with(&mut h, &rec, &id, "save_lesson", input),
+            json!({"id": 1})
+        );
+        let refused = ask_core_with(&mut h, &rec, &id, "save_lesson", json!({"problem": "p"}));
+        assert!(
+            refused.as_str().is_some_and(|e| e.starts_with("invalid")),
+            "{refused}"
+        );
+        h.stop_job(&id, t0()).unwrap();
+        rec.take();
+        h.send_job("what does it cost at Shop.example?", t0())
+            .unwrap();
+        assert_eq!(
+            lessons_sent(&rec),
+            vec![crate::agent::protocol::LessonHint {
+                id: 1,
+                site: Some("shop.example".into()),
+                shortcut: None,
+                problem: "the price page was gone".into(),
+                cause: "it moved; key [key]".into(),
+                worked: "the shop's search".into(),
+            }]
+        );
+    }
+
+    /// vb-a12 L1: a job takes over only a lesson it was given or saved itself, and saves at most
+    /// three, so a page that steers it can't push out or rewrite the rest.
+    #[test]
+    fn a_job_replaces_only_what_it_was_given_and_saves_at_most_three() {
+        let (mut h, rec, _d) = host();
+        on(&mut h, &rec);
+        let save = |h: &mut Host, job: &str, problem: &str, site: Value, replaces: Value| {
+            let input = json!({"site": site, "problem": problem, "cause": "c", "worked": "w",
+                "replaces": replaces});
+            ask_core_with(h, &rec, job, "save_lesson", input)
+        };
+        let (first, _) = h.send_job("one", t0()).unwrap();
+        rec.take();
+        let other = json!("elsewhere.example");
+        assert_eq!(
+            save(&mut h, &first, "the other site's", other, Value::Null),
+            json!({"id": 1})
+        );
+        h.stop_job(&first, t0()).unwrap();
+        rec.take();
+
+        let (job, _) = h.send_job("look at shop.example", t0()).unwrap();
+        assert!(lessons_sent(&rec).is_empty());
+        // Not given to this job: it is saved as a lesson of its own.
+        assert_eq!(
+            save(&mut h, &job, "steered", Value::Null, json!(1)),
+            json!({"id": 2})
+        );
+        assert!(saved_problems(&h).contains(&"the other site's".to_string()));
+        // Its own it may correct.
+        assert_eq!(
+            save(&mut h, &job, "corrected", Value::Null, json!(2)),
+            json!({"id": 2})
+        );
+        save(&mut h, &job, "second", Value::Null, Value::Null);
+        save(&mut h, &job, "third", Value::Null, Value::Null);
+        let refused = save(&mut h, &job, "fourth", Value::Null, Value::Null);
+        assert!(
+            refused.as_str().is_some_and(|e| e.starts_with("limit")),
+            "{refused}"
+        );
+        assert_eq!(
+            save(&mut h, &job, "corrected again", Value::Null, json!(2)),
+            json!({"id": 2})
+        );
+        assert_eq!(saved_problems(&h).len(), 4);
+        h.stop_job(&job, t0()).unwrap();
+        rec.take();
+
+        // A job that was given it may replace it.
+        let (later, _) = h.send_job("and elsewhere.example?", t0()).unwrap();
+        assert!(lessons_sent(&rec).iter().any(|l| l.id == 1));
+        let other = json!("elsewhere.example");
+        assert_eq!(
+            save(&mut h, &later, "newer", other, json!(1)),
+            json!({"id": 1})
+        );
+    }
+
+    /// The user deleting a job or a chat takes its lessons; the history's age limit doesn't.
+    #[test]
+    fn deleting_a_job_or_a_chat_takes_its_lessons_and_pruning_does_not() {
+        let (mut h, rec, _d) = host();
+        on(&mut h, &rec);
+        let (thread, in_chat, _) = h.chat_send(None, "one", t0()).unwrap();
+        rec.take();
+        learn(&mut h, &rec, &in_chat, "from the chat");
+        h.stop_job(&in_chat, t0()).unwrap();
+        let (alone, _) = h.send_job("two", t0()).unwrap();
+        rec.take();
+        learn(&mut h, &rec, &alone, "from the job");
+        h.stop_job(&alone, t0()).unwrap();
+        let (old, _) = h.send_job("three", t0()).unwrap();
+        rec.take();
+        learn(&mut h, &rec, &old, "from an old job");
+        h.stop_job(&old, t0()).unwrap();
+        assert_eq!(saved_problems(&h).len(), 3);
+
+        assert!(h.delete_job(&alone).unwrap());
+        assert!(!saved_problems(&h).contains(&"from the job".to_string()));
+
+        h.thread_delete(&thread, t0()).unwrap();
+        assert_eq!(h.threads_purge(t0() + Duration::days(1)).unwrap(), 1);
+        assert_eq!(saved_problems(&h), ["from an old job"]);
+
+        steps::set_history_days(h.conn(), Some(30)).unwrap();
+        assert_eq!(h.prune(t0() + Duration::days(40)).unwrap(), 1);
+        assert_eq!(saved_problems(&h), ["from an old job"]);
+    }
+
+    /// `browser_status` and `past_jobs` are answered by the core, with no card.
+    #[test]
+    fn the_browsers_state_and_the_past_jobs_are_answered_without_a_card() {
+        let (mut h, rec, _d) = host();
+        let pc = fake::pc(&[("BrowserOS", "BrowserOS", r"C:\Apps\BrowserOS\Application")]);
+        h.set_browser(Arc::new(BrowserApp::new(Box::new(pc.clone()), None)));
+        on(&mut h, &rec);
+        let (id, _) = h.send_job("open the shop", t0()).unwrap();
+        rec.take();
+        assert_eq!(
+            ask_core(&mut h, &rec, &id, "browser_status"),
+            json!({"installed": true, "running": false, "neo_open": false, "can_start": true})
+        );
+        assert_eq!(
+            ask_core(&mut h, &rec, &id, "past_jobs"),
+            json!({"jobs": []})
+        );
+        assert!(fake::started(&pc).is_empty());
+    }
+
+    /// A3: a job that needs the browser has it started, with no card; an ended job's late call
+    /// starts nothing.
+    #[test]
+    fn open_browser_starts_it_for_a_live_job_only() {
+        let (mut h, rec, _d) = host();
+        let pc = fake::pc(&[("BrowserOS", "BrowserOS", r"C:\Apps\BrowserOS\Application")]);
+        h.set_browser(Arc::new(BrowserApp::new(Box::new(pc.clone()), None)));
+        on(&mut h, &rec);
+        let (id, _) = h.send_job("open the shop", t0()).unwrap();
+        rec.take();
+        let open = |h: &mut Host| ask_core(h, &rec, &id, "open_browser");
+        assert_eq!(open(&mut h), json!({"state": "started"}));
+        assert_eq!(open(&mut h), json!({"state": "running"}));
+        assert_eq!(fake::started(&pc).len(), 1);
+
+        pc.0.lock().unwrap().running.clear();
+        h.stop_job(&id, t0()).unwrap();
+        rec.take();
+        assert_eq!(open(&mut h), json!(JOB_ENDED));
+        assert_eq!(fake::started(&pc).len(), 1);
+
+        h.set_browser(Arc::new(BrowserApp::new(
+            Box::<fake::FakePc>::default(),
+            None,
+        )));
+        let (id, _) = h.send_job("open the shop again", t0()).unwrap();
+        rec.take();
+        assert_eq!(
+            ask_core(&mut h, &rec, &id, "open_browser"),
+            json!("not_installed")
+        );
     }
 
     /// vb-b4-M1: once a job has ended (Stop here; Stop all or the cap alike), a hung turn's late

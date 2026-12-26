@@ -8,6 +8,22 @@ import { z } from "zod";
 
 export type Call = { tool: string; input: Record<string, unknown> };
 
+// What the real BrowserOS answered for an address whose name does not exist: a page that worked, with no error
+// code. `tabs new` says only "opened page N", and the page's origin is the address itself.
+export const deadPage = (url: string) =>
+  [
+    `- Page URL: ${url}`,
+    "- image",
+    '- heading "This site can\u2019t be reached" [level=1]',
+    "- paragraph",
+    "- strong",
+    "- list:",
+    '  - link "Checking the proxy, firewall, and DNS configuration"',
+    '  - link "Running Windows Network Diagnostics"',
+    '- button "Reload"',
+    '- button "Details"',
+  ].join("\n");
+
 export type FakeBrowserOS = {
   url: string;
   calls: Call[];
@@ -18,7 +34,7 @@ export type FakeBrowserOS = {
   // gate used to call (take_snapshot, list_pages, get_page_links).
   // clickTo: decision 83 (9), where an act click lands (the page's URL after it).
   // redirects: where opening a URL ends up (docs.google.com/document/create -> a new document's address).
-  page: { url: string; snapshot: string; content: string; listPagesFails?: boolean; links?: string; live?: boolean; clickTo?: string; redirects?: Record<string, string>;
+  page: { url: string; snapshot: string; content: string; waitSays?: string; listPagesFails?: boolean; links?: string; live?: boolean; clickTo?: string; redirects?: Record<string, string>;
     // #12 live (F8): the live build names a new session only in the result's _meta, on a call
     // without one; the text a "tabs new" answers with; and a close it refuses.
     newSession?: string; openedText?: string; closeFails?: string;
@@ -27,7 +43,13 @@ export type FakeBrowserOS = {
     activeFails?: boolean; activeText?: string; listActive?: boolean;
     // d340, as BrowserOS's source does: a click, focus or fill moves the focus to its ref; type and press
     // ignore ref and go to whatever has it; the snapshot never says which. hits: what arrived, and where.
-    focus?: string; hits?: { kind: string; text: string; on?: string }[]; clickFails?: boolean };
+    focus?: string; hits?: { kind: string; text: string; on?: string }[]; clickFails?: boolean;
+    // B+5: a tool that answers with this error.
+    errors?: Record<string, string>;
+    // A3: BrowserOS closed: every connection is dropped.
+    down?: boolean;
+    // AI-11: addresses whose name does not exist, answered as the real BrowserOS answers them.
+    dead?: string[] };
   close(): Promise<void>;
 };
 
@@ -47,6 +69,7 @@ const SHAPES: Record<string, z.ZodRawShape> = {
   get_active_page: {},
   list_windows: {},
   list_tab_groups: {},
+  wait: { page: page.optional(), for: z.string().optional(), value: z.string().optional(), timeout: z.number().optional() },
   wait_for: { page, text: z.string().optional(), selector: z.string().optional(), timeout: z.number().optional() },
   search_history: { query: z.string(), maxResults: z.number().optional() },
   get_recent_history: { maxResults: z.number().optional() },
@@ -72,6 +95,7 @@ const SHAPES: Record<string, z.ZodRawShape> = {
   snapshot: { page: page.optional() },
   read: { page: page.optional(), format: z.string().optional(), path: z.string().optional() },
   navigate: { page: page.optional(), url: z.string().optional(), action: z.string().optional() },
+  windows: { action: z.string(), windowId: z.number().optional(), session: z.string().optional() },
   tabs: { action: z.string(), url: z.string().optional(), background: z.boolean().optional(), page: z.number().optional(), session: z.string().optional() },
   // The live build's browser-wide script: no page (d233).
   run: { code: z.string() },
@@ -90,6 +114,8 @@ export async function startFakeBrowserOS(): Promise<FakeBrowserOS> {
     for (const name of TOOLS) {
       mcp.tool(name, `fake ${name}`, SHAPES[name], async (input: Record<string, any>) => {
         calls.push({ tool: name, input });
+        const failure = page.errors?.[name];
+        if (failure !== undefined) return { isError: true, content: [{ type: "text", text: failure }] };
         if (page.live && ["take_snapshot", "list_pages", "get_page_links"].includes(name))
           return { isError: true, content: [{ type: "text", text: `Tool ${name} not found` }] };
         if (name === "act" && input.kind === "click" && page.clickFails) return { isError: true, content: [{ type: "text", text: "click failed" }] };
@@ -104,11 +130,23 @@ export async function startFakeBrowserOS(): Promise<FakeBrowserOS> {
           }
         }
         if (name === "navigate") page.focus = undefined;
+        const dead = (url: unknown) => typeof url === "string" && !!page.dead?.includes(url);
+        const answer = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
+        if (name === "tabs" && input.action === "new" && dead(input.url)) {
+          page.url = String(input.url);
+          return answer("opened page 1");
+        }
+        if (name === "navigate" && (dead(input.url) || (input.action === "reload" && dead(page.url)))) {
+          if (input.url) page.url = String(input.url);
+          return answer(`navigated (${input.url ? "url" : "reload"}) -> ${page.url}\n${deadPage(page.url)}`);
+        }
+        if (name === "snapshot" && dead(page.url)) return answer(deadPage(page.url));
         if (name === "act" && input.kind === "click" && page.clickTo) page.url = page.clickTo;
         if (name === "navigate" && typeof input.url === "string") {
           page.url = page.redirects?.[input.url] ?? input.url;
           return { content: [{ type: "text", text: page.snapshot }] };
         }
+        if (name === "wait" && page.waitSays) return answer(page.waitSays);
         if (name === "snapshot") return { content: [{ type: "text", text: page.snapshot }] };
         if (name === "read" && input.format === "links") return { content: [{ type: "text", text: page.links ?? "" }] };
         if (name === "read") return { content: [{ type: "text", text: page.content }] };
@@ -150,6 +188,7 @@ export async function startFakeBrowserOS(): Promise<FakeBrowserOS> {
   };
 
   const server: Server = createServer(async (req, res) => {
+    if (page.down) return void req.socket.destroy();
     // Stateless: one server and transport per request.
     const mcp = build();
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

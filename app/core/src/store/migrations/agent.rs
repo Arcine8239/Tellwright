@@ -136,5 +136,19 @@ pub fn list() -> &'static [&'static str] {
         );
         ALTER TABLE agent_jobs ADD COLUMN thread_id TEXT;
         CREATE INDEX agent_jobs_thread ON agent_jobs (thread_id, created_at);",
+        // 12: agent-12 CL-6: what a job learned at a wall, given to later jobs. `updated` is when it
+        // was last saved, edited or given to a job.
+        "CREATE TABLE agent_lessons (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job TEXT NOT NULL,
+            site TEXT,
+            shortcut TEXT COLLATE NOCASE,
+            problem TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            worked TEXT NOT NULL,
+            created INTEGER NOT NULL,
+            updated INTEGER NOT NULL
+        );
+        CREATE INDEX agent_lessons_job ON agent_lessons (job);",
     ]
 }

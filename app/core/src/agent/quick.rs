@@ -66,9 +66,16 @@ fn words(stored: &str, asks: bool) -> QuickStatus {
 fn running(conn: &Connection) -> anyhow::Result<Vec<QuickTask>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT agent_jobs.id, t.id, t.title, agent_jobs.text, agent_jobs.status,
-            (SELECT s.title FROM agent_steps s WHERE s.job = agent_jobs.id
-                ORDER BY s.seq DESC LIMIT 1),
-            {ASKS}
+            COALESCE(
+                (SELECT s.title FROM agent_steps s WHERE s.job = agent_jobs.id
+                    AND s.kind = 'text' ORDER BY s.seq DESC LIMIT 1),
+                (SELECT s.title FROM agent_steps s WHERE s.job = agent_jobs.id
+                    ORDER BY s.seq DESC LIMIT 1)),
+            {ASKS},
+            (SELECT s.status = 'error'
+                    AND IFNULL(s.result_summary, '') NOT LIKE 'The user said no%'
+                FROM agent_steps s WHERE s.job = agent_jobs.id
+                AND s.kind NOT IN ('text', 'reasoning', 'route') ORDER BY s.seq DESC LIMIT 1)
          FROM agent_jobs
          LEFT JOIN agent_threads t ON t.id = agent_jobs.thread_id AND t.deleted_at IS NULL
          WHERE agent_jobs.status IN ({})
@@ -85,6 +92,7 @@ fn running(conn: &Connection) -> anyhow::Result<Vec<QuickTask>> {
                 thread: r.get(1)?,
                 title: chat.unwrap_or_else(|| threads::title_from(&text)),
                 step: r.get(5)?,
+                step_failed: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
                 waiting: words(&status, r.get(6)?) == QuickStatus::NeedsYou,
             })
         })?
@@ -246,6 +254,56 @@ mod tests {
             assert_eq!(asks.step, None);
             // The ask and the spending limit wait on the user; a finished, unopened job doesn't.
             assert_eq!(q.waiting, 2);
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_live_step_is_the_agents_own_line_and_says_when_the_last_step_failed() {
+        let (s, _d) = state();
+        s.with(|i| {
+            let c = i.host.conn();
+            job(c, "j", None, "running", 1);
+            let add = |seq: u32, kind: &str, title: &str, status: &str| {
+                c.execute(
+                    "INSERT INTO agent_steps (job, seq, at, kind, title, status)
+                     VALUES ('j', ?1, ?1, ?2, ?3, ?4)",
+                    params![seq, kind, title, status],
+                )
+                .unwrap();
+            };
+            let now = || {
+                let task = read(c).unwrap().running.remove(0);
+                (task.step.unwrap(), task.step_failed)
+            };
+            let is = |step: &str, failed: bool| assert_eq!(now(), (step.to_string(), failed));
+            // Before the agent has said anything: the step itself.
+            add(1, "tool", "Opened the shop", "ok");
+            is("Opened the shop", false);
+            add(2, "text", "I'll look for the price list", "ok");
+            add(3, "tool", "Pressed Prices", "ok");
+            is("I'll look for the price list", false);
+            add(4, "tool", "Pressed Download", "error");
+            is("I'll look for the price list", true);
+            // Why, and what next: the failure stays marked until something else is done.
+            add(5, "text", "The button moved, so I'll search the page", "ok");
+            add(6, "reasoning", "Thinking", "ok");
+            is("The button moved, so I'll search the page", true);
+            add(7, "tool", "Searched the page", "ok");
+            is("The button moved, so I'll search the page", false);
+            // A model switch is not something the job did: the failure stays marked.
+            add(8, "tool", "Pressed Download", "error");
+            add(9, "route", "Switched to Sonnet: a step failed", "ok");
+            is("The button moved, so I'll search the page", true);
+            // The user's no is no failed step, though the call comes back as an error.
+            c.execute(
+                "INSERT INTO agent_steps (job, seq, at, kind, title, status, result_summary)
+                 VALUES ('j', 10, 10, 'tool', 'Did not press Send', 'error',
+                     'The user said no to this.')",
+                [],
+            )
+            .unwrap();
+            is("The button moved, so I'll search the page", false);
         })
         .unwrap();
     }

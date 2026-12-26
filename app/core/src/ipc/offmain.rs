@@ -198,7 +198,7 @@ mod tests {
     /// converts a file adds it here.
     const CONVERTED: &[(&str, &str, usize)] = &[
         ("ipc/meeting.rs", include_str!("meeting.rs"), 31),
-        ("ipc/agent.rs", include_str!("agent.rs"), 36),
+        ("ipc/agent.rs", include_str!("agent.rs"), 44),
     ];
 
     /// d197: every command in a converted file is an `async fn` whose work goes through

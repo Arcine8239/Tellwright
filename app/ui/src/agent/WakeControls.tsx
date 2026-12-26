@@ -1,26 +1,32 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/design/primitives";
-import { missedRun, missedSkip, missedWhen, wakeSet, type Missed } from "./wake";
+import { missedRun, missedSkip, missedWhen, openBrowserGet, openBrowserSet, wakeSet, type Missed } from "./wake";
 
-/**
- * "Run scheduled jobs when work mode is off" (t6-30, decision 66): on by default. A save that fails
- * puts the switch back and says so. Hidden while the core's answer is unknown.
- */
-export function WakeSetting({ wake, onWake }: { wake: boolean | null; onWake: (on: boolean) => void }) {
+/** One switch with its name. A save that fails puts the switch back and says so. */
+function SettingSwitch({
+  label,
+  on,
+  onOn,
+  save,
+}: {
+  label: string;
+  on: boolean;
+  onOn: (on: boolean) => void;
+  save: (on: boolean) => Promise<{ status: "ok" } | { status: "error"; error: unknown }>;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (wake === null) return null;
-  const change = async (on: boolean) => {
+  const change = async (next: boolean) => {
     setBusy(true);
     setError(null);
-    onWake(on);
-    const r = await wakeSet(on);
+    onOn(next);
+    const r = await save(next);
     setBusy(false);
     if (r.status === "error") {
-      onWake(!on);
+      onOn(!next);
       setError(t("agent.wake.failed", { error: r.error }));
     }
   };
@@ -28,9 +34,9 @@ export function WakeSetting({ wake, onWake }: { wake: boolean | null; onWake: (o
     <div className="agent-wake">
       <div className="agent-wake__row">
         <span id={`${id}-label`} className="agent-wake__label">
-          {t("agent.wake.setting")}
+          {label}
         </span>
-        <Switch checked={wake} labelledBy={`${id}-label`} disabled={busy} onChange={(on) => void change(on)} />
+        <Switch checked={on} labelledBy={`${id}-label`} disabled={busy} onChange={(next) => void change(next)} />
       </div>
       {error && (
         <p className="agent-error" role="alert">
@@ -39,6 +45,33 @@ export function WakeSetting({ wake, onWake }: { wake: boolean | null; onWake: (o
       )}
     </div>
   );
+}
+
+/**
+ * "Run scheduled jobs when work mode is off" (t6-30, decision 66): on by default. Hidden while the
+ * core's answer is unknown.
+ */
+export function WakeSetting({ wake, onWake }: { wake: boolean | null; onWake: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  if (wake === null) return null;
+  return <SettingSwitch label={t("agent.wake.setting")} on={wake} onOn={onWake} save={wakeSet} />;
+}
+
+/** "Open BrowserOS with work mode": on by default, and only shown when BrowserOS is installed. */
+export function BrowserSetting() {
+  const { t } = useTranslation();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void openBrowserGet().then((r) => {
+      if (live) setOn(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (on === null) return null;
+  return <SettingSwitch label={t("agent.browser.setting")} on={on} onOn={setOn} save={openBrowserSet} />;
 }
 
 /**

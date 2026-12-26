@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv } from "ajv";
-import { parseIn } from "../src/protocol.ts";
+import { BROWSER_REFUSALS, BROWSER_STATES, parseIn, PAST_ENDINGS } from "../src/protocol.ts";
 
 const root = join(import.meta.dirname, "..", "protocol");
 const schema = JSON.parse(readFileSync(join(root, "schema.json"), "utf8"));
@@ -53,6 +53,69 @@ describe("protocol_fixtures_valid", () => {
     const names = new Set(fixtures);
     for (const f of ["sidecar-tool-call-get-block.json", "core-tool-result-get-block.json", "core-tool-result-get-block-missing.json", "core-op-result-needs-approval.json", "sidecar-op-append-rows.json", "sidecar-op-append-items.json", "sidecar-op-append-items-kanban.json"])
       expect(names.has(f), f).toBe(true);
+  });
+
+  // open_browser (A1, A3): the core builds on these, so each answer it may give has its own fixture.
+  it("has the open_browser fixtures: the call and each answer", () => {
+    const read = (f: string) => JSON.parse(readFileSync(join(root, "fixtures", f), "utf8"));
+    const call = read("sidecar-tool-call-open-browser.json");
+    expect(call).toMatchObject({ type: "tool_call", tool: "open_browser", input: {} });
+    expect(call.request_id, "free: it never comes from a card").toBeUndefined();
+    const ok = read("core-tool-result-open-browser.json");
+    expect(ok).toMatchObject({ call_id: call.call_id, ok: true });
+    expect(BROWSER_STATES).toContain(ok.data.state);
+    expect(BROWSER_STATES).toEqual(["running", "started"]);
+    const no = read("core-tool-result-open-browser-refused.json");
+    expect(no).toMatchObject({ call_id: call.call_id, ok: false });
+    expect(BROWSER_REFUSALS).toContain(no.error);
+    expect(BROWSER_REFUSALS).toEqual(["not_installed", "only_neo", "start_failed"]);
+    for (const m of [ok, no]) expect(parseIn(JSON.stringify(m))).toEqual(m);
+  });
+
+  // browser_status and past_jobs (B+2, B+3): free and read only; the core answers both.
+  it("has the fixtures for browser_status and past_jobs", () => {
+    const read = (f: string) => JSON.parse(readFileSync(join(root, "fixtures", f), "utf8"));
+    for (const tool of ["browser_status", "past_jobs"]) {
+      const slug = tool.replace("_", "-");
+      const call = read(`sidecar-tool-call-${slug}.json`);
+      expect(call).toMatchObject({ type: "tool_call", tool, input: {} });
+      expect(call.request_id, "free").toBeUndefined();
+      const reply = read(`core-tool-result-${slug}.json`);
+      expect(reply).toMatchObject({ call_id: call.call_id, ok: true });
+      expect(parseIn(JSON.stringify(reply))).toEqual(reply);
+    }
+    const state = read("core-tool-result-browser-status.json").data;
+    expect(Object.keys(state)).toEqual(["installed", "running", "neo_open", "can_start"]);
+    for (const v of Object.values(state)) expect(typeof v).toBe("boolean");
+    const jobs = read("core-tool-result-past-jobs.json").data.jobs;
+    expect(jobs.length).toBeGreaterThan(1);
+    for (const j of jobs) {
+      expect(Object.keys(j)).toEqual(["at", "text", "status", "reason"]);
+      expect(PAST_ENDINGS).toContain(j.status);
+      expect(j.reason === null, "a job that succeeded has no reason").toBe(j.status === "done");
+    }
+    expect(PAST_ENDINGS).toEqual(["done", "failed", "stopped", "declined"]);
+    expect([...jobs].sort((a, b) => b.at.localeCompare(a.at)), "newest first").toEqual(jobs);
+  });
+
+  // C2: an earlier turn says how it ended and whether the user typed it; the answered job's own turn has its steps.
+  it("takes history turns with how they ended, who wrote them and their steps", () => {
+    const msg = JSON.parse(readFileSync(join(root, "fixtures", "core-job-history.json"), "utf8"));
+    expect(parseIn(JSON.stringify(msg))).toEqual(msg);
+    expect(msg.history.map((t: { typed: boolean }) => t.typed)).toEqual([false, true]);
+    expect(msg.history[1].ending).toBe("failed");
+    expect(msg.history[1].steps.map((s: { kind: string }) => s.kind)).toEqual(["text", "tool"]);
+    const job = (turn: object) => JSON.stringify({ type: "job", id: "j1", text: "x", shortcuts: [], history: [turn] });
+    const turn = { user: "a", typed: true, answer: "b", ending: "done" };
+    expect(() => parseIn(job(turn))).not.toThrow();
+    for (const ending of PAST_ENDINGS) expect(() => parseIn(job({ ...turn, ending }))).not.toThrow();
+    expect(() => parseIn(job({ ...turn, ending: "lost" }))).toThrow();
+    expect(() => parseIn(job({ ...turn, typed: "yes" }))).toThrow();
+    expect(() => parseIn(job({ ...turn, steps: [{ title: "no kind" }] }))).toThrow();
+    // A reply replays the turns: there is no reply field.
+    expect(() => parseIn(job({ ...turn, reply: true }))).toThrow();
+    // A turn that doesn't say is not counted as typed.
+    expect(() => parseIn(job({ user: "a", answer: "b" }))).not.toThrow();
   });
 
   it("parseIn takes a core message and refuses anything else", () => {

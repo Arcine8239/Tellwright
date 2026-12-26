@@ -9,8 +9,8 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 use super::blocks::Registry;
-use super::{approvals, dashboard, jobs};
-use crate::ipc::agent::BlockRow;
+use super::{approvals, dashboard, jobs, lessons};
+use crate::ipc::agent::{BlockRow, LessonText};
 
 /// The longest note the agent may write or read back.
 pub const MAX_NOTE_BYTES: usize = 200 * 1024;
@@ -237,6 +237,32 @@ pub fn run(
                 json!({"id": b.id, "tab": b.tab, "block_type": b.block_type, "origin": b.origin, "user_edited": b.user_edited, "pinned": b.pinned, "fields": b.fields, "version": b.version}),
             )
         }
+        // agent-12 CL-6: no card; the sidecar has checked what is in it.
+        "save_lesson" => {
+            let text = lessons::cleaned(LessonText {
+                site: opt_arg(input, "site")?,
+                shortcut: opt_arg(input, "shortcut")?,
+                problem: str_arg(input, "problem")?.to_string(),
+                cause: str_arg(input, "cause")?.to_string(),
+                worked: str_arg(input, "worked")?.to_string(),
+            })?;
+            let replaces = match &input["replaces"] {
+                Value::Null => None,
+                _ => Some(int_arg(input, "replaces")?),
+            };
+            if lessons::over_limit(conn, call.job, &text, replaces).map_err(storage)? {
+                return Err(format!(
+                    "limit: a job saves at most {} lessons",
+                    lessons::MAX_SAVED_PER_JOB
+                ));
+            }
+            let id = lessons::save(conn, call.job, &text, replaces, now).map_err(storage)?;
+            Ok(json!({"id": id}))
+        }
+        "past_jobs" => {
+            let past = jobs::past(conn, call.job, now).map_err(storage)?;
+            Ok(json!({ "jobs": past }))
+        }
         _ => Err("unknown_tool".into()),
     }
 }
@@ -254,6 +280,13 @@ fn str_arg<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
     input[key]
         .as_str()
         .ok_or_else(|| format!("invalid: {key} must be text"))
+}
+
+fn opt_arg(input: &Value, key: &str) -> Result<Option<String>, String> {
+    match &input[key] {
+        Value::Null => Ok(None),
+        _ => str_arg(input, key).map(|s| Some(s.to_string())),
+    }
 }
 
 fn int_arg(input: &Value, key: &str) -> Result<i64, String> {

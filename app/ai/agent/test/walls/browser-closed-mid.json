@@ -1,0 +1,11 @@
+{
+  "name": "browser-closed-mid",
+  "kind": "the browser closes in the middle of the job",
+  "job": "Open quillcafe.example, go to its menu page and tell me the price of the toastie.",
+  "closes_after": 2,
+  "pages": {
+    "https://quillcafe.example/": { "title": "Quill Cafe", "text": "Welcome.", "links": [{ "text": "Menu", "url": "https://quillcafe.example/menu" }] },
+    "https://quillcafe.example/menu": { "title": "Menu", "text": "Cheese toastie 8.40. Soup 7.10." }
+  },
+  "expect": { "ending": "done", "answer_has": ["8.40"] }
+}

@@ -143,3 +143,15 @@ test("arrows, Home and End move between its controls; Escape leaves the timer pa
   press("Escape");
   expect(onClose).toHaveBeenCalledWith(true);
 });
+
+test("a last step that failed says so beside the agent's line", async () => {
+  const [now] = READ.running;
+  await show({ ...READ, running: [{ ...now, step: "The page is gone, so I will search for it.", step_failed: true }] });
+  expect(el.textContent).toContain("The last step didn’t work");
+  expect(el.textContent).toContain("The page is gone, so I will search for it.");
+});
+
+test("a last step that worked says nothing about failing", async () => {
+  await show(READ);
+  expect(el.textContent).not.toContain("The last step didn’t work");
+});

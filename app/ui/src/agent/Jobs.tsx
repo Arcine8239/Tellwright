@@ -26,13 +26,15 @@ import type { AgentJobs, LogRow, RequestRow } from "@/bindings";
 import { Activity } from "./Activity";
 import { ruleWords } from "./logWords";
 import { formatUsd } from "./scheduleText";
+import { JobLessons } from "./Lessons";
+import { ReplyBox } from "./ReplyBox";
 import { StopAll } from "./StopAll";
 import { Empty, LoadError, Skeleton } from "./parts";
-import { formatDuration, formatTokens, isLive, jobsWithAsks, modelName, orderJobs, placeAsks, isQuietStep, type JobItem, type JobStep } from "./jobModel";
+import { formatDuration, formatTokens, isLive, jobsWithAsks, modelName, orderJobs, placeAsks, isQuietStep, liveStep, type JobItem, type JobStep } from "./jobModel";
 import { jobContinue, jobSeen, jobSteps, jobStop } from "./jobsApi";
 import { useAgentKey } from "./agentKey";
 import { effectLine } from "./effectLine";
-import { Framed, HOLE } from "./Isolated";
+import { Framed, HOLE, Isolated } from "./Isolated";
 import { shown } from "./text";
 import { cleanStep } from "./pageContent";
 import { AnswerMarkdown } from "./AnswerMarkdown";
@@ -73,6 +75,17 @@ export function Jobs({
   const items = useMemo(() => (requests ? jobsWithAsks(jobs?.jobs ?? [], requests) : null), [jobs, requests]);
   const job = open ? items?.find((j) => j.id === open) : undefined;
 
+  // A reply's new job opens once the list has it, unless the user has left that page meanwhile.
+  const [next, setNext] = useState<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    if (!next) return;
+    if (open !== next.from) return setNext(null);
+    if (items?.some((j) => j.id === next.to)) {
+      setNext(null);
+      setOpen(next.to);
+    }
+  }, [next, open, items, setOpen]);
+
   // A job that's gone (an ask answered, its job not listed) closes its detail, once both lists are in.
   useEffect(() => {
     if (open && items && jobs && !job) setOpen(null);
@@ -92,7 +105,21 @@ export function Jobs({
     );
 
   // Keyed by job: another job opens fresh, with its own fold state, ceiling answer and seen (VC L3).
-  if (job) return <JobDetail key={job.id} job={job} log={log} renderAsk={renderAsk} stepTick={stepTick} onBack={() => setOpen(null)} />;
+  if (job)
+    return (
+      <JobDetail
+        key={job.id}
+        job={job}
+        log={log}
+        renderAsk={renderAsk}
+        stepTick={stepTick}
+        onBack={() => setOpen(null)}
+        onReplied={(to) => {
+          setNext({ from: job.id, to });
+          onRetry("jobs");
+        }}
+      />
+    );
 
   return (
     <div className="aj-jobs">
@@ -271,6 +298,7 @@ function JobDetail({
   renderAsk,
   stepTick,
   onBack,
+  onReplied,
 }: {
   job: JobItem;
   log: LogRow[] | null;
@@ -278,6 +306,8 @@ function JobDetail({
   renderAsk: (ask: RequestRow, inStep?: boolean) => ReactNode;
   stepTick: { job: string; n: number } | null;
   onBack: () => void;
+  /** A reply was taken: the new job's id. */
+  onReplied: (job: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const when = useWhen();
@@ -386,9 +416,9 @@ function JobDetail({
   // no step to sit at goes at the end, so none is ever hidden.
   const placed = placeAsks(steps ?? [], job.asks);
   // Folded to the last three, and older quiet steps only: nothing that asked, waited, was refused or
-  // failed, and no step holding a card that asks.
+  // failed, no step holding a card that asks, and never the agent's own lines.
   const folded = (s: JobStep, i: number) =>
-    !whole && !all && i < (steps?.length ?? 0) - SHOWN_STEPS && !placed.at.has(i) && isQuietStep(s);
+    !whole && !all && i < (steps?.length ?? 0) - SHOWN_STEPS && !placed.at.has(i) && s.kind !== "text" && isQuietStep(s);
   const cards = (list: RequestRow[], inStep = false) => <ul className="agent-list">{list.map((a) => renderAsk(a, inStep))}</ul>;
   // An ask with no rule of its own gives its step's reason, on the card.
   const withRule = (list: RequestRow[], rule: string | undefined) => list.map((a) => ({ ...a, rule: a.rule ?? rule ?? null }));
@@ -485,12 +515,17 @@ function JobDetail({
             </div>
           </>
         ) : (
-          <p className="aj-result__pending">
-            {live ? <Loader size={14} className="aj-spin" aria-hidden /> : null}
-            {live ? t("agent.jobs.stillWorking") : job.status === "declined" ? t("agent.jobs.declinedNote") : t("agent.jobs.noResult")}
-          </p>
+          <>
+            <p className="aj-result__pending">
+              {live ? <Loader size={14} className="aj-spin" aria-hidden /> : null}
+              {live ? t("agent.jobs.stillWorking") : job.status === "declined" ? t("agent.jobs.declinedNote") : t("agent.jobs.noResult")}
+            </p>
+            {live && <LiveStep steps={steps ?? []} />}
+          </>
         )}
       </section>
+
+      {job.can_reply && !live && <ReplyBox job={job.id} onSent={onReplied} />}
 
       <dl className="aj-facts">
         {/* What you asked, when the job's request is known (a job known only by its ask has none). */}
@@ -579,6 +614,7 @@ function JobDetail({
           )}
         </>
       )}
+      <JobLessons job={job.id} at={`${job.status}:${tick}`} />
     </article>
   );
 }
@@ -593,6 +629,30 @@ const AUTO_RULES = new Set(["opening_page", "reversible_click", "reversible_typi
 const LONG_REASONING = 480;
 
 // Exported for its DOM test (stepRow.dom.test.tsx).
+/** What a running job is doing now: the latest line, and that its last step didn't work. */
+export function LiveStep({ steps }: { steps: readonly JobStep[] }) {
+  const { t } = useTranslation();
+  const { words, failed, after } = liveStep(steps);
+  const mark = failed && (
+    <p className="aj-now-failed">
+      <CircleAlert size={14} aria-hidden />
+      {t("agent.quick.stepFailed")}
+    </p>
+  );
+  // In the order they happened: the mark above a line said before the step would read as what comes next.
+  return (
+    <>
+      {!after && mark}
+      {words && (
+        <p className="aj-now" dir="auto">
+          <Isolated text={words} />
+        </p>
+      )}
+      {after && mark}
+    </>
+  );
+}
+
 export function StepRow({
   step: s,
   all,
@@ -631,7 +691,7 @@ export function StepRow({
         {/* The line gives the order and most steps need no mark; trouble keeps one beside its words. */}
         {(s.kind === "error" || s.status === "error") && (
           <span className="aj-step__icon">
-            <CircleAlert size={14} aria-hidden />
+            <CircleAlert size={14} role="img" aria-label={t("agent.jobs.didNotWork")} />
           </span>
         )}
         {title}

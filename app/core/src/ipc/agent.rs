@@ -99,8 +99,10 @@ pub struct QuickTask {
     pub thread: Option<String>,
     /// The chat's title, else the job's first line.
     pub title: String,
-    /// The latest step's title.
+    /// The agent's latest own line, else the latest step's title.
     pub step: Option<String>,
+    /// The last thing it did failed.
+    pub step_failed: bool,
     /// It needs the user's yes. The quick select only opens the chat; it never answers.
     pub waiting: bool,
 }
@@ -279,6 +281,8 @@ pub struct JobRow {
     pub seen: bool,
     /// When the user last opened it (vb-t6-31-M3: the latest open, for Dict Backend's notices).
     pub seen_at: Option<String>,
+    /// It ended and is the end of its chat (or has none), so `agent_job_reply` takes a reply.
+    pub can_reply: bool,
 }
 
 /// d264 chat: one chat with the agent, a thread of jobs. Its title is the first message (cut at 60
@@ -423,6 +427,34 @@ pub struct MissedRow {
     /// Whisper started) or "work_mode_off" (Whisper was running, with work mode off and scheduled
     /// jobs set not to run then).
     pub reason: String,
+}
+
+/// agent-12 CL-6: a lesson's words, as a job saves them or the user edits them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct LessonText {
+    /// The site it is about, a bare name.
+    pub site: Option<String>,
+    /// The shortcut it is about.
+    pub shortcut: Option<String>,
+    pub problem: String,
+    pub cause: String,
+    pub worked: String,
+}
+
+/// agent-12 CL-6: one saved lesson. Times are RFC 3339.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct Lesson {
+    pub id: i64,
+    /// The job that saved it.
+    pub job: String,
+    pub site: Option<String>,
+    pub shortcut: Option<String>,
+    pub problem: String,
+    pub cause: String,
+    pub worked: String,
+    pub created_at: String,
+    /// When it was last saved, edited or given to a job.
+    pub updated_at: String,
 }
 
 /// One saved shortcut: a name and its steps as the user wrote them.
@@ -594,6 +626,19 @@ pub async fn agent_job_send(app: AppHandle, text: String) -> Result<(), String> 
     .await
 }
 
+/// A job from a dashboard block's button. Like `agent_job_send`, but its words are not the user's own
+/// (the block holds them), so they never count as typed.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_block_job_send(app: AppHandle, text: String) -> Result<(), String> {
+    offmain::saving(&app, lost("agent_block_job_send"), move |app| {
+        let events = app.state::<AgentState>().send_job_from(&text, "block")?;
+        emit(&app, events);
+        Ok(())
+    })
+    .await
+}
+
 /// Retry for a failed job: runs that job's own text again. It carries no job text, so there is
 /// nothing new to approve (decision 19).
 #[tauri::command]
@@ -619,6 +664,35 @@ pub async fn agent_wake_get(app: AppHandle) -> Result<bool, String> {
 pub async fn agent_wake_set(app: AppHandle, on: bool) -> Result<(), String> {
     offmain::saving(&app, lost("agent_wake_set"), move |app| {
         app.state::<AgentState>().set_wake_enabled(on)
+    })
+    .await
+}
+
+/// A5: "Open BrowserOS with work mode" (default on).
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_browser_with_work_mode_get(app: AppHandle) -> Result<bool, String> {
+    offmain::blocking(&app, |app| {
+        read(app.state::<AgentState>().browser_with_work_mode())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_browser_with_work_mode_set(app: AppHandle, on: bool) -> Result<(), String> {
+    offmain::saving(&app, lost("agent_browser_with_work_mode_set"), move |app| {
+        app.state::<AgentState>().set_browser_with_work_mode(on)
+    })
+    .await
+}
+
+/// A5: whether BrowserOS is installed on this PC.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_browser_installed(app: AppHandle) -> Result<bool, String> {
+    offmain::blocking(&app, |app| {
+        Ok(app.state::<AgentState>().browser_installed())
     })
     .await
 }
@@ -759,6 +833,23 @@ pub async fn agent_chat_send(
     .await
 }
 
+/// A reply to an ended job: a new job in its chat (made for a job without one), which is told what that
+/// job did. Refused while the chat is working and for a job the chat has gone on from.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_job_reply(
+    app: AppHandle,
+    job: String,
+    text: String,
+) -> Result<ChatSent, String> {
+    offmain::saving(&app, lost("agent_job_reply"), move |app| {
+        let (sent, events) = app.state::<AgentState>().job_reply(&job, &text)?;
+        emit(&app, events);
+        Ok(sent)
+    })
+    .await
+}
+
 /// d264 chat: the chats, newest first (deleted ones are not listed).
 /// Daylight: the quick select's running jobs, recent chats and waiting count.
 #[tauri::command]
@@ -866,6 +957,33 @@ pub async fn agent_save_table(
         Ok(SaveStarted {
             request: Some(request),
         })
+    })
+    .await
+}
+
+/// agent-12 CL-6: what the agent learned at walls, the one used last first.
+#[tauri::command]
+#[specta::specta]
+pub async fn lessons_list(app: AppHandle) -> Result<Vec<Lesson>, String> {
+    offmain::blocking(&app, |app| read(app.state::<AgentState>().lessons())).await
+}
+
+/// The user's edit of a lesson.
+#[tauri::command]
+#[specta::specta]
+pub async fn lesson_update(app: AppHandle, id: i64, lesson: LessonText) -> Result<(), String> {
+    offmain::saving(&app, lost("lesson_update"), move |app| {
+        app.state::<AgentState>().edit_lesson(id, lesson)
+    })
+    .await
+}
+
+/// The user's delete of a lesson, also the Undo at the end of the job that saved it.
+#[tauri::command]
+#[specta::specta]
+pub async fn lesson_delete(app: AppHandle, id: i64) -> Result<(), String> {
+    offmain::saving(&app, lost("lesson_delete"), move |app| {
+        app.state::<AgentState>().delete_lesson(id)
     })
     .await
 }

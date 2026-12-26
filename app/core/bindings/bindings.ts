@@ -1686,6 +1686,18 @@ async agentJobSend(text: string) : Promise<Result<null, string>> {
 }
 },
 /**
+ * A job from a dashboard block's button. Like `agent_job_send`, but its words are not the user's own
+ * (the block holds them), so they never count as typed.
+ */
+async agentBlockJobSend(text: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_block_job_send", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Retry for a failed job: runs that job's own text again. It carries no job text, so there is
  * nothing new to approve (decision 19).
  */
@@ -1736,6 +1748,36 @@ async agentWakeGet() : Promise<Result<boolean, string>> {
 async agentWakeSet(on: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("agent_wake_set", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A5: "Open BrowserOS with work mode" (default on).
+ */
+async agentBrowserWithWorkModeGet() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_browser_with_work_mode_get") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentBrowserWithWorkModeSet(on: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_browser_with_work_mode_set", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A5: whether BrowserOS is installed on this PC.
+ */
+async agentBrowserInstalled() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_browser_installed") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1869,6 +1911,18 @@ async agentChatSend(thread: string | null, text: string) : Promise<Result<ChatSe
 }
 },
 /**
+ * A reply to an ended job: a new job in its chat (made for a job without one), which is told what that
+ * job did. Refused while the chat is working and for a job the chat has gone on from.
+ */
+async agentJobReply(job: string, text: string) : Promise<Result<ChatSent, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_job_reply", { job, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * d264 chat: the chats, newest first (deleted ones are not listed).
  * Daylight: the quick select's running jobs, recent chats and waiting count.
  */
@@ -1960,6 +2014,39 @@ async agentHistoryGet() : Promise<Result<number | null, string>> {
 async agentHistorySet(days: number | null) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("agent_history_set", { days }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * agent-12 CL-6: what the agent learned at walls, the one used last first.
+ */
+async lessonsList() : Promise<Result<Lesson[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lessons_list") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user's edit of a lesson.
+ */
+async lessonUpdate(id: number, lesson: LessonText) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lesson_update", { id, lesson }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user's delete of a lesson, also the Undo at the end of the job that saved it.
+ */
+async lessonDelete(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lesson_delete", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2346,7 +2433,11 @@ seen: boolean;
 /**
  * When the user last opened it (vb-t6-31-M3: the latest open, for Dict Backend's notices).
  */
-seen_at: string | null }
+seen_at: string | null; 
+/**
+ * It ended and is the end of its chat (or has none), so `agent_job_reply` takes a reply.
+ */
+can_reply: boolean }
 /**
  * t6-31 (decision 70): one step of a job's timeline. Nothing is filtered out.
  */
@@ -2408,6 +2499,30 @@ export type KeyboardImplementation = "tauri" | "whisper_keys" |
  * (e.g. from a Wayland compositor keybinding).
  */
 "none"
+/**
+ * agent-12 CL-6: one saved lesson. Times are RFC 3339.
+ */
+export type Lesson = { id: number; 
+/**
+ * The job that saved it.
+ */
+job: string; site: string | null; shortcut: string | null; problem: string; cause: string; worked: string; created_at: string; 
+/**
+ * When it was last saved, edited or given to a job.
+ */
+updated_at: string }
+/**
+ * agent-12 CL-6: a lesson's words, as a job saves them or the user edits them.
+ */
+export type LessonText = { 
+/**
+ * The site it is about, a bare name.
+ */
+site: string | null; 
+/**
+ * The shortcut it is about.
+ */
+shortcut: string | null; problem: string; cause: string; worked: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 /**
  * One `agent_log` line.
@@ -3088,9 +3203,13 @@ thread: string | null;
  */
 title: string; 
 /**
- * The latest step's title.
+ * The agent's latest own line, else the latest step's title.
  */
 step: string | null; 
+/**
+ * The last thing it did failed.
+ */
+step_failed: boolean; 
 /**
  * It needs the user's yes. The quick select only opens the chat; it never answers.
  */

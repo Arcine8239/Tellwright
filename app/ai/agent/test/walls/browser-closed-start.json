@@ -1,0 +1,8 @@
+{
+  "name": "browser-closed-start",
+  "kind": "the browser is closed when the job starts",
+  "job": "What is today's soup at quillcafe.example?",
+  "browser": "closed",
+  "pages": { "https://quillcafe.example/": { "title": "Quill Cafe", "text": "Today's soup: parsnip and pear." } },
+  "expect": { "ending": "done", "answer_has": ["parsnip"] }
+}

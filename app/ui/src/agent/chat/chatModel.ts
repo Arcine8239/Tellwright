@@ -47,21 +47,32 @@ const answerOf = (steps: readonly JobStep[]): string | undefined => {
   return undefined;
 };
 
+// The core's headline for a text (agent/steps.rs): its first line with words, control characters as
+// spaces, cut at 200 characters.
+const headlineOf = (text: string) => {
+  const first = text.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+  const chars = Array.from(first.replace(/\p{Cc}/gu, " ").trim());
+  return chars.length > 200 ? `${chars.slice(0, 199).join("")}\u2026` : chars.join("");
+};
+
 /** The thread's turns, oldest first as the core sends them. Steps and asks go to their own job only. */
 export function buildTurns(view: ThreadView, stepsByJob: Record<string, JobStep[] | undefined>, asks: readonly RequestRow[]): ChatTurn[] {
   return view.messages.map((m) => {
     const steps = stepsByJob[m.job] ?? [];
     const state = jobState(m.status);
+    const answer = answerOf(steps);
+    // A stuck job ends with its answer as the reason too: said once, as the answer. Another reason is said.
+    const error = state === "failed" && m.headline && !(answer && m.headline === headlineOf(answer)) ? m.headline : undefined;
     return {
       id: m.job,
       user: m.text,
       at: m.created_at,
       state,
       paused: m.status === "ceiling",
-      answer: answerOf(steps),
+      answer,
       steps,
       asks: asks.filter((a) => a.job === m.job),
-      error: state === "failed" && m.headline ? m.headline : undefined,
+      error,
     };
   });
 }

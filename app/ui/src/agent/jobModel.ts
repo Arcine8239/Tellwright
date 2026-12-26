@@ -36,7 +36,7 @@ export type JobStep = {
 };
 
 /** A job as the Jobs tab shows it: its row (whole when listed) and the asks waiting on it. */
-export type JobItem = Omit<JobRow, RowOnly> & Partial<Pick<JobRow, RowOnly>> & { asks: RequestRow[] };
+export type JobItem = Omit<JobRow, RowOnly | "can_reply"> & Partial<Pick<JobRow, RowOnly>> & { asks: RequestRow[]; can_reply?: boolean };
 
 /** Jobs that need the user: an approval waiting, or paused at the $2 ceiling ("ceiling"). */
 const NEEDS_YOU = new Set(["waiting", "ceiling"]);
@@ -67,6 +67,31 @@ export const isQuietStep = (s: JobStep) =>
   !s.wait_ms &&
   !s.answered_by &&
   s.decided?.auto !== false;
+
+/**
+ * A running job, seen live. `words`: the agent's latest line, or a later notice from the app (a browser
+ * being opened, an ending not accepted). `failed`: the last thing it did didn't work; `after`: and that
+ * came after the words. A thought and a change of model are neither.
+ */
+export function liveStep(steps: readonly JobStep[]): { words: string; failed: boolean; after: boolean } {
+  let words = "";
+  let failed: boolean | undefined;
+  let after = false;
+  for (let i = steps.length - 1; i >= 0 && !(words && failed !== undefined); i--) {
+    const s = steps[i];
+    if (s.kind === "reasoning" || s.kind === "route") continue;
+    if (s.kind === "text") {
+      words ||= shown(s.result_full ?? s.result_summary ?? s.title ?? "").trim();
+      continue;
+    }
+    if (failed !== undefined) continue;
+    // The user's no is theirs, not a step that didn't work (the sidecar's own words for it).
+    failed = s.status === "error" && !s.result_summary?.startsWith("The user said no");
+    after = !words;
+    if (!words && s.status === "info") words = shown(s.title).trim();
+  }
+  return { words, failed: failed ?? false, after };
+}
 
 /** "0.4 s", "38 s", "1 m 31 s", "6 m 02 s"; empty when unknown. */
 export function formatDuration(ms: number | null | undefined): string {

@@ -64,7 +64,7 @@ describe("modelName", () => {
 describe("jobsWithAsks: every waiting ask shows, under its job", () => {
   // A whole JobRow as t6-31-be's bindings have it (b2f64303: every field required), so the test
   // types the same rows the app gets.
-  const row = (id: string, status: string): JobRow => ({
+  const row = (id: string, status: string): JobRow => ({ ...({ can_reply: false } as { can_reply: boolean }),
     id,
     text: `job ${id}`,
     status,
@@ -163,7 +163,7 @@ describe("placeAsks: each ask at its own approval step (JobStep.request_id, Agen
 // vc-dfp-L3: a job's text and headline (the agent's words) show no hidden or direction controls.
 describe("jobsWithAsks: no hidden or direction controls in a job's words", () => {
   test("the job's text and headline are cleaned", () => {
-    const row: JobRow = {
+    const row: JobRow = { ...({ can_reply: false } as { can_reply: boolean }),
       id: "j1", text: "Pay \u202Emoc.knab", status: "done", created_at: "2026-12-01T09:00:00Z", due_at: null, late: false, cost_usd: 0,
       headline: "Paid \u202Emoc.knab", source: "voice", models: [], started_at: null, ended_at: null, input_tokens: 0, output_tokens: 0, seen: true, seen_at: null,
     };

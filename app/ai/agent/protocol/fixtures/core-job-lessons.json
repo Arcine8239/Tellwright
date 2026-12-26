@@ -1,0 +1,22 @@
+{
+  "type": "job",
+  "id": "j2",
+  "text": "book the small room",
+  "shortcuts": [],
+  "lessons": [
+    {
+      "id": 1,
+      "site": "rooms.example",
+      "shortcut": "rooms",
+      "problem": "The booking button was not on the first page",
+      "cause": "It moved under the calendar",
+      "worked": "Open the calendar first"
+    },
+    {
+      "id": 2,
+      "problem": "The browser was closed",
+      "cause": "It was not started",
+      "worked": "Start the browser first"
+    }
+  ]
+}

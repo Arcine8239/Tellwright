@@ -129,7 +129,7 @@ const emit = async (payload: Record<string, unknown>) => {
 describe("the Chat tab", () => {
   it("is first in the row, and the page still opens on Jobs without reading any chat", async () => {
     await open();
-    expect(tabs().map((b) => b.textContent)).toEqual(["Chat", "Jobs", "Scheduled", "Shortcuts"]);
+    expect(tabs().map((b) => b.textContent)).toEqual(["Chat", "Jobs", "Scheduled", "Shortcuts", "Lessons"]);
     expect(tab("Jobs").getAttribute("aria-selected")).toBe("true");
     expect(el.querySelector(".chat")).toBeNull();
     expect(h.impl.agentThreadsList).not.toHaveBeenCalled();

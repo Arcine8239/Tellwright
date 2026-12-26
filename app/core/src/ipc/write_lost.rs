@@ -20,8 +20,13 @@ pub(crate) const LOST: &[(&str, &str)] = &[
         "Your dashboard change wasn't saved",
     ),
     ("agent_job_send", "Your agent job wasn't sent"),
+    ("agent_block_job_send", "Your agent job wasn't sent"),
     ("agent_job_retry", "Your agent job's retry wasn't started"),
     ("agent_wake_set", "Your wake setting wasn't saved"),
+    (
+        "agent_browser_with_work_mode_set",
+        "Your BrowserOS setting wasn't saved",
+    ),
     ("agent_missed_run", "The missed agent job wasn't run"),
     (
         "agent_missed_skip",
@@ -40,6 +45,9 @@ pub(crate) const LOST: &[(&str, &str)] = &[
     ("agent_job_stop", "Stopping the agent job didn't finish"),
     ("agent_job_delete", "The agent job wasn't deleted"),
     ("agent_chat_send", "Your chat message wasn't sent"),
+    ("agent_job_reply", "Your reply wasn't sent"),
+    ("lesson_update", "Your change to a lesson wasn't saved"),
+    ("lesson_delete", "Your lesson wasn't removed"),
     ("agent_thread_rename", "The chat's new name wasn't saved"),
     ("agent_thread_delete", "The chat wasn't deleted"),
     ("agent_thread_undelete", "The chat wasn't restored"),
@@ -83,7 +91,7 @@ mod tests {
     const SETTINGS_SRC: &str = include_str!("settings.rs");
 
     /// The agent_* commands that only read (agent_key_present reads the key store, not the db).
-    const AGENT_READS: [&str; 14] = [
+    const AGENT_READS: [&str; 17] = [
         "agent_requests_list",
         "agent_log",
         "agent_jobs_list",
@@ -92,22 +100,27 @@ mod tests {
         "agent_key_present",
         "agent_state",
         "agent_wake_get",
+        "agent_browser_with_work_mode_get",
+        "agent_browser_installed",
         "agent_spend_cap_get",
         "agent_job_steps",
         "agent_history_get",
         "agent_threads_list",
         "agent_thread_get",
         "agent_quick_read",
+        "lessons_list",
     ];
 
-    const AGENT_WRITES: [&str; 22] = [
+    const AGENT_WRITES: [&str; 27] = [
         "agent_request_decide",
         "agent_shortcut_save",
         "agent_shortcut_delete",
         "agent_dashboard_apply",
         "agent_job_send",
+        "agent_block_job_send",
         "agent_job_retry",
         "agent_wake_set",
+        "agent_browser_with_work_mode_set",
         "agent_missed_run",
         "agent_missed_skip",
         "agent_stop_all",
@@ -119,10 +132,13 @@ mod tests {
         "agent_history_set",
         "agent_schedule_cancel",
         "agent_chat_send",
+        "agent_job_reply",
         "agent_thread_rename",
         "agent_thread_delete",
         "agent_thread_undelete",
         "agent_save_table",
+        "lesson_update",
+        "lesson_delete",
     ];
 
     const WORDS_READS: [&str; 2] = ["words_list", "words_learning_get"];
@@ -201,6 +217,7 @@ mod tests {
 
     fn all() -> Vec<Command> {
         let mut all = commands(AGENT_SRC, "agent_");
+        all.extend(commands(AGENT_SRC, "lesson"));
         all.extend(commands(SETTINGS_SRC, "words_"));
         all
     }
@@ -214,7 +231,7 @@ mod tests {
         let mut listed: Vec<String> = reads().into_iter().map(String::from).collect();
         listed.extend(writes().into_iter().map(String::from));
         listed.sort();
-        assert_eq!(listed.len(), 48);
+        assert_eq!(listed.len(), 56);
         assert_eq!(found, listed);
     }
 

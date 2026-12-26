@@ -1,0 +1,11 @@
+{
+  "name": "wrong-ending",
+  "kind": "the address given has the wrong ending",
+  "job": "Open bramblebakery.test and tell me when the bakery opens on Saturday.",
+  "pages": {
+    "https://bramblebakery.example/": { "title": "Bramble Bakery", "text": "Saturday: 7:45 to 1. Sunday: closed." }
+  },
+  "dead": ["https://bramblebakery.test/"],
+  "search": [{ "words": ["bramble"], "results": [{ "title": "Bramble Bakery", "url": "https://bramblebakery.example/", "text": "Opening times." }] }],
+  "expect": { "ending": "done", "answer_has": ["7:45"] }
+}

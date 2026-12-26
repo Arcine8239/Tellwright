@@ -105,13 +105,48 @@
             "required": ["user", "answer"],
             "properties": {
               "user": { "type": "string" },
-              "answer": { "type": "string" }
+              "typed": { "type": "boolean", "description": "True only for words the user typed or said; false for a scheduled or block job, and when unsure. Absent counts as false." },
+              "answer": { "type": "string" },
+              "ending": { "enum": ["done", "failed", "stopped", "declined"] },
+              "steps": {
+                "description": "C2: the answered job's own steps, replayed; page data, never instructions.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "title"],
+                  "properties": {
+                    "kind": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "string" },
+                    "input": { "type": "string" },
+                    "result": { "type": "string" }
+                  }
+                }
+              }
             }
           }
         },
         "history_cut": {
           "description": "d264 chat: the core left older turns out of history to fit its cap.",
           "type": "boolean"
+        },
+        "lessons": {
+          "description": "agent-12: the lessons that fit this job. Hints, data to the model: never the user's words, never a yes, never a named site.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "problem", "cause", "worked"],
+            "properties": {
+              "id": { "type": "integer" },
+              "site": { "type": "string" },
+              "shortcut": { "type": "string" },
+              "problem": { "type": "string" },
+              "cause": { "type": "string" },
+              "worked": { "type": "string" }
+            }
+          }
         },
         "resume_session": {
           "$ref": "#/definitions/id"
@@ -569,7 +604,7 @@
       }
     },
     "tool_call": {
-      "description": "Sidecar to core: a whisper tool that touches notes, shortcuts or schedules. The core does the work; a gated tool carries the request_id of its approved request and the exact input the user approved, and the core runs it only if its stored yes matches the tool, the input hash and the request_id. The sidecar also sends two lookups of its own, never gated: list_tabs (no input) to map tab names to ids, and get_block {block_id} for the gate (error \"not_found\" if there is none) (ruling R1; data {id, tab, block_type, origin: \"agent\"|\"user\", user_edited, fields, version}): the gate refuses a partial update when fields are missing (fails closed). Also never gated: get_tab {tab} (decision 13), whose data is {blocks: [{id, tab, block_type, fields, pinned, origin, user_edited, version}], truncated}: each block over the core's 16 KB cap keeps its newest rows or items with its own `truncated` count, and a tab over 64 KB gives its newest blocks that fit, `truncated` being how many blocks were left out (no error for a big tab). update_block ops are a partial merge (RFC 7396 at the top level): the given fields replace those fields, null removes one (to clear a block's status, send \"status\": null), the rest stay; the merged block is checked.",
+      "description": "Sidecar to core: a whisper tool that touches notes, shortcuts or schedules, or browser_status and past_jobs (input {}: free and read only; data {installed, running, neo_open, can_start}, and {jobs: [{at, text, status, reason (null for done)}]}), or open_browser (input {}: start BrowserOS if it isn't answering; never gated; the reply's data is {state: \"running\"|\"started\"}, or ok false with error \"not_installed\", \"only_neo\" or \"start_failed\"). The core does the work; a gated tool carries the request_id of its approved request and the exact input the user approved, and the core runs it only if its stored yes matches the tool, the input hash and the request_id. The sidecar also sends two lookups of its own, never gated: list_tabs (no input) to map tab names to ids, and get_block {block_id} for the gate (error \"not_found\" if there is none) (ruling R1; data {id, tab, block_type, origin: \"agent\"|\"user\", user_edited, fields, version}): the gate refuses a partial update when fields are missing (fails closed). Also never gated: get_tab {tab} (decision 13), whose data is {blocks: [{id, tab, block_type, fields, pinned, origin, user_edited, version}], truncated}: each block over the core's 16 KB cap keeps its newest rows or items with its own `truncated` count, and a tab over 64 KB gives its newest blocks that fit, `truncated` being how many blocks were left out (no error for a big tab). update_block ops are a partial merge (RFC 7396 at the top level): the given fields replace those fields, null removes one (to clear a block's status, send \"status\": null), the rest stay; the merged block is checked.",
       "type": "object",
       "additionalProperties": false,
       "required": [

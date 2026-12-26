@@ -89,6 +89,8 @@ describe("the timeline", () => {
       thinking("I'll read the booking page first.", toolUse(B("take_snapshot"), { page: 1 })),
       { content: [{ type: "text", text: "The page has a form." }, { type: "tool_use", name: W("route_to_sonnet"), input: { reason: "a form with several steps" } }], stop_reason: "tool_use" },
       toolUse(B("click"), { page: 1, element: 4 }),
+      // AI-13: a job that ends on a click has looked at what the click did.
+      toolUse(B("take_snapshot"), { page: 1 }),
       text("Opened the times for Friday."),
     ]);
     w.fb.page.url = PAGE_URL;
@@ -97,15 +99,16 @@ describe("the timeline", () => {
     sc.send(job("find a table for two at Sono"));
     await sc.waitFor(isType("done"));
     const s = steps(sc);
-    expect(s.map((x) => x.kind)).toEqual(["reasoning", "tool", "text", "route", "tool", "answer"]);
+    // B4: the first browser call moves the job to Sonnet, so its own request to move says nothing more.
+    expect(s.map((x) => x.kind)).toEqual(["reasoning", "tool", "route", "text", "tool", "tool", "answer"]);
     expect(s[0]).toMatchObject({ title: REASONING, thinking: "I'll read the booking page first.", model: HAIKU });
     expect(s[1]).toMatchObject({ title: "Read the page", status: "ok", decided: { auto: true, rule: "reading" } });
     expect(typeof s[1].duration_ms).toBe("number");
-    expect(s[2]).toMatchObject({ kind: "text", title: "The page has a form." });
-    expect(s[3]).toMatchObject({ kind: "route", title: 'Switched to Sonnet: "a form with several steps"' });
+    expect(s[2]).toMatchObject({ kind: "route", title: "Switched to Sonnet to use the browser" });
+    expect(s[3]).toMatchObject({ kind: "text", title: "The page has a form.", model: SONNET });
     // The #11 live findings (F3): the element as the page names it.
     expect(s[4]).toMatchObject({ title: 'Clicked "Show times"', decided: { auto: true, rule: "reversible_click" }, model: SONNET });
-    expect(s[5]).toMatchObject({ kind: "answer", title: "Opened the times for Friday." });
+    expect(s[6]).toMatchObject({ kind: "answer", title: "Opened the times for Friday." });
     // Every API turn's tokens land on one of its steps, priced for its model.
     const tokens = s.reduce((n, x) => n + (x.input_tokens ?? 0) + (x.output_tokens ?? 0), 0);
     expect(tokens).toBeGreaterThan(0);

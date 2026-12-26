@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { commands } from "@/bindings";
 import { cleanSummary } from "./text";
 
@@ -54,3 +55,20 @@ export const wakeGet = () => commands.agentWakeGet().catch(caught);
 export const wakeSet = (on: boolean) => commands.agentWakeSet(on).catch(caught);
 export const missedRun = (scheduleId: number) => commands.agentMissedRun(scheduleId).catch(caught);
 export const missedSkip = (scheduleId: number) => commands.agentMissedSkip(scheduleId).catch(caught);
+
+// "Open BrowserOS with work mode". Called by name until the generated bindings carry these, as
+// quickData does.
+
+/** Whether the switch is on; null when BrowserOS isn't installed or the core can't say. */
+export async function openBrowserGet(): Promise<boolean | null> {
+  try {
+    if ((await invoke<boolean>("agent_browser_installed")) !== true) return null;
+    const on = await invoke<boolean>("agent_browser_with_work_mode_get");
+    return typeof on === "boolean" ? on : null;
+  } catch {
+    return null;
+  }
+}
+
+export const openBrowserSet = (on: boolean) =>
+  invoke("agent_browser_with_work_mode_set", { on }).then(() => ({ status: "ok" as const }), caught);

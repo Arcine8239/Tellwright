@@ -4,8 +4,10 @@ import type { RequestRow } from "@/bindings";
 import { Button, EmptyState } from "../../design/primitives";
 import { Line } from "../../design/line/Line";
 import { AnswerMarkdown } from "../AnswerMarkdown";
-import { StepRow } from "../Jobs";
+import { LiveStep, StepRow } from "../Jobs";
 import { placeAsks, type JobStep } from "../jobModel";
+import { LearnedLines, useLessons } from "../Lessons";
+import type { Lesson } from "../lessonsApi";
 import { ChatTable } from "./ChatTable";
 import { parseAnswer } from "./pipeTable";
 import "./chat.css";
@@ -49,6 +51,8 @@ export interface ChatThreadProps {
 export function ChatThread({ title, turns, renderAsk, onRetry, onContinue, onStop, onSaveCsv, onSaveNote, copyBlocked, ceiling, onNew }: ChatThreadProps) {
   const { t } = useTranslation();
   const last = turns[turns.length - 1];
+  // One read of the lessons for the whole thread, again when a turn's job changes.
+  const learned = useLessons(turns.map((x) => `${x.id}:${x.state}`).join());
   const status = last?.state === "waiting" ? t("agent.chat.thread.needsYou") : last?.state === "working" ? t("agent.chat.thread.working") : "";
 
   return (
@@ -75,6 +79,8 @@ export function ChatThread({ title, turns, renderAsk, onRetry, onContinue, onSto
               onSaveCsv={onSaveCsv}
               onSaveNote={onSaveNote}
               copyBlocked={copyBlocked}
+              lessons={learned.rows.filter((l) => l.job === turn.id)}
+              reloadLessons={learned.reload}
             />
           ))}
         </div>
@@ -103,8 +109,13 @@ function Turn({
   copyBlocked,
   onContinue,
   onStop,
+  lessons,
+  reloadLessons,
 }: Pick<ChatThreadProps, "renderAsk" | "onRetry" | "onContinue" | "onStop" | "onSaveCsv" | "onSaveNote" | "copyBlocked"> & {
   turn: ChatTurn;
+  /** What this turn's job learned. */
+  lessons: Lesson[];
+  reloadLessons: () => void;
 }) {
   const { t } = useTranslation();
   const foldId = useId();
@@ -158,6 +169,8 @@ function Turn({
             {t("agent.chat.thread.workingOnIt")}
           </p>
         )}
+        {/* While it works, what it is doing is seen without opening the steps. */}
+        {turn.state === "working" && <LiveStep steps={turn.steps} />}
         {body}
         {turn.state === "stopped" && <p className="th-note">{t("agent.chat.thread.stopped")}</p>}
         {turn.paused && (
@@ -214,6 +227,7 @@ function Turn({
           </section>
         )}
         {answered.length > 0 && cards(answered)}
+        <LearnedLines rows={lessons} reload={reloadLessons} />
       </article>
     </>
   );

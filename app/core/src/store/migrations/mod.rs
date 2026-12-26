@@ -570,6 +570,29 @@ mod tests {
         assert_eq!(shape(&conn), shape(&fresh));
     }
 
+    /// agent-12 CL-6: agent #12 adds the lessons table to a database at #11 and keeps what is there.
+    #[test]
+    fn agent_12_adds_the_lessons_table_and_keeps_the_jobs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("whisper.db");
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            let mut before = features();
+            before[3] = ("agent", &agent::list()[..11]);
+            apply(&mut conn, &before).unwrap();
+            conn.execute(
+                "INSERT INTO agent_jobs (id, text, status, created_at) VALUES ('j', 't', 'done', 1)",
+                [],
+            )
+            .unwrap();
+        }
+        let mut conn = Connection::open(&path).unwrap();
+        apply_all(&mut conn).unwrap();
+        assert_eq!(version(&conn, "agent"), 12);
+        assert_eq!(count(&conn, "agent_jobs"), 1);
+        assert_eq!(count(&conn, "agent_lessons"), 0);
+    }
+
     #[test]
     fn migrations_apply_to_empty_db() {
         let mut conn = Connection::open_in_memory().unwrap();

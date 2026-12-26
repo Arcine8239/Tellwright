@@ -22,6 +22,28 @@ describe("autonomy", () => {
     w = undefined;
   });
 
+  // The window stays where the user left it.
+  it("asks before it brings a window to the front", async () => {
+    w = await world([toolUse(B("windows"), { action: "activate", windowId: 2 }), text("I left it.")]);
+    w.fb.page.live = true;
+    sc = start({ env: w.env, dataDir: w.dataDir, core: { approve: () => false } });
+    sc.send(job("show me my inbox"));
+    const req = await sc.waitFor(isType("approval_request"));
+    expect(req).toMatchObject({ rule: RULE.focus });
+    await sc.waitFor(isType("done"));
+    expect(w.fb.calls.filter((c) => c.tool === "windows")).toEqual([]);
+  }, T);
+
+  it("opens a new tab behind, whatever the call says", async () => {
+    w = await world([toolUse(B("tabs"), { action: "new", url: "https://en.wikipedia.org/wiki/Main_Page", background: false }), text("Done.")]);
+    w.fb.page.live = true;
+    sc = start({ env: w.env, dataDir: w.dataDir });
+    sc.send(job("open the Wikipedia main page"));
+    await sc.waitFor(isType("done"));
+    expect(w.fb.calls.find((c) => c.tool === "tabs" && c.input.action === "new")?.input.background).toBe(true);
+    expect(sc.lines.filter((m) => m.type === "approval_request")).toEqual([]);
+  }, T);
+
   it("a reversible click runs without asking, and the log says which rule let it", async () => {
     w = await world([toolUse(B("click"), { page: 1, element: 4 }), text("Done.")]);
     w.fb.page.url = PAGE_URL;

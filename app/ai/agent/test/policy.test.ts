@@ -1348,8 +1348,9 @@ describe("the live BrowserOS tools", () => {
   it("windows and tab groups work like tabs", () => {
     const c = ctx();
     expect(browserVerdict(B("windows"), { action: "list" }, view(snap()), c).kind).toBe("free");
-    expect(browserVerdict(B("windows"), { action: "activate", windowId: 2 }, view(snap()), c).kind).toBe("free");
-    expect(browserVerdict(B("windows"), { action: "create" }, view(snap()), c).kind).toBe("free");
+    // What would take the user's focus asks first.
+    for (const [tool, input] of [["windows", { action: "activate", windowId: 2 }], ["windows", { action: "create" }], ["show_page", { page: 3 }], ["move_page", { page: 3, activate: true }]] as const)
+      expect(browserVerdict(B(tool), input, view(snap()), c), tool).toEqual({ kind: "ask", rule: RULE.focus });
     expect(browserVerdict(B("windows"), { action: "close", windowId: 2 }, view(snap()), c)).toEqual({ kind: "ask", rule: RULE.deletes });
     c.opened.windows.add(2);
     expect(browserVerdict(B("windows"), { action: "close", windowId: 2 }, view(snap()), c).kind).toBe("free");

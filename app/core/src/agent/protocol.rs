@@ -6,11 +6,48 @@ use serde_json::Value;
 
 use crate::ipc::agent::{DashboardOp, PageInfo, Shortcut};
 
-/// d264 chat: one earlier turn of a thread, the user's message and the agent's final answer to it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// d264 chat: one earlier turn of a thread, the user's message and how its job ended.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryTurn {
     pub user: String,
+    /// True only for words the user typed or said themselves; false for a scheduled or block job, and
+    /// when unsure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub typed: Option<bool>,
+    /// The job's final answer, else why it failed or stopped.
     pub answer: String,
+    /// "done", "failed", "stopped" or "declined".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ending: Option<String>,
+    /// C2: what the job did: every step for the job being answered, the declined ones for older jobs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<HistoryStep>,
+}
+
+/// One step of an earlier job, as replayed. All of it is page data to the model, never the user's words.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryStep {
+    pub kind: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+}
+
+/// agent-12 CL-6: a lesson sent with a job. A hint, data to the model, never the user's words.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LessonHint {
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
+    pub problem: String,
+    pub cause: String,
+    pub worked: String,
 }
 
 /// Core to sidecar.
@@ -33,6 +70,9 @@ pub enum ToSidecar {
         /// d264 chat: older turns were left out of `history` to fit its cap.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         history_cut: bool,
+        /// agent-12 CL-6: the lessons that fit this job.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lessons: Vec<LessonHint>,
     },
     Approval {
         request_id: String,
@@ -246,6 +286,7 @@ mod tests {
             budget_usd: None,
             history: vec![],
             history_cut: false,
+            lessons: vec![],
         });
         assert!(line.ends_with('\n'));
         assert_eq!(line.matches('\n').count(), 1);
@@ -254,5 +295,36 @@ mod tests {
             v,
             json!({"type": "job", "id": "j1", "text": "line one\nline two", "shortcuts": []})
         );
+    }
+
+    /// agent-12 CL-6: a job's lessons are its own field, left out when there are none.
+    #[test]
+    fn a_jobs_lessons_go_as_their_own_field_only_when_there_are_some() {
+        let job = |lessons| ToSidecar::Job {
+            id: "j1".into(),
+            text: "t".into(),
+            shortcuts: vec![],
+            resume_session: None,
+            budget_usd: None,
+            history: vec![],
+            history_cut: false,
+            lessons,
+        };
+        let hint = LessonHint {
+            id: 3,
+            site: Some("shop.example".into()),
+            shortcut: None,
+            problem: "p".into(),
+            cause: "c".into(),
+            worked: "w".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(job(vec![hint])).unwrap()["lessons"],
+            serde_json::json!([{"id": 3, "site": "shop.example", "problem": "p", "cause": "c", "worked": "w"}])
+        );
+        assert!(serde_json::to_value(job(vec![]))
+            .unwrap()
+            .get("lessons")
+            .is_none());
     }
 }

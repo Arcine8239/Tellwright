@@ -1,7 +1,7 @@
 {
   "name": "whisper-agent",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Tellwright's agent sidecar (G3-AGENT): the Claude Agent SDK behind an approval gate.",
   "type": "module",
   "main": "src/main.ts",

@@ -50,6 +50,7 @@ afterEach(() => {
 });
 
 const job: JobRow = {
+  ...({ can_reply: false } as { can_reply: boolean }),
   id: "j9",
   text: "Compare three flights",
   status: "not_responding",

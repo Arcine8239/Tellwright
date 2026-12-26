@@ -536,12 +536,13 @@ describe("the gate", () => {
     expect(tools(w.fb)).not.toContain("click");
   }, T);
 
-  it("login_prompt_stops", async () => {
+  // B+5: a sign-in page refuses the call; the job goes on, and no card ever shows.
+  it("login_prompt_refuses", async () => {
     w = await world([toolUse(B("take_snapshot"), { page: 1 }), toolUse(B("fill"), { page: 1, element: 3, text: "hunter2" })]);
     w.fb.page.snapshot = 'RootWebArea "Sign in"\n  [3] textbox "Password"';
     go().send(job("log in to orchard"));
-    const err = await sc!.waitFor(isType("error"));
-    expect(err.message).toContain("needs your sign-in");
+    await sc!.waitFor(isType("done"));
+    expect(resultText(results(w.stub.turns.at(-1)!).at(-1))).toContain("the page asks for a sign-in");
     expect(of(sc!, "approval_request")).toEqual([]);
     expect(tools(w.fb)).not.toContain("fill");
   }, T);
@@ -1410,12 +1411,13 @@ describe("environment and secrets", () => {
       await sc!.waitFor(isType("done"));
       sc!.end();
       await sc!.done;
-      // An error path too: BrowserOS not reachable.
+      // An error path too: BrowserOS not reachable (A4: the job still runs), and the API refuses the request.
+      w.stub.play(Array.from({ length: 30 }, () => ({ content: [], status: 400 })));
       const raw = [...sc!.raw];
       w.env.BROWSEROS_MCP_URL = "http://127.0.0.1:9/mcp";
       go().send(job("look"));
       const err = await sc!.waitFor(isType("error"));
-      expect(err.message).toMatch(/BrowserOS/);
+      expect(err.message).toBeTruthy();
       for (const line of [...raw, ...sc!.raw, ...errs]) {
         expect(line.includes(KEY), "a line carries the key").toBe(false);
         expect(line.includes(w.token), "a line carries the token").toBe(false);

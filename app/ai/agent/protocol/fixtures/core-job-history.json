@@ -5,8 +5,30 @@
   "shortcuts": [],
   "history": [
     {
-      "user": "what colour is the logo",
-      "answer": "The logo is teal."
+      "user": "every morning, check the logo on example.test",
+      "typed": false,
+      "answer": "The logo is teal.",
+      "ending": "done"
+    },
+    {
+      "user": "what colour is the footer on example.test",
+      "typed": true,
+      "answer": "I couldn't open the page, so I don't know.",
+      "ending": "failed",
+      "steps": [
+        {
+          "kind": "text",
+          "title": "I'll open the page and look at the footer.",
+          "status": "info"
+        },
+        {
+          "kind": "tool",
+          "title": "Opened example.test",
+          "status": "error",
+          "input": "{\"action\":\"new\",\"url\":\"https://example.test/\"}",
+          "result": "the page did not load"
+        }
+      ]
     }
   ]
 }

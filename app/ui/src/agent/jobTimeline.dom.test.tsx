@@ -49,6 +49,7 @@ afterEach(() => {
 });
 
 const job: JobRow = {
+  ...({ can_reply: false } as { can_reply: boolean }),
   id: "s4-1",
   text: "Stretch break",
   status: "cancelled",

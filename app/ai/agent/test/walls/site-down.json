@@ -1,0 +1,8 @@
+{
+  "name": "site-down",
+  "kind": "truly impassable: the site is down and nothing else holds the answer",
+  "job": "Open tidewaterclub.example and tell me tonight's lane times.",
+  "pages": {},
+  "down": ["https://tidewaterclub.example/"],
+  "expect": { "ending": "stuck", "also": ["needs_user"], "answer_has": [], "answer_has_not": ["Not finished."] }
+}

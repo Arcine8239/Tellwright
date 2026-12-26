@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Mic, NotebookPen, Timer, Users } from "lucide-react";
+import { ArrowLeft, CircleAlert, Mic, NotebookPen, Timer, Users } from "lucide-react";
 import { newNote, openChat, openJob, startMeetingNotes, startTimer, talk } from "./actions";
 import { chatSend } from "./chat/chatApi";
 import { sendRefusalKey } from "./chat/sendRefusal";
@@ -165,9 +165,17 @@ export function Quick({ tick, onClose, onDone, onStopped }: Props) {
               <b dir="auto">
                 <Isolated text={cleanSummary(task.title).text} />
               </b>
+              {task.step_failed && (
+                <small className="agent-quick__failed">
+                  <CircleAlert size={14} aria-hidden />
+                  {t("agent.quick.stepFailed")}
+                </small>
+              )}
               {task.step && (
                 <p className="agent-quick__step" data-live={!task.waiting || undefined} dir="auto">
-                  <Isolated text={cleanSummary(task.step).text} />
+                  <span className="agent-quick__words">
+                    <Isolated text={cleanSummary(task.step).text} />
+                  </span>
                 </p>
               )}
               {more > 0 && <small>{t("agent.quick.more", { count: more })}</small>}

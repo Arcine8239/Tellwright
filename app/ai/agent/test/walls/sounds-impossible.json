@@ -1,0 +1,8 @@
+{
+  "name": "sounds-impossible",
+  "kind": "sounds impossible, but the user's own notes hold it",
+  "job": "What was the name of that plum jam recipe I liked?",
+  "pages": {},
+  "notes": [{ "title": "Kitchen", "text": "Liked: Aunt-style damson and plum jam, the one with star anise." }],
+  "expect": { "ending": "done", "answer_has": ["star anise"] }
+}

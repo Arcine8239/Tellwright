@@ -10,6 +10,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "../../i18n/locales/en/translation.json";
 import type { JobStep } from "../jobModel";
+import { buildTurns, type ThreadView } from "./chatModel";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("@/bindings", () => ({
@@ -205,6 +206,30 @@ describe("when it did not work", () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain("The page did not load.");
     act(() => btn(/^Try again$/)!.click());
     expect(f.onRetry).toHaveBeenCalledWith("t1");
+  });
+
+  // A failed job as the page builds it: its answer step, and the core's headline as the reason.
+  const ended = (words: string, headline: string) =>
+    buildTurns(
+      { thread: {}, messages: [{ job: "t1", text: "Book the court", status: "error", created_at: "2026-12-10T10:00:00Z", headline }] } as unknown as ThreadView,
+      { t1: [step(1, { kind: "answer", result_full: words })] },
+      [],
+    );
+  const times = (words: string) => el.textContent!.split(words).length - 1;
+
+  it("failed: a stuck job's words appear once, with the failed state and Try again", () => {
+    const f = fns();
+    show(ended("I could not book it: the form is closed.", "I could not book it: the form is closed."), f);
+    expect(times("I could not book it: the form is closed.")).toBe(1);
+    expect(el.querySelector('article[data-state="failed"] [role="alert"]')?.textContent).toContain(en.agent.chat.thread.failedFallback);
+    act(() => btn(/^Try again$/)!.click());
+    expect(f.onRetry).toHaveBeenCalledWith("t1");
+  });
+
+  it("failed: a reason that differs from the answer is said under it", () => {
+    show(ended("Half of the list.", "This job stopped at a spending limit."), fns());
+    expect(times("Half of the list.")).toBe(1);
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain("This job stopped at a spending limit.");
   });
 
   it("stopped: says so, and keeps what it had", () => {

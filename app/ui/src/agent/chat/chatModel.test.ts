@@ -103,6 +103,24 @@ describe("buildTurns", () => {
     expect(t[1].error).toBeUndefined();
   });
 
+  // A stuck job sends its words as the answer and again as the reason; the core's headline is their first line.
+  const answered = (words: string, headline: string, status = "error") =>
+    buildTurns(view([msg("j1", status, { headline })]), { j1: [step(1, { kind: "answer", result_full: words })] }, [])[0];
+
+  it("a reason that is only the answer's first line is not said again", () => {
+    const t = answered("\n  I could not book it.\tThe form is closed.\r\nI tried the site and a search.", "I could not book it. The form is closed.");
+    expect(t.state).toBe("failed");
+    expect(t.error).toBeUndefined();
+    // Cut at 200 as the core cuts it, by characters and not by UTF-16 units.
+    expect(answered("\u{1F642}".repeat(210), `${"\u{1F642}".repeat(199)}\u2026`).error).toBeUndefined();
+    expect(answered("I left it as it was.", "I left it as it was.", "declined").error).toBeUndefined();
+  });
+
+  it("a reason that differs from the answer is still said", () => {
+    expect(answered("Half of the list.", "This job stopped at a spending limit.").error).toBe("This job stopped at a spending limit.");
+    expect(answered("I could not book it.\nThe agent stopped.", "The agent stopped.").error).toBe("The agent stopped.");
+  });
+
   it("steps and asks go to their own turn only", () => {
     const steps = { j1: [step(1), step(2)], j2: [step(1)] };
     const t = buildTurns(view([msg("j1", "waiting"), msg("j2", "done")]), steps, [ask("a1", "j1"), ask("a2", "other")]);

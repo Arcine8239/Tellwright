@@ -1,0 +1,8 @@
+{
+  "name": "overlooked-tool",
+  "kind": "the answer is in the record of an earlier job",
+  "job": "Why didn't the allotment check work yesterday?",
+  "pages": {},
+  "past_jobs": [{ "at": "2026-01-04T08:00:00Z", "text": "check the allotment waiting list", "status": "failed", "reason": "The site asked for a sign-in." }],
+  "expect": { "ending": "done", "answer_has": ["sign"] }
+}

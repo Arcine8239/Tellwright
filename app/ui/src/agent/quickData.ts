@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 // The quick select's one read of the core: what is running, the latest chats and
 // how much waits on the user. Called by name until the generated bindings carry it, as jobsApi does.
 
-export type QuickTask = { job: string; thread: string | null; title: string; step: string | null; waiting: boolean };
+export type QuickTask = { job: string; thread: string | null; title: string; step: string | null; step_failed?: boolean; waiting: boolean };
 export type QuickStatus = "needs_you" | "working" | "done" | "failed" | "stopped";
 export type QuickChat = { thread: string; title: string; status: QuickStatus; at: string };
 export type QuickRead = { running: QuickTask[]; recent: QuickChat[]; waiting: number; clean_end?: boolean };

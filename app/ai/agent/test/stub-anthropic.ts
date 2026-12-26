@@ -9,7 +9,7 @@ export type Block =
   | { type: "tool_use"; id?: string; name: string; input: Record<string, unknown> };
 
 // usage: the tokens the reply reports (vb-hunt-a-M1: a turn that costs more than its run's budget).
-export type Reply = { content: Block[]; stop_reason?: "end_turn" | "tool_use"; usage?: { input_tokens?: number; output_tokens?: number } };
+export type Reply = { content: Block[]; stop_reason?: "end_turn" | "tool_use"; usage?: { input_tokens?: number; output_tokens?: number }; status?: number };
 
 export type MessagesRequest = {
   model: string;
@@ -107,6 +107,10 @@ export async function startStub(steps: Step[] = []): Promise<Stub> {
 }
 
 function send(res: import("node:http").ServerResponse, req: MessagesRequest, reply: Reply): { id: string; name: string }[] {
+  if (reply.status) {
+    res.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "stub" } }));
+    return [];
+  }
   const id = `msg_stub_${++idCounter}`;
   const content = reply.content.map((b) => (b.type === "tool_use" ? { ...b, id: b.id ?? `toolu_stub_${++idCounter}` } : b));
   const stop_reason = reply.stop_reason ?? (content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn");

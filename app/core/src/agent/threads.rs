@@ -1,7 +1,7 @@
 //! d264 chat: a chat is a thread of jobs. A message is one ordinary job that knows its thread
 //! (`agent_jobs.thread_id`, written by the same INSERT that makes the job, so nothing can start the job
 //! before its thread is known). A thread has one job in flight at a time; its earlier turns for the
-//! model are the answers of its Done jobs only. Deleting a chat is a mark first (30 seconds to undo),
+//! model are its ended jobs, each with how it ended. Deleting a chat is a mark first (30 seconds to undo),
 //! then its jobs go through `Host::delete_job` and the thread row with them.
 
 use chrono::{DateTime, Utc};
@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use super::approvals::{ms, rfc3339};
 use super::jobs::{self, status};
-use super::protocol::HistoryTurn;
+use super::protocol::{HistoryStep, HistoryTurn};
 use crate::ipc::agent::{ThreadMessage, ThreadRow, ThreadView};
 
 /// How long a deleted chat can be brought back.
@@ -28,6 +28,8 @@ pub enum ThreadError {
     Missing,
     /// A job of the chat is still in flight: the next message waits for it.
     Busy,
+    /// A reply to a job the chat has gone on from.
+    Past,
     /// The store failed.
     Storage(String),
 }
@@ -37,6 +39,7 @@ impl std::fmt::Display for ThreadError {
         match self {
             Self::Missing => write!(f, "That chat isn't there any more."),
             Self::Busy => write!(f, "That chat is still working on your last message."),
+            Self::Past => write!(f, "That chat has gone on since. Reply at its end."),
             Self::Storage(e) => write!(f, "{e}"),
         }
     }
@@ -130,6 +133,89 @@ pub fn send(
     )
     .map_err(storage)?;
     tx.commit().map_err(storage)
+}
+
+/// CL-3: a reply to the ended job `answered`: a new job `job` in its chat. A job without a chat gets
+/// `new_thread`, holding both. Returns the chat. Refused (nothing written) for a job that has not ended,
+/// one its chat has gone on from, and an unknown job or deleted chat.
+pub fn reply(
+    conn: &Connection,
+    answered: &str,
+    new_thread: &str,
+    job: &str,
+    text: &str,
+    now: DateTime<Utc>,
+) -> Result<String, ThreadError> {
+    let tx = begin(conn)?;
+    let (was, ended_as, thread, created): (String, String, Option<String>, i64) = tx
+        .query_row(
+            "SELECT text, status, thread_id, created_at FROM agent_jobs WHERE id = ?1",
+            [answered],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or(ThreadError::Missing)?;
+    if ![
+        status::DONE,
+        status::ERROR,
+        status::CANCELLED,
+        status::DECLINED,
+    ]
+    .contains(&ended_as.as_str())
+    {
+        return Err(ThreadError::Busy);
+    }
+    let thread = match thread {
+        Some(t) => {
+            let there: i64 = tx
+                .query_row(
+                    "SELECT count(*) FROM agent_threads WHERE id = ?1 AND deleted_at IS NULL",
+                    [&t],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            if there == 0 {
+                return Err(ThreadError::Missing);
+            }
+            if busy(&tx, &t).map_err(storage)? {
+                return Err(ThreadError::Busy);
+            }
+            let last: String = tx
+                .query_row(
+                    "SELECT id FROM agent_jobs WHERE thread_id = ?1
+                     ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    [&t],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            if last != answered {
+                return Err(ThreadError::Past);
+            }
+            t
+        }
+        None => {
+            tx.execute(
+                "INSERT INTO agent_threads (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)",
+                rusqlite::params![new_thread, title_from(&was), created],
+            )
+            .map_err(storage)?;
+            tx.execute(
+                "UPDATE agent_jobs SET thread_id = ?2 WHERE id = ?1",
+                [answered, new_thread],
+            )
+            .map_err(storage)?;
+            new_thread.to_string()
+        }
+    };
+    jobs::create_in_thread(&tx, job, text, &thread, now).map_err(storage)?;
+    tx.execute(
+        "UPDATE agent_threads SET updated_at = ?2 WHERE id = ?1",
+        rusqlite::params![thread, ms(now)],
+    )
+    .map_err(storage)?;
+    tx.commit().map_err(storage)?;
+    Ok(thread)
 }
 
 /// A job of the chat has not ended.
@@ -283,10 +369,11 @@ pub fn remove(conn: &Connection, thread: &str) -> anyhow::Result<bool> {
     )? == 1)
 }
 
-/// What the model is shown of the chat so far, for the job `before_job`: the Done jobs of the chat that
-/// came before it, oldest first, each as the user's message and the job's final answer. Jobs that did not
-/// end well (error, cancelled, declined, still running), jobs of other chats and answers that are gone
-/// (not stored, or dropped for size) are left out. An unknown `before_job` means every job of the chat.
+/// What the model is shown of the chat so far, for the job `before_job`: the ended jobs of the chat that
+/// came before it, oldest first, each as the user's message, the job's final answer (else why it ended)
+/// and how it ended. The newest of them, the job being answered, brings all it did; older ones bring the
+/// calls the user declined. Jobs still in flight and jobs of other chats are left out, as is a finished
+/// job with nothing to tell (its answer gone). An unknown `before_job` means every job of the chat.
 /// Not yet cut to the history budget (`history::cap`).
 pub fn history(
     conn: &Connection,
@@ -301,32 +388,107 @@ pub fn history(
         )
         .optional()?;
     let (at, row) = before.unwrap_or((i64::MAX, i64::MAX));
+    struct Earlier {
+        id: String,
+        text: String,
+        status: String,
+        source: String,
+        headline: Option<String>,
+        answer: Option<String>,
+    }
     let mut stmt = conn.prepare(
-        "SELECT j.text,
+        "SELECT j.id, j.text, j.status, j.source, j.headline,
                 (SELECT s.result_full FROM agent_steps s
                  WHERE s.job = j.id AND s.kind = 'answer' ORDER BY s.seq DESC LIMIT 1)
          FROM agent_jobs j
-         WHERE j.thread_id = ?1 AND j.status = ?2
-           AND (j.created_at < ?3 OR (j.created_at = ?3 AND j.rowid < ?4))
+         WHERE j.thread_id = ?1 AND j.status IN (?2, ?3, ?4, ?5)
+           AND (j.created_at < ?6 OR (j.created_at = ?6 AND j.rowid < ?7))
          ORDER BY j.created_at, j.rowid",
     )?;
-    let turns = stmt
-        .query_map(rusqlite::params![thread, status::DONE, at, row], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
-        })?
+    let ended = stmt
+        .query_map(
+            rusqlite::params![
+                thread,
+                status::DONE,
+                status::ERROR,
+                status::CANCELLED,
+                status::DECLINED,
+                at,
+                row
+            ],
+            |r| {
+                Ok(Earlier {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    status: r.get(2)?,
+                    source: r.get(3)?,
+                    headline: r.get(4)?,
+                    answer: r.get(5)?,
+                })
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(turns
-        .into_iter()
-        .filter_map(|(user, answer)| {
-            let mut answer = answer?;
-            // The core's own line about left-out messages is not part of the reply (d268).
-            if let Some(rest) = answer.strip_prefix(super::history::CUT_LINE) {
-                answer = rest.trim_start().to_string();
-            }
-            (!answer.trim().is_empty() && !answer.starts_with("(dropped"))
-                .then_some(HistoryTurn { user, answer })
-        })
-        .collect())
+    let count = ended.len();
+    let mut turns = Vec::new();
+    for (n, job) in ended.into_iter().enumerate() {
+        let steps = replayed(conn, &job.id, n + 1 == count)?;
+        let ending = match job.status.as_str() {
+            status::DONE => "done",
+            status::ERROR => "failed",
+            status::CANCELLED => "stopped",
+            _ => "declined",
+        };
+        let answer = job
+            .answer
+            .map(|a| {
+                // The core's own line about left-out messages is not part of the reply (d268).
+                match a.strip_prefix(super::history::CUT_LINE) {
+                    Some(rest) => rest.trim_start().to_string(),
+                    None => a,
+                }
+            })
+            .filter(|a| !a.trim().is_empty() && !a.starts_with("(dropped"));
+        let answer = match answer {
+            Some(a) => a,
+            None if ending != "done" => job.headline.unwrap_or_default(),
+            None if !steps.is_empty() => String::new(),
+            None => continue,
+        };
+        turns.push(HistoryTurn {
+            user: job.text,
+            // A schedule's or a block's words are not the user's.
+            typed: Some(matches!(job.source.as_str(), "typed" | "voice")),
+            answer,
+            ending: Some(ending.into()),
+            steps,
+        });
+    }
+    Ok(turns)
+}
+
+/// The steps of an earlier job that are told again: what the agent said and did for the job being
+/// answered (`all`), else only the calls the user declined.
+fn replayed(conn: &Connection, job: &str, all: bool) -> anyhow::Result<Vec<HistoryStep>> {
+    let mut stmt = conn.prepare(
+        "SELECT kind, title, status, input_json, COALESCE(result_full, result_summary)
+         FROM agent_steps
+         WHERE job = ?1 AND kind IN ('text', 'tool', 'approval', 'error') AND (?2 OR status = 'denied')
+         ORDER BY seq",
+    )?;
+    let steps = stmt
+        .query_map(rusqlite::params![job, all], |r| {
+            Ok(HistoryStep {
+                kind: r.get(0)?,
+                title: r.get(1)?,
+                status: r.get(2)?,
+                input: r.get(3)?,
+                result: r
+                    .get::<_, Option<String>>(4)?
+                    .filter(|t| !t.starts_with("(dropped")),
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(steps)
 }
 
 #[cfg(test)]
@@ -702,34 +864,163 @@ mod tests {
         assert_eq!(
             history(&conn, "t1", "j3").unwrap(),
             vec![
-                HistoryTurn {
-                    user: "what is the date?".into(),
-                    answer: "It is the 3rd.".into()
-                },
-                HistoryTurn {
-                    user: "and tomorrow?".into(),
-                    answer: "The 4th.".into()
-                },
+                done("what is the date?", "It is the 3rd."),
+                done("and tomorrow?", "The 4th."),
             ]
         );
     }
 
+    fn done(user: &str, answer: &str) -> HistoryTurn {
+        HistoryTurn {
+            user: user.into(),
+            typed: Some(true),
+            answer: answer.into(),
+            ending: Some("done".into()),
+            steps: Vec::new(),
+        }
+    }
+
     #[test]
-    fn history_leaves_out_jobs_that_did_not_end_well() {
-        for st in [
-            status::ERROR,
-            status::CANCELLED,
-            status::DECLINED,
-            status::RUNNING,
-            status::QUEUED,
+    fn an_earlier_job_is_told_with_how_it_ended() {
+        for (st, ending) in [
+            (status::ERROR, "failed"),
+            (status::CANCELLED, "stopped"),
+            (status::DECLINED, "declined"),
         ] {
             let conn = db();
             start(&conn, "t1", "j1", "first", at(0)).unwrap();
-            finish(&conn, "j1", st, Some("an answer that must not be replayed"));
+            finish(&conn, "j1", st, None);
+            jobs::end(&conn, "j1", "The page didn't load.", at(1)).unwrap();
             // "j9" is no job: every job of the chat counts as earlier.
             let h = history(&conn, "t1", "j9").unwrap();
-            assert!(h.is_empty(), "{st}: {h:?}");
+            assert_eq!(
+                (h[0].answer.as_str(), h[0].ending.as_deref()),
+                ("The page didn't load.", Some(ending)),
+                "{st}"
+            );
         }
+        for st in [status::RUNNING, status::QUEUED] {
+            let conn = db();
+            start(&conn, "t1", "j1", "first", at(0)).unwrap();
+            finish(&conn, "j1", st, Some("not ended"));
+            assert!(history(&conn, "t1", "j9").unwrap().is_empty(), "{st}");
+        }
+    }
+
+    #[test]
+    fn only_the_users_own_words_are_typed() {
+        let conn = db();
+        for (n, source) in ["typed", "voice", "schedule", "block"].iter().enumerate() {
+            let job = format!("j{n}");
+            answered(&conn, "t1", &job, source, "ok", n as i64);
+            conn.execute(
+                "UPDATE agent_jobs SET source = ?2 WHERE id = ?1",
+                rusqlite::params![job, source],
+            )
+            .unwrap();
+        }
+        let typed: Vec<Option<bool>> = history(&conn, "t1", "j9")
+            .unwrap()
+            .iter()
+            .map(|t| t.typed)
+            .collect();
+        assert_eq!(typed, [Some(true), Some(true), Some(false), Some(false)]);
+    }
+
+    fn add_step(conn: &Connection, job: &str, kind: &str, title: &str, status: &str) {
+        let step = StepIn {
+            kind: kind.into(),
+            title: title.into(),
+            input: Some(format!("in {title}")),
+            result_full: Some(format!("out {title}")),
+            status: Some(status.into()),
+            ..Default::default()
+        };
+        steps::add(conn, job, &step, t0()).unwrap();
+    }
+
+    #[test]
+    fn the_job_being_answered_brings_its_steps_and_older_ones_only_what_was_declined() {
+        let conn = db();
+        answered(&conn, "t1", "j1", "first", "ok", 0);
+        add_step(&conn, "j1", "tool", "Opened the shop", "ok");
+        add_step(&conn, "j1", "approval", "Send the form", "denied");
+        send(&conn, "t1", "j2", "second", at(10)).unwrap();
+        add_step(&conn, "j2", "reasoning", "Thinking", "ok");
+        add_step(&conn, "j2", "text", "I'll press Download", "ok");
+        add_step(&conn, "j2", "tool", "Pressed Download", "error");
+        add_step(&conn, "j2", "route", "Model", "info");
+        finish(&conn, "j2", status::ERROR, None);
+        let h = history(&conn, "t1", "j9").unwrap();
+        let titles =
+            |n: usize| -> Vec<&str> { h[n].steps.iter().map(|s| s.title.as_str()).collect() };
+        assert_eq!(titles(0), ["Send the form"]);
+        assert_eq!(h[0].steps[0].status, "denied");
+        assert_eq!(titles(1), ["I'll press Download", "Pressed Download"]);
+        assert_eq!(
+            h[1].steps[1],
+            HistoryStep {
+                kind: "tool".into(),
+                title: "Pressed Download".into(),
+                status: "error".into(),
+                input: Some("in Pressed Download".into()),
+                result: Some("out Pressed Download".into()),
+            }
+        );
+    }
+
+    // ---- CL-3 replying to a job
+
+    #[test]
+    fn a_reply_to_a_job_without_a_chat_makes_one_holding_both() {
+        let conn = db();
+        jobs::create(&conn, "j1", "find the price list\nplease", at(0)).unwrap();
+        finish(&conn, "j1", status::ERROR, None);
+        let t = reply(&conn, "j1", "c9", "j2", "try the other page", at(10)).unwrap();
+        assert_eq!(t, "c9");
+        assert_eq!(thread_of(&conn, "j1").as_deref(), Some("c9"));
+        assert_eq!(thread_of(&conn, "j2").as_deref(), Some("c9"));
+        let v = get(&conn, "c9").unwrap().unwrap();
+        assert_eq!(v.thread.title, "find the price list");
+        let jobs: Vec<&str> = v.messages.iter().map(|m| m.job.as_str()).collect();
+        assert_eq!(jobs, ["j1", "j2"]);
+    }
+
+    #[test]
+    fn a_reply_in_a_chat_goes_to_that_chat() {
+        let conn = db();
+        answered(&conn, "t1", "j1", "first", "ok", 0);
+        assert_eq!(
+            reply(&conn, "j1", "unused", "j2", "more", at(10)),
+            Ok("t1".into())
+        );
+        assert_eq!(thread_of(&conn, "j2").as_deref(), Some("t1"));
+        assert_eq!(count(&conn, "agent_threads"), 1);
+    }
+
+    #[test]
+    fn a_reply_is_refused_in_flight_older_deleted_or_unknown_and_writes_nothing() {
+        let conn = db();
+        let no = |job: &str, why: ThreadError| {
+            let before = (count(&conn, "agent_jobs"), count(&conn, "agent_threads"));
+            assert_eq!(
+                reply(&conn, job, "c9", "new", "hi", at(50)),
+                Err(why),
+                "{job}"
+            );
+            assert_eq!(
+                (count(&conn, "agent_jobs"), count(&conn, "agent_threads")),
+                before
+            );
+        };
+        no("nope", ThreadError::Missing);
+        jobs::create(&conn, "q", "still queued", at(0)).unwrap();
+        no("q", ThreadError::Busy);
+        answered(&conn, "t1", "j1", "first", "ok", 1);
+        answered(&conn, "t1", "j2", "second", "ok", 2);
+        no("j1", ThreadError::Past);
+        mark_deleted(&conn, "t1", at(3)).unwrap();
+        no("j2", ThreadError::Missing);
     }
 
     #[test]
@@ -741,13 +1032,7 @@ mod tests {
         finish(&conn, "j3", status::DONE, Some("later answer"));
         send(&conn, "t1", "j4", "after", at(20)).unwrap();
         let h = history(&conn, "t1", "j3").unwrap();
-        assert_eq!(
-            h,
-            vec![HistoryTurn {
-                user: "mine".into(),
-                answer: "my answer".into()
-            }]
-        );
+        assert_eq!(h, vec![done("mine", "my answer")]);
     }
 
     #[test]

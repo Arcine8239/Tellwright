@@ -36,7 +36,8 @@ export async function attempt(what: string, run: () => Promise<unknown>): Promis
 
 export const hostActions: BlockHostActions = {
   // The agent's own approvals still apply to whatever the job does.
-  sendJob: (text) => attempt("send job", () => commands.agentJobSend(text)),
+  // As a block job: the block holds the text, so it is never taken for words the user typed.
+  sendJob: (text) => attempt("send job", () => commands.agentBlockJobSend(text)),
   // Blocks only pass http(s) links; anything else is refused here as well.
   openUrl: (url) =>
     /^https?:\/\//i.test(url) ? attempt("open link", () => openUrl(url)) : Promise.resolve(false),
@@ -68,7 +69,7 @@ export function retryJob(blockId: number, jobId: string): Promise<boolean> {
 /** Asks the agent to fetch a block's data again, naming the block by id (no text taken from the block). */
 export function refreshBlock(id: number): Promise<boolean> {
   return attempt("refresh block", () =>
-    commands.agentJobSend(`Refresh dashboard block ${id}: fetch its data again and update the block.`),
+    commands.agentBlockJobSend(`Refresh dashboard block ${id}: fetch its data again and update the block.`),
   );
 }
 

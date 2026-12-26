@@ -3,12 +3,14 @@
 
 pub mod approvals;
 pub mod blocks;
+pub mod browser_app;
 pub mod dashboard;
 pub mod history;
 pub mod host;
 pub mod icon;
 pub mod jobs;
 pub mod key;
+pub mod lessons;
 pub mod protocol;
 pub mod quick;
 pub mod repeat;
@@ -23,6 +25,7 @@ pub mod tools;
 
 use crate::ai_config::AiFeature;
 use anyhow::{anyhow, bail, Context as _};
+use browser_app::BrowserApp;
 use chrono::Utc;
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -72,6 +75,8 @@ pub struct AgentState {
     wanted: AtomicBool,
     /// Daylight: what the `agent-quick` event last carried.
     quick_sent: Mutex<Option<QuickRead>>,
+    /// BrowserOS on this PC. One, so work mode's start and a job's never both start it.
+    browser: Arc<BrowserApp>,
 }
 
 type ChoiceSource = Arc<dyn Fn() -> target::Running + Send + Sync>;
@@ -112,9 +117,13 @@ impl Default for AgentState {
             choice: saved_choice(),
             wanted: AtomicBool::new(false),
             quick_sent: Mutex::new(None),
+            browser: Arc::new(BrowserApp::system()),
         }
     }
 }
+
+/// A5: "Open BrowserOS with work mode" (default on).
+pub const BROWSER_SETTING: &str = "open_browser_with_work_mode";
 
 /// The main window's page for the agent (the tray's items and the keybind open it).
 pub const PAGE: &str = "agent";
@@ -180,11 +189,12 @@ impl Inner {
     /// The agent's state on `data` (its database, shared with the app's `Db`, the sidecar's
     /// `--data` and working folder, and its jobs' files) and `docs` (the notes folder). `at` and
     /// the first use (`with_any`, on `store::user_data_dir()`) both open here.
-    fn open(data: &Path, docs: &Path) -> anyhow::Result<Inner> {
+    fn open(data: &Path, docs: &Path, browser: Arc<BrowserApp>) -> anyhow::Result<Inner> {
         std::fs::create_dir_all(data).context("data folder")?;
         let conn = open_db(&data.join("whisper.db")).context("database")?;
         // The key is read at each start (`start_key`), not here.
         let mut host = Host::new(conn, docs.join("notes"), None).with_data(data);
+        host.set_browser(browser);
         // d305: before anything reads the chats; the wake loop opens this as Whisper starts.
         if let Err(e) = host.threads_purge_at_start(Utc::now()) {
             log::warn!("agent: removing deleted chats at start failed: {e}");
@@ -268,8 +278,9 @@ fn present(value: Option<&str>) -> bool {
 impl AgentState {
     /// An agent state on explicit folders (tests, and D1-RUNTIME if it wants to own the paths).
     pub fn at(data: &Path, docs: &Path) -> anyhow::Result<AgentState> {
+        let browser = Arc::new(BrowserApp::system());
         Ok(AgentState {
-            inner: Mutex::new(Some(Inner::open(data, docs)?)),
+            inner: Mutex::new(Some(Inner::open(data, docs, browser.clone())?)),
             run: AtomicU64::new(0),
             agent_dir: None,
             #[cfg(test)]
@@ -282,7 +293,18 @@ impl AgentState {
             choice: todays_choice(),
             wanted: AtomicBool::new(false),
             quick_sent: Mutex::new(None),
+            browser,
         })
+    }
+
+    /// Tests only: this browser instead of the PC's.
+    #[cfg(test)]
+    pub(crate) fn with_browser(mut self, browser: Arc<BrowserApp>) -> Self {
+        if let Ok(Some(inner)) = self.inner.get_mut() {
+            inner.host.set_browser(browser.clone());
+        }
+        self.browser = browser;
+        self
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Inner) -> T) -> Result<T, String> {
@@ -299,7 +321,8 @@ impl AgentState {
         if guard.is_none() {
             // d200: the one resolver, so a portable copy's agent stays in its portable folder.
             let data = crate::store::user_data_dir();
-            *guard = Some(Inner::open(&data, &crate::store::user_docs_dir())?);
+            let docs = crate::store::user_docs_dir();
+            *guard = Some(Inner::open(&data, &docs, self.browser.clone())?);
         }
         let inner = guard.as_mut().expect("opened above");
         let out = f(inner);
@@ -470,6 +493,14 @@ impl AgentState {
     ) -> anyhow::Result<(ChatSent, Vec<AgentEvent>)> {
         self.with_any(|i| {
             let (thread, job, events) = i.host.chat_send(thread, text, Utc::now())?;
+            Ok((ChatSent { thread, job }, events))
+        })
+    }
+
+    /// CL-3: a reply to an ended job (`Host::job_reply`).
+    pub fn job_reply(&self, job: &str, text: &str) -> anyhow::Result<(ChatSent, Vec<AgentEvent>)> {
+        self.with_any(|i| {
+            let (thread, job, events) = i.host.job_reply(job, text, Utc::now())?;
             Ok((ChatSent { thread, job }, events))
         })
     }
@@ -656,6 +687,9 @@ impl AgentState {
     pub fn set_work_mode<R: Runtime>(&self, app: &AppHandle<R>, on: bool) {
         self.wanted.store(on, Ordering::SeqCst);
         self.switch(app, on);
+        if on {
+            self.start_browser();
+        }
     }
 
     /// Starts or stops the sidecar.
@@ -1055,6 +1089,24 @@ impl AgentState {
         })
     }
 
+    /// agent-12 CL-6: the lessons, the one used last first.
+    pub fn lessons(&self) -> Result<Vec<crate::ipc::agent::Lesson>, String> {
+        self.with(|i| lessons::list(i.host.conn()).map_err(|e| e.to_string()))?
+    }
+
+    pub fn edit_lesson(&self, id: i64, text: crate::ipc::agent::LessonText) -> anyhow::Result<()> {
+        self.with_any(|i| lessons::edit(i.host.conn(), id, text, Utc::now()))
+    }
+
+    pub fn delete_lesson(&self, id: i64) -> anyhow::Result<()> {
+        self.with_any(|i| {
+            if !lessons::delete(i.host.conn(), id)? {
+                bail!("No such lesson.");
+            }
+            Ok(())
+        })
+    }
+
     /// t6-31: how long agent history is kept (None: always).
     pub fn history_days(&self) -> Result<Option<u32>, String> {
         self.with(|i| steps::history_days(i.host.conn()))
@@ -1124,6 +1176,33 @@ impl AgentState {
 
     pub fn set_wake_enabled(&self, on: bool) -> anyhow::Result<()> {
         self.with_any(|i| jobs::set_setting(i.host.conn(), WAKE_SETTING, on))
+    }
+
+    /// A5: whether work mode starts BrowserOS (default on).
+    pub fn browser_with_work_mode(&self) -> Result<bool, String> {
+        self.with(|i| jobs::setting(i.host.conn(), BROWSER_SETTING, true))
+    }
+
+    pub fn set_browser_with_work_mode(&self, on: bool) -> anyhow::Result<()> {
+        self.with_any(|i| jobs::set_setting(i.host.conn(), BROWSER_SETTING, on))
+    }
+
+    pub fn browser_installed(&self) -> bool {
+        self.browser.installed()
+    }
+
+    /// A1: starts BrowserOS beside work mode, on its own thread, so a slow or failed start never
+    /// holds up or stops work mode. None when the setting is off (or can't be read).
+    fn start_browser(&self) -> Option<std::thread::JoinHandle<()>> {
+        if !self.browser_with_work_mode().unwrap_or(false) {
+            return None;
+        }
+        let browser = self.browser.clone();
+        Some(std::thread::spawn(move || {
+            if let Err(why) = browser.open() {
+                log::info!("BrowserOS with work mode: {}", why.code());
+            }
+        }))
     }
 
     /// t6-30: a missed notice's Run now: one run queued now (a woken run picks it up with work mode
@@ -1306,6 +1385,7 @@ mod tests {
     }
 
     use super::*;
+    use crate::agent::browser_app::fake;
     use crate::ai_config::AiChoice;
     use crate::ipc::agent::AgentStatus;
     use serde_json::json;
@@ -1918,6 +1998,41 @@ mod tests {
         );
         app.state::<WorkMode>().deactivate();
         assert_eq!(s.state().unwrap().state, AgentStatus::Off);
+    }
+
+    /// A1, A5: work mode on starts BrowserOS; the setting turns that off.
+    #[test]
+    fn work_mode_on_starts_the_browser_unless_the_setting_is_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let empty = dir.path().join("no-agent");
+        std::fs::create_dir_all(&empty).unwrap();
+        let pc = fake::pc(&[("BrowserOS", "BrowserOS", r"C:\Apps\BrowserOS\Application")]);
+        let browser = Arc::new(BrowserApp::new(Box::new(pc.clone()), None));
+        let app = mock_app();
+        app.manage(work_mode());
+        app.manage(
+            AgentState::at(&dir.path().join("data"), &dir.path().join("docs"))
+                .unwrap()
+                .with_agent_dir(&empty)
+                .with_browser(browser),
+        );
+        wire(app.handle());
+        let s = app.state::<AgentState>();
+        assert!(s.browser_installed());
+        assert!(s.browser_with_work_mode().unwrap(), "on by default");
+
+        s.set_browser_with_work_mode(false).unwrap();
+        assert!(s.start_browser().is_none());
+        s.set_browser_with_work_mode(true).unwrap();
+        assert!(fake::started(&pc).is_empty());
+
+        app.state::<WorkMode>().activate();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while fake::started(&pc).is_empty() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(fake::started(&pc).len(), 1);
+        app.state::<WorkMode>().deactivate();
     }
 
     /// A mock app wired as setup wires it, with the fake sidecar (no key, no network, no BrowserOS)

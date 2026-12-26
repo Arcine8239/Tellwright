@@ -78,8 +78,8 @@ test.describe("cross-screen A", () => {
     await openApp(page, AGENT);
     await goSection(page, "Agent");
     const tabs = page.getByRole("tab");
-    await expect(tabs).toHaveCount(4);
-    // As a longer translation or larger text would: the row narrower than the four tabs.
+    await expect(tabs).toHaveCount(5);
+    // As a longer translation or larger text would: the row narrower than the tabs side by side.
     const row = tabs.first().locator("xpath=..");
     await row.evaluate((e) => ((e as HTMLElement).style.maxWidth = "180px"));
     expect(await row.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

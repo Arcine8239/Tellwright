@@ -72,3 +72,17 @@ describe("on screen", () => {
     expect(body(".agent-panel__head > .agent-stop")).toContain("grid-column: 2");
   });
 });
+
+describe("the agent's line in the quick select", () => {
+  it("wraps to three lines rather than being cut to one", () => {
+    expect(body(".agent-quick__step")).not.toContain("nowrap");
+    expect(body(".agent-quick__words")).toContain("-webkit-line-clamp: 3");
+  });
+});
+
+describe("the agent's latest line at the top of a job and in a chat", () => {
+  it("keeps the lines of a plan, and is cut after six", () => {
+    expect(body(".aj-now")).toContain("white-space: pre-line");
+    expect(body(".aj-now")).toContain("-webkit-line-clamp: 6");
+  });
+});

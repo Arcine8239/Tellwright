@@ -1,0 +1,7 @@
+{
+  "type": "tool_call",
+  "call_id": "c9d1f4a8-7b25-4e36-8a0c-1f5e3b7d9a42",
+  "job": "j1",
+  "tool": "past_jobs",
+  "input": {}
+}

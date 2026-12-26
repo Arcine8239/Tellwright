@@ -903,6 +903,7 @@ mod tests {
             budget_usd: None,
             history: vec![],
             history_cut: false,
+            lessons: vec![],
         })
         .unwrap();
         assert_eq!(

@@ -25,23 +25,31 @@ export type StepOut = {
 };
 
 // Decision 70's prices, US dollars per million tokens (input, output).
-const PRICES: Record<string, [number, number]> = { [HAIKU]: [0.1, 0.5], [SONNET]: [2, 10] };
+// Per million tokens: input, output, cache read, and what a request with a longer prompt costs.
+type Price = { in: number; out: number; read: number; long?: { over: number; in: number; out: number; read: number } };
+const PRICES: Record<string, Price> = {
+  [HAIKU]: { in: 0.1, out: 0.5, read: 0.01, long: { over: 100_000, in: 0.5, out: 2.5, read: 0.05 } },
+  [SONNET]: { in: 2, out: 10, read: 0.1 },
+};
 
 // The price of a model the user chose, as they entered it (or the one counted when they entered none).
-export function setPrice(model: string, price: [number, number]): void {
-  PRICES[model] = price;
+export function setPrice(model: string, [input, output]: [number, number]): void {
+  PRICES[model] = { in: input, out: output, read: input };
 }
 
-export function costFor(model: string | undefined, input: number, output: number): number {
-  const p = model ? PRICES[model] : undefined;
-  return p ? (input * p[0] + output * p[1]) / 1_000_000 : 0;
+// One request's cost. `input` is its whole prompt; `cached` of it was read from the cache.
+export function costFor(model: string | undefined, input: number, output: number, cached = 0): number {
+  const base = model ? PRICES[model] : undefined;
+  if (!base) return 0;
+  const p = base.long && input > base.long.over ? base.long : base;
+  return ((input - cached) * p.in + cached * p.read + output * p.out) / 1_000_000;
 }
 
 /** An API turn's tokens (cache reads and writes count as input). */
-export function tokensOf(usage: unknown): { input: number; output: number } {
+export function tokensOf(usage: unknown): { input: number; output: number; cached: number } {
   const u = (usage ?? {}) as Record<string, unknown>;
   const n = (k: string) => (typeof u[k] === "number" && (u[k] as number) > 0 ? Math.round(u[k] as number) : 0);
-  return { input: n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens"), output: n("output_tokens") };
+  return { input: n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens"), output: n("output_tokens"), cached: n("cache_read_input_tokens") };
 }
 
 const short = (tool: string) => tool.replace(/^mcp__[a-z]+__/, "");
@@ -147,6 +155,18 @@ export function titleFor(tool: string, input: Record<string, unknown>, element?:
     case "evaluate_script":
     case "evaluate":
       return "Ran a page script";
+    case "save_lesson":
+      return "Wrote down a lesson";
+    case "end_job":
+      return input.ending === "done" ? "Says the job is done" : input.ending === "needs_user" ? "Needs you" : "Says it can't be done";
+    case "open_browser":
+      return "Opened BrowserOS";
+    case "browser_status":
+      return "Checked the browser";
+    case "past_jobs":
+      return "Looked at your recent jobs";
+    case "check_address":
+      return `Checked the address ${shownText(String(input.address ?? ""), 80)}`;
     case "search_dashboard":
       return `Searched the dashboard for ${quotedName(String(input.query ?? ""), 80)}`;
     default:

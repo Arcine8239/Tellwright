@@ -97,13 +97,16 @@ test.describe("dashboard", () => {
     await openDashboard(page, [failed]);
     await page.getByRole("button", { name: "Ask Tellwright to retry" }).click();
     await expect.poll(async () => (await calls(page, "agent_job_retry")).map((c) => c.args)).toEqual([{ blockId: 15, jobId: "j17" }]);
+    expect(await calls(page, "agent_block_job_send")).toEqual([]);
     expect(await calls(page, "agent_job_send")).toEqual([]);
   });
 
   test("Retry on a failed block with no job asks the agent to refresh that block", async ({ page }) => {
     await openDashboard(page, [row(16, 1, "text", { body: "x", status: { state: "error", message: "Couldn't fetch" } })]);
     await page.getByRole("button", { name: "Ask Tellwright to retry" }).click();
-    await expect.poll(async () => (await calls(page, "agent_job_send")).map((c) => String(c.args.text))).toEqual([expect.stringContaining("16")]);
+    await expect.poll(async () => (await calls(page, "agent_block_job_send")).map((c) => String(c.args.text))).toEqual([expect.stringContaining("16")]);
+    // A block's job is never sent as words the user typed.
+    expect(await calls(page, "agent_job_send")).toEqual([]);
   });
 
   test("a running timer counts down", async ({ page }) => {

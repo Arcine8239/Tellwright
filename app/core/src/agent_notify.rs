@@ -572,6 +572,7 @@ pub mod wire {
                 output_tokens: 0,
                 seen,
                 seen_at: seen_at.map(Into::into),
+                can_reply: false,
             }
         }
 

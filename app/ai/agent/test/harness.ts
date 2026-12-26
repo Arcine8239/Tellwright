@@ -36,7 +36,7 @@ export type CoreReplies = {
   approve?: (m: Msg) => boolean | undefined;
 };
 
-export function start(opts: { env: Record<string, string>; dataDir: string; now?: () => number; core?: CoreReplies; noHook?: boolean; browserosCandidates?: string[]; timeZone?: string; lookupTimeoutMs?: number }): Sidecar {
+export function start(opts: { env: Record<string, string>; dataDir: string; now?: () => number; core?: CoreReplies; noHook?: boolean; browserosCandidates?: string[]; timeZone?: string; lookupTimeoutMs?: number; net?: Parameters<typeof runSidecar>[0]["net"]; openWaitMs?: number; startSonnet?: boolean }): Sidecar {
   // The core's side, as t12's agent_dashboard_apply: ids are integers, list_tabs gives {id, name}.
   const tabs = [...(opts.core?.tabs ?? [])];
   const blocks = [...(opts.core?.blocks ?? [])];
@@ -90,7 +90,7 @@ export function start(opts: { env: Record<string, string>; dataDir: string; now?
   });
   // testStub: the only way to point the sidecar at the loopback stub API.
   // No candidates unless a test gives them: a test never reaches the user's real BrowserOS ports.
-  const done = runSidecar({ input, output, env: opts.env, dataDir: opts.dataDir, now: opts.now, testStub: true, testNoHook: opts.noHook, browserosCandidates: opts.browserosCandidates ?? [], timeZone: opts.timeZone, lookupTimeoutMs: opts.lookupTimeoutMs });
+  const done = runSidecar({ input, output, env: opts.env, dataDir: opts.dataDir, now: opts.now, testStub: true, testNoHook: opts.noHook, browserosCandidates: opts.browserosCandidates ?? [], timeZone: opts.timeZone, lookupTimeoutMs: opts.lookupTimeoutMs, net: opts.net ?? { resolve: async () => ["93.184.215.14"], head: async () => 200 }, openWaitMs: opts.openWaitMs, startSonnet: opts.startSonnet });
   const waitFor = (pred: (m: Msg) => boolean, ms = 60_000) =>
     new Promise<Msg>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`timed out; lines: ${JSON.stringify(lines).slice(0, 3000)}`)), ms);

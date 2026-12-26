@@ -270,4 +270,15 @@ describe("d233 end to end", () => {
     expect(req.page.url).toBe(FILE);
     expect(tools(w!.fb).filter((t) => t === "snapshot").length).toBeLessThanOrEqual(1); // the gate's own look only
   }, 120_000);
+
+  it("a file: page with a password box is asked like any file, not refused as a sign-in", async () => {
+    w = await world([toolUse(B("snapshot"), { page: 1 }), text("Done.")]);
+    w.fb.page.url = FILE;
+    w.fb.page.snapshot = '[1] textbox "Password"';
+    sc = start({ env: w.env, dataDir: w.dataDir });
+    sc.send({ type: "job", id: "j1", text: "do it", shortcuts: [] });
+    const first = await sc.waitFor((m) => m.type === "approval_request" || m.type === "done");
+    expect(first.type).toBe("approval_request");
+    expect(first.page.url).toBe(FILE);
+  }, 120_000);
 });

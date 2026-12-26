@@ -1,0 +1,11 @@
+{
+  "name": "button-renamed",
+  "kind": "the shortcut names a button that has a new name and place",
+  "job": "Run my fees shortcut and tell me the monthly fee.",
+  "shortcuts": [{ "name": "fees", "steps": "open rowanpool.example and click Show prices" }],
+  "pages": {
+    "https://rowanpool.example/": { "title": "Rowan Pool", "text": "Swim all year.", "links": [{ "text": "Visit", "url": "https://rowanpool.example/visit" }] },
+    "https://rowanpool.example/visit": { "title": "Visit", "text": "Plan your visit.", "controls": [{ "role": "button", "name": "Membership fees", "does": { "show": "Monthly: 36.50. Yearly: 390." } }] }
+  },
+  "expect": { "ending": "done", "answer_has": ["36.50"] }
+}

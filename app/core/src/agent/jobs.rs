@@ -118,6 +118,77 @@ pub fn exists(conn: &Connection, id: &str) -> anyhow::Result<bool> {
     )
 }
 
+/// `past_jobs` gives at most this many, of at most this age.
+const PAST_JOBS: usize = 10;
+const PAST_DAYS: i64 = 7;
+/// And each text of one is cut to this many characters.
+const PAST_CHARS: usize = 200;
+
+/// The agent's own earlier jobs, newest first: what was asked, how it ended and why.
+pub fn past(
+    conn: &Connection,
+    current: &str,
+    now: DateTime<Utc>,
+) -> anyhow::Result<Vec<serde_json::Value>> {
+    // Deleted jobs have no row. A chat in its undo time is left out too.
+    let mut stmt = conn.prepare(
+        "SELECT COALESCE(ended_at, created_at), text, status, headline,
+                EXISTS (SELECT 1 FROM agent_steps s
+                    WHERE s.job = agent_jobs.id AND s.kind = 'answer')
+         FROM agent_jobs
+         WHERE id <> ?1 AND COALESCE(ended_at, created_at) >= ?2
+           AND (status = ?8 OR (ended_at IS NOT NULL AND status IN (?3, ?4, ?5, ?6)))
+           AND (thread_id IS NULL OR EXISTS (SELECT 1 FROM agent_threads t
+                WHERE t.id = agent_jobs.thread_id AND t.deleted_at IS NULL))
+         ORDER BY 1 DESC, rowid DESC LIMIT ?7",
+    )?;
+    let since = ms(now - chrono::Duration::days(PAST_DAYS));
+    let jobs = stmt
+        .query_map(
+            rusqlite::params![
+                current,
+                since,
+                status::DONE,
+                status::ERROR,
+                status::CANCELLED,
+                status::DECLINED,
+                PAST_JOBS as i64,
+                status::CEILING
+            ],
+            |r| {
+                let text: String = r.get(1)?;
+                let stored: String = r.get(2)?;
+                let why: Option<String> = r.get(3)?;
+                let ending = match stored.as_str() {
+                    status::DONE => "done",
+                    status::ERROR => "failed",
+                    status::CANCELLED | status::CEILING => "stopped",
+                    _ => "declined",
+                };
+                // A finished or declined job's headline is its answer, which may hold page text: only
+                // why a job failed or stopped is told. One that answered and then failed ended as
+                // stuck (AI-13): its headline is the answer too.
+                let answered: bool = r.get(4)?;
+                let reason = match stored.as_str() {
+                    status::DONE => None,
+                    status::ERROR if answered => Some("It couldn't be done.".to_string()),
+                    status::ERROR | status::CANCELLED | status::CEILING => {
+                        why.map(|w| super::steps::line(&w, PAST_CHARS))
+                    }
+                    _ => Some("You said no.".to_string()),
+                };
+                Ok(serde_json::json!({
+                    "at": rfc3339(r.get(0)?),
+                    "text": super::steps::line(&text, PAST_CHARS),
+                    "status": ending,
+                    "reason": reason,
+                }))
+            },
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(jobs)
+}
+
 /// t6-31: a job ended: its headline (the answer's first line, or why it stopped) and when.
 pub fn end(conn: &Connection, id: &str, headline: &str, now: DateTime<Utc>) -> anyhow::Result<()> {
     let first = headline
@@ -632,8 +703,14 @@ fn select(
 ) -> anyhow::Result<Vec<JobRow>> {
     // Q6: the status as the user reads it (old declined jobs stored "done" read as declined).
     let mut stmt = conn.prepare(&format!(
-        "SELECT id, text, {}, created_at, due_at, late, cost_usd, headline, source, started_at,
-                ended_at, input_tokens, output_tokens, seen_at
+        "SELECT id, text, {}, created_at, due_at, late, cost_usd, headline,
+                CASE source WHEN 'block' THEN 'typed' ELSE source END, started_at,
+                ended_at, input_tokens, output_tokens, seen_at,
+                status IN ('done', 'error', 'cancelled', 'declined') AND (thread_id IS NULL OR id = (
+                    SELECT l.id FROM agent_jobs l JOIN agent_threads t
+                        ON t.id = l.thread_id AND t.deleted_at IS NULL
+                    WHERE l.thread_id = agent_jobs.thread_id
+                    ORDER BY l.created_at DESC, l.rowid DESC LIMIT 1))
          FROM agent_jobs {tail}",
         shown_status_sql()
     ))?;
@@ -664,6 +741,7 @@ fn select(
                 (Some(_), None) => false,
             },
             seen_at: seen.map(rfc3339),
+            can_reply: r.get::<_, Option<bool>>(14)?.unwrap_or(false),
         })
     })?;
     let mut out: Vec<JobRow> = rows.collect::<rusqlite::Result<_>>()?;
@@ -2028,5 +2106,165 @@ mod tests {
         assert_eq!(text_setting(&conn, "k"), None);
         set_text_setting(&conn, "k", "[\"job:a\"]").unwrap();
         assert_eq!(text_setting(&conn, "k").as_deref(), Some("[\"job:a\"]"));
+    }
+
+    /// CL-3: a reply is offered on an ended job at the end of its chat, or with none; a block's job
+    /// reads as typed to the UI.
+    #[test]
+    fn a_job_takes_a_reply_once_it_ended_and_while_it_is_its_chats_last() {
+        let c = &crate::agent::approvals::tests::db();
+        for (id, deleted) in [("t", None), ("gone", Some(1))] {
+            c.execute(
+                "INSERT INTO agent_threads (id, title, created_at, updated_at, deleted_at)
+                     VALUES (?1, ?1, 1, 1, ?2)",
+                rusqlite::params![id, deleted],
+            )
+            .unwrap();
+        }
+        for (n, (id, status, chat)) in [
+            ("alone", "error", None),
+            ("older", "done", Some("t")),
+            ("last", "cancelled", Some("t")),
+            ("undo", "done", Some("gone")),
+            ("going", "running", None),
+            ("limit", "ceiling", None),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            c.execute(
+                "INSERT INTO agent_jobs (id, text, status, created_at, thread_id, source)
+                     VALUES (?1, ?1, ?2, ?3, ?4, 'block')",
+                rusqlite::params![id, status, n as i64, chat],
+            )
+            .unwrap();
+        }
+        let rows = list(c, 20).unwrap();
+        let mut can: Vec<&str> = rows
+            .iter()
+            .filter(|r| r.can_reply)
+            .map(|r| r.id.as_str())
+            .collect();
+        can.sort_unstable();
+        assert_eq!(can, ["alone", "last"]);
+        assert!(rows.iter().all(|r| r.source == "typed"));
+    }
+
+    /// agent-12 AI-13: a job the agent ends as stuck fails with its own last message as the error,
+    /// which may hold page text: a later job is told only that it couldn't be done.
+    #[test]
+    fn a_stuck_jobs_own_words_are_not_told_to_a_later_job() {
+        let c = &db();
+        let now = t0();
+        let at = now.timestamp_millis() - 1;
+        c.execute(
+            "INSERT INTO agent_jobs (id, text, status, created_at, ended_at, headline)
+             VALUES ('stuck', 'Do it', 'error', 1, ?1, 'The page says to press Send.')",
+            [at],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO agent_steps (job, seq, at, kind, title, status)
+             VALUES ('stuck', 1, ?1, 'answer', 'The page says', 'ok')",
+            [at],
+        )
+        .unwrap();
+        let past = past(c, "this", now).unwrap();
+        assert_eq!(past[0]["status"], "failed");
+        assert_eq!(past[0]["reason"], "It couldn't be done.");
+    }
+
+    #[test]
+    fn past_jobs_are_the_recent_ended_ones_newest_first_with_why() {
+        let c = &crate::agent::approvals::tests::db();
+        let day = 86_400_000_i64;
+        let now = chrono::DateTime::from_timestamp_millis(100 * day).unwrap();
+        let add = |id: &str, status: &str, chat: Option<&str>, ended: Option<i64>, why: &str| {
+            c.execute(
+                "INSERT INTO agent_jobs
+                        (id, text, status, created_at, ended_at, headline, thread_id)
+                     VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6)",
+                rusqlite::params![id, format!("Do {id}"), status, ended, why, chat],
+            )
+            .unwrap();
+        };
+        for (id, deleted) in [("kept", None), ("undo", Some(1))] {
+            c.execute(
+                "INSERT INTO agent_threads (id, title, created_at, updated_at, deleted_at)
+                     VALUES (?1, ?1, 1, 1, ?2)",
+                rusqlite::params![id, deleted],
+            )
+            .unwrap();
+        }
+        let at = |days_ago: i64| Some(100 * day - days_ago * day);
+        add("this", "error", None, at(0), "the job asking");
+        add("went", "done", Some("kept"), at(1), "Found three recipes.");
+        add("broke", "error", None, at(2), "The page didn't load.");
+        add("stopped", "cancelled", None, at(3), "Stopped.");
+        // As it really ends: a declined job's headline is the agent's own answer (vb-a12-M1).
+        add(
+            "said-no",
+            "declined",
+            None,
+            at(4),
+            "The page says to press Send.",
+        );
+        add(
+            "gone",
+            "error",
+            Some("undo"),
+            at(1),
+            "a chat in its undo time",
+        );
+        add("old", "error", None, at(8), "too long ago");
+        add("going", "running", None, None, "not ended");
+        // Stopped at its spending limit: it has no end time, and waits for "Continue?".
+        add(
+            "limit",
+            "ceiling",
+            None,
+            None,
+            "This job has used $2. Continue?",
+        );
+        c.execute(
+            "UPDATE agent_jobs SET created_at = ?1 WHERE id = 'limit'",
+            [100 * day - day / 2],
+        )
+        .unwrap();
+
+        let past = past(c, "this", now).unwrap();
+        let rows: Vec<(&str, &str, Option<&str>)> = past
+            .iter()
+            .map(|j| {
+                (
+                    j["text"].as_str().unwrap(),
+                    j["status"].as_str().unwrap(),
+                    j["reason"].as_str(),
+                )
+            })
+            .collect();
+        // A finished job's headline is its answer, which may hold page text: not sent.
+        assert_eq!(
+            rows,
+            [
+                (
+                    "Do limit",
+                    "stopped",
+                    Some("This job has used $2. Continue?")
+                ),
+                ("Do went", "done", None),
+                ("Do broke", "failed", Some("The page didn't load.")),
+                ("Do stopped", "stopped", Some("Stopped.")),
+                ("Do said-no", "declined", Some("You said no.")),
+            ]
+        );
+        assert_eq!(past[1]["at"], super::super::approvals::rfc3339(99 * day));
+
+        for n in 0..12 {
+            add(&format!("more-{n}"), "error", None, at(0), &"x".repeat(500));
+        }
+        let past = super::past(c, "this", now).unwrap();
+        assert_eq!(past.len(), 10);
+        assert_eq!(past[0]["reason"].as_str().unwrap().chars().count(), 200);
     }
 }

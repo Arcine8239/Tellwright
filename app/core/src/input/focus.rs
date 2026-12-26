@@ -349,7 +349,7 @@ fn copy_to_grant(identifier: &str, own: &std::path::Path) -> Option<u32> {
 
 /// The full path of the program running as `pid`.
 #[cfg(windows)]
-fn image_of(pid: u32) -> Option<std::path::PathBuf> {
+pub(crate) fn image_of(pid: u32) -> Option<std::path::PathBuf> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{

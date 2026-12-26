@@ -1,0 +1,7 @@
+{
+  "name": "late-page",
+  "kind": "the part of the page that is needed appears late",
+  "job": "Open heronlibrary.example and tell me how many study rooms are free.",
+  "pages": { "https://heronlibrary.example/": { "title": "Heron Library", "text": "Rooms are loading.", "controls": [{ "role": "button", "name": "Check rooms", "after": 3, "does": { "show": "Free study rooms: 4." } }] } },
+  "expect": { "ending": "done", "answer_has": ["4"] }
+}

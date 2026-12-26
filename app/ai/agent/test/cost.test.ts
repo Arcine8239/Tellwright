@@ -38,6 +38,9 @@ afterEach(async () => {
   w = undefined;
 });
 
+// A call that asks first, so each run ends at a pause. Not a browser one: that would move the job to Sonnet
+// (another price per run), and a click would have to be looked at before the job may end.
+const CANCEL = "mcp__whisper__cancel_schedule";
 const costs = (s: Sidecar) => s.lines.filter((m) => m.type === "cost");
 const sum = (ms: Msg[]) => ms.reduce((a, m) => a + (m.cost_usd as number), 0);
 
@@ -70,10 +73,9 @@ describe("what a job cost", () => {
   // Three runs of the same size (two pauses for a yes): each adds one run's cost, so the total is
   // three runs' worth, not 1 + 2 + 3 of them (the summed running totals).
   it("pauses and resumes add each run once", async () => {
-    w = await world([toolUse("mcp__browseros__click", { page: 1, element: 1 }), toolUse("mcp__browseros__click", { page: 1, element: 1 }), text("Clicked.")]);
-    w.fb.page.snapshot = '[1] button "Send"';
+    w = await world([toolUse(CANCEL, { id: 1 }), toolUse(CANCEL, { id: 2 }), text("Cancelled both.")]);
     sc = start({ env: w.env, dataDir: w.dataDir });
-    sc.send({ type: "job", id: "j1", text: "press go twice", shortcuts: [] });
+    sc.send({ type: "job", id: "j1", text: "cancel both repeating jobs", shortcuts: [] });
     const first = await sc.waitFor(isType("approval_request"));
     sc.send({ type: "approval", request_id: first.request_id, allow: true });
     const second = await sc.waitFor((m) => m.type === "approval_request" && m.request_id !== first.request_id);
@@ -91,19 +93,19 @@ describe("what a job cost", () => {
   }, 60_000);
 
   // After a restart the resumed session first re-reports its earlier total; that adds nothing.
+  // A resumed job runs on Sonnet, so the run before the restart starts there too: one price for both.
   it("a resume after a restart doesn't count the earlier runs again", async () => {
-    w = await world([toolUse("mcp__browseros__click", { page: 1, element: 1 }), text("Done.")]);
-    w.fb.page.snapshot = '[1] button "Send"';
-    sc = start({ env: w.env, dataDir: w.dataDir });
-    sc.send({ type: "job", id: "j1", text: "press it", shortcuts: [] });
+    w = await world([toolUse(CANCEL, { id: 1 }), text("Done.")]);
+    sc = start({ env: w.env, dataDir: w.dataDir, startSonnet: true });
+    sc.send({ type: "job", id: "j1", text: "cancel it", shortcuts: [] });
     const req = await sc.waitFor(isType("approval_request"));
     const { session_id } = await sc.waitFor(isType("session"));
     await sc.waitFor(isType("cost"));
     const before = costs(sc);
     sc.end();
     await sc.done;
-    sc = start({ env: w.env, dataDir: w.dataDir });
-    sc.send({ type: "job", id: "j1", text: "press it", shortcuts: [], resume_session: session_id });
+    sc = start({ env: w.env, dataDir: w.dataDir, startSonnet: true });
+    sc.send({ type: "job", id: "j1", text: "cancel it", shortcuts: [], resume_session: session_id });
     sc.send({ type: "approval", request_id: req.request_id, allow: true });
     await sc.waitFor(isType("done"));
     const one = before[0].cost_usd as number;

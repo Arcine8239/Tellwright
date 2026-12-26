@@ -444,9 +444,14 @@ pub fn models(conn: &Connection, job: &str) -> anyhow::Result<Vec<String>> {
     Ok(out)
 }
 
-/// Deletes an ended job with its steps, log lines and requests. False when it hasn't ended (or
-/// doesn't exist).
+/// The user's delete of an ended job: it, its steps, log lines, requests and lessons. False when it
+/// hasn't ended (or doesn't exist).
 pub fn delete_job(conn: &Connection, job: &str) -> anyhow::Result<bool> {
+    remove_job(conn, job, true)
+}
+
+/// `lessons`: whether what it learned goes too (agent-12: the history's age limit keeps it).
+fn remove_job(conn: &Connection, job: &str, lessons: bool) -> anyhow::Result<bool> {
     if !super::jobs::exists(conn, job)? || super::jobs::is_active(conn, job) {
         return Ok(false);
     }
@@ -460,6 +465,9 @@ pub fn delete_job(conn: &Connection, job: &str) -> anyhow::Result<bool> {
     tx.execute("DELETE FROM agent_log WHERE job = ?1", [job])?;
     tx.execute("DELETE FROM approvals WHERE job = ?1", [job])?;
     tx.execute("DELETE FROM agent_jobs WHERE id = ?1", [job])?;
+    if lessons {
+        super::lessons::delete_of_job(&tx, job)?;
+    }
     tx.commit()?;
     Ok(true)
 }
@@ -519,7 +527,7 @@ pub fn prune_ended(
         .collect::<rusqlite::Result<_>>()?;
     let mut gone = Vec::new();
     for (id, session) in old {
-        if delete_job(conn, &id)? {
+        if remove_job(conn, &id, false)? {
             gone.push((id, session));
         }
     }
